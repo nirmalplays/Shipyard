@@ -4,6 +4,8 @@ import { BlurMask, Canvas, Fill, Group, Shader, Skia, Text as SkText, useClock, 
 import type { SkRuntimeEffect } from '@shopify/react-native-skia';
 import React, { useMemo } from 'react';
 import { useDerivedValue } from 'react-native-reanimated';
+import { IlloSkia } from './illo/IlloSkia';
+import type { Illo } from './illo/kit';
 import { FxKind, shaderSource } from './shaders';
 
 const compiled = new Map<string, SkRuntimeEffect | null>();
@@ -46,6 +48,8 @@ export interface FxImplProps {
   text?: string;
   fontSize?: number;
   glow?: boolean;
+  /** Illustrated cosmetic (vector scene) instead of a shader. */
+  illo?: Illo | null;
 }
 
 type Base = { res: number[]; c1: number[]; c2: number[]; c3: number[]; r0: number; sq: number };
@@ -122,6 +126,11 @@ function TextCanvas({ effect, p }: { effect: SkRuntimeEffect; p: FxImplProps }) 
 
 /** One canvas drawing one cosmetic shader. */
 export default function FxImpl(p: FxImplProps) {
+  if (p.illo) return <IlloSkia illo={p.illo} width={p.width} height={p.height} colors={p.colors} live={p.live} />;
+  return <ShaderImpl {...p} />;
+}
+
+function ShaderImpl(p: FxImplProps) {
   const effect = useMemo(() => effectFor(p.kind, p.fx), [p.kind, p.fx]);
   if (!effect || p.width <= 0 || p.height <= 0) return null;
   return p.kind === 'text' ? <TextCanvas effect={effect} p={p} /> : <FillCanvas effect={effect} p={p} />;

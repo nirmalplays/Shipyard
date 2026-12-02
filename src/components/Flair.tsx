@@ -8,7 +8,7 @@ import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { CosmeticArt, Flair, Rank, useFlair } from '../data/rewards';
 import { useReducedMotion } from '../theme/motion';
 import { c, mono, scheme, serifItalic, sig, swatches, type, weight } from '../theme/tokens';
-import { FxDeco, FxLayer, FxName, fxColors } from './fx';
+import { FxDeco, FxLayer, FxName, fxColors, IlloDeco, IlloLayer } from './fx';
 import { Avatar } from './ui';
 
 // ---------------------------------------------------------------- palette (token colours only)
@@ -153,6 +153,14 @@ function Drift({ on, distance, children }: { on: boolean; distance: number; chil
 }
 
 export function ProfileCover({ art, height = 120, style, children, bannerColor, live }: { art?: CosmeticArt | null; height?: number; style?: StyleProp<ViewStyle>; children?: React.ReactNode; bannerColor?: string | null; live?: boolean }) {
+  if (art?.illo) {
+    return (
+      <View style={[{ height, backgroundColor: '#0B0B14', overflow: 'hidden' }, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <IlloLayer slot="cover" illo={art.illo} colors={art.colors} live={live} />
+        {children}
+      </View>
+    );
+  }
   if (art?.fx) {
     return (
       <View style={[{ height, backgroundColor: fxColors(art.colors)[2], overflow: 'hidden' }, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -175,6 +183,15 @@ export function ProfileCover({ art, height = 120, style, children, bannerColor, 
 
 // ---------------------------------------------------------------- name banner
 export function BannerStrip({ art, children, style, live }: { art: CosmeticArt; children: React.ReactNode; style?: StyleProp<ViewStyle>; live?: boolean }) {
+  if (art.illo) {
+    return (
+      <View style={[{ alignSelf: 'flex-start', borderRadius: 10, overflow: 'hidden', backgroundColor: '#0B0B14', paddingHorizontal: 10, paddingVertical: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.25)' }, style]}>
+        <IlloLayer slot="plate" illo={art.illo} colors={art.colors} live={live} />
+        <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.18)' }} pointerEvents="none" />
+        {children}
+      </View>
+    );
+  }
   if (art.fx) {
     return (
       <View style={[{ alignSelf: 'flex-start', borderRadius: 10, overflow: 'hidden', backgroundColor: fxColors(art.colors)[2], paddingHorizontal: 10, paddingVertical: 3, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)' }, style]}>
@@ -298,7 +315,7 @@ export function AvatarWithFrame({
   return (
     <View style={{ width: outer, height: outer, alignItems: 'center', justifyContent: 'center' }}>
       <Avatar name={name} userId={userId} size={size} square={square} onPress={onPress} online={online} />
-      {art?.fx ? <FxDeco fx={art.fx} colors={art.colors} avatar={size} box={outer} square={square} live={live} /> : art ? <FrameRing art={art} size={outer} square={square} /> : null}
+      {art?.illo ? <IlloDeco illo={art.illo} colors={art.colors} avatar={size} box={outer} live={live} /> : art?.fx ? <FxDeco fx={art.fx} colors={art.colors} avatar={size} box={outer} square={square} live={live} /> : art ? <FrameRing art={art} size={outer} square={square} /> : null}
     </View>
   );
 }
@@ -373,7 +390,7 @@ function CycleText({ colors, style, children, numberOfLines }: { colors: string[
 
 /** Text colour on a nameplate. Shader plates are dark and busy, so they always take white. */
 export function plateInk(art: CosmeticArt) {
-  return art.fx ? '#FFFFFF' : inkOn(art.hex ?? art.color);
+  return art.fx || art.illo ? '#FFFFFF' : inkOn(art.hex ?? art.color);
 }
 
 /**
@@ -399,7 +416,7 @@ export function DisplayName({
 }) {
   const styled = styledName(name, font);
   const solid = banner && !colour?.fx ? plateInk(banner) : colour?.hex ?? nameColour(colour?.color);
-  const baseStyle = [type.bodyMedium, textStyle, styled.style, { color: solid }];
+  const baseStyle = [type.bodyMedium, textStyle, styled.style, { color: solid }, banner?.illo ? { textShadowColor: 'rgba(0,0,0,0.65)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } } : null];
   const fontSize = StyleSheet.flatten(baseStyle)?.fontSize ?? 15;
   const label = colour?.fx ? (
     <FxName text={styled.text} fx={colour.fx} colors={colour.colors} glow={colour.glow} live={live} fontSize={fontSize} fallbackStyle={baseStyle} numberOfLines={numberOfLines} />
@@ -510,6 +527,14 @@ function Particle({ i, art, width, height }: { i: number; art: CosmeticArt; widt
 export function ProfileEffect({ art, width, height, live = true }: { art?: CosmeticArt | null; width: number; height: number; live?: boolean }) {
   const reduced = useReducedMotion();
   if (!art || width <= 0) return null;
+  if (art.illo) {
+    if (live && reduced) return null;
+    return (
+      <View style={{ position: 'absolute', left: 0, top: 0, width, height, overflow: 'hidden' }} pointerEvents="none">
+        <IlloLayer slot="effect" illo={art.illo} colors={art.colors} live={live} />
+      </View>
+    );
+  }
   if (art.fx && !live) {
     // Static stand-in (Customize tiles): a scatter of glowing dots in the effect's colours.
     const [a, b] = fxColors(art.colors);

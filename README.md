@@ -24,7 +24,7 @@ One Expo codebase builds the Android app, the public website and a separate admi
 ### Feed, posts and stories
 - A Home feed ranked by relevance, with a Following tab. Shipyard announcements are pinned first.
 - Post types: text, code, links and ship logs. Posts can carry **up to 4 photos or 1 video**. You can edit your own posts (they show an "edited" label) and delete them.
-- Comments, reactions, saves, and Threads (topic communities, like subreddits).
+- Comments, reactions, saves, and Threads (topic communities, like subreddits). **58 official Threads come built in**: one for every Skill Check topic (React, Flutter, Python, C++, Web3...) plus Vue, Angular, Svelte, Firebase, game dev, open source, show-and-tell, interview prep and careers. They are owned by @nirmalplays, and new topics get a Thread automatically. Members can still create their own.
 - **Stories:** 24-hour photo or video stories, with a viewer that shows progress, a list of who viewed yours, and delete.
 - **Sponsored and collab ads**, labelled "Sponsored". They only appear in the Home feed, at most every N posts.
 
@@ -74,7 +74,7 @@ One Expo codebase builds the Android app, the public website and a separate admi
 
 ### Rewards and profile style (Discord-style)
 - Rep, levels, login streaks, daily games, seasons and badges.
-- Cosmetics, **20 or more in every slot**, many of them animated. **48 GPU items** are drawn live by Skia shaders: aurora, holographic foil, synthwave and inferno nameplates and covers; flame, neon, galaxy, glitch and frost avatar decorations; snow, embers, starfall and confetti profile effects; and fire, neon, chrome and gold-foil name styles. **Try anything on in Customize**, even locked items, before you equip it:
+- Cosmetics, **20 or more in every slot**, many of them animated. **47 illustrated items** are hand-built vector art animated by Skia (`src/components/fx/illo`): avatar decorations that sit on the avatar (crown, cat ears, angel wings, devil horns, wizard hat, neon headphones, rubber duck, laurel, ringed planet...), scene nameplates and covers (neon city, outrun, firefly forest, ocean sunset, starship, hanami, terminal, alpine, deep sea, magma) and sprite profile effects (butterflies, rockets, coins, fireworks, lanterns...). Lists draw a still SVG frame, so only the profile and Customize use GPU canvases. **48 GPU items** are drawn live by Skia shaders: aurora, holographic foil, synthwave and inferno nameplates and covers; flame, neon, galaxy, glitch and frost avatar decorations; snow, embers, starfall and confetti profile effects; and fire, neon, chrome and gold-foil name styles. **Try anything on in Customize**, even locked items, before you equip it:
   - nameplates
   - avatar decorations (frames)
   - profile covers

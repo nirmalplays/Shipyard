@@ -173,6 +173,7 @@ export interface Thread {
   description: string;
   rules: string;
   createdBy?: string;
+  official?: boolean;
   memberCount: number;
   joined: boolean;
   myRole?: 'member' | 'mod' | 'owner';

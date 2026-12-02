@@ -109,6 +109,7 @@ export default function ThreadPage() {
         </View>
         <Text style={{ fontSize: 22, letterSpacing: -0.6, color: c.tx, marginTop: 8, ...weight(500) }}>t/{thread.name}</Text>
         <Text style={[type.footnote, { color: c.sub, marginTop: 2 }]}>
+          {thread.official ? <Text style={{ color: c.ac, ...weight(500) }}>Official · </Text> : null}
           {fmtCount(thread.memberCount)} members
           {online !== null ? (
             <Text>

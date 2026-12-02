@@ -226,7 +226,7 @@ export default function Customize() {
                       </View>
                     </Option>
                     {list.map((x) => (
-                      <Option key={x.id} selected={x.equipped} trying={focus?.item?.id === x.id} locked={!x.owned} label={x.name} animated={!!x.art.animated || !!x.art.fx} sub={x.owned ? (x.unlockKind === 'admin' ? 'Certified' : undefined) : x.unlockText} onPress={() => tryOn(slot.type, x)}>
+                      <Option key={x.id} selected={x.equipped} trying={focus?.item?.id === x.id} locked={!x.owned} label={x.name} animated={!!x.art.animated || !!x.art.fx || !!x.art.illo} sub={x.owned ? (x.unlockKind === 'admin' ? 'Certified' : undefined) : x.unlockText} onPress={() => tryOn(slot.type, x)}>
                         <Swatch item={x} name={me.name} userId={me.id} />
                       </Option>
                     ))}
@@ -296,8 +296,8 @@ function Swatch({ item, name, userId }: { item: Cosmetic; name: string; userId: 
       return <ProfileCover art={item.art} height={44} style={{ borderRadius: 10 }} />;
     case 'avatar_frame':
       return (
-        <View style={{ height: 44, alignItems: 'center', justifyContent: 'center' }}>
-          <AvatarWithFrame userId={userId} name={name} size={32} frame={item.art} />
+        <View style={{ height: 64, alignItems: 'center', justifyContent: 'center' }}>
+          <AvatarWithFrame userId={userId} name={name} size={item.art.illo ? 34 : 40} frame={item.art} />
         </View>
       );
     case 'name_banner':
@@ -328,8 +328,8 @@ function Swatch({ item, name, userId }: { item: Cosmetic; name: string; userId: 
     }
     case 'profile_effect':
       return (
-        <View style={{ height: 44, borderRadius: 10, backgroundColor: '#0B0A12', overflow: 'hidden' }}>
-          <ProfileEffect art={item.art} width={122} height={44} live={false} />
+        <View style={{ height: 64, borderRadius: 10, backgroundColor: '#0B0A12', overflow: 'hidden' }}>
+          <ProfileEffect art={item.art} width={122} height={64} live={false} />
         </View>
       );
     default:

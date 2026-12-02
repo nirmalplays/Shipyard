@@ -88,6 +88,8 @@ export interface CosmeticArt {
   colors?: string[];
   /** Name styles: neon glow around the letters. */
   glow?: boolean;
+  /** Illustrated cosmetics (src/components/fx/illo): a decoration, scene or sprite-effect key. */
+  illo?: string;
 }
 export interface Cosmetic {
   id: string;

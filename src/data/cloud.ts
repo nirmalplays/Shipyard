@@ -275,7 +275,7 @@ export async function loadCloud(uid: string): Promise<CloudSlices> {
     waitlists: waitlist.map((w) => w.feature),
     threads: threads.map((th) => {
       const m = myThreads.find((x) => x.thread_id === th.id);
-      return { id: th.id, slug: th.slug, name: th.name, description: th.description, rules: th.rules, createdBy: th.created_by ?? undefined, memberCount: th.member_count, joined: !!m && !m.banned, myRole: m?.role, createdAt: t(th.created_at) };
+      return { id: th.id, slug: th.slug, name: th.name, description: th.description, rules: th.rules, createdBy: th.created_by ?? undefined, official: !!th.official, memberCount: th.member_count, joined: !!m && !m.banned, myRole: m?.role, createdAt: t(th.created_at) };
     }),
     friendships: friendships.map((fr) => ({ requesterId: fr.requester_id, addresseeId: fr.addressee_id, status: fr.status, createdAt: t(fr.created_at) })),
   };

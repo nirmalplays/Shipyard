@@ -5,6 +5,8 @@ import { LayoutChangeEvent, StyleProp, Text, TextStyle, View, ViewStyle } from '
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useReducedMotion } from '../../theme/motion';
 import { FxView } from './FxView';
+import { DECO_SCALE, illoFor, IlloSlot } from './illo';
+import { IlloSvg } from './illo/IlloSvg';
 import type { FxKind } from './shaders';
 
 export type { FxKind } from './shaders';
@@ -150,6 +152,39 @@ export function FxName({
   return (
     <View accessibilityRole="text" accessibilityLabel={text}>
       <FxView kind="text" fx={fx} colors={fxColors(colors)} width={maxWidth} height={h} live={!reduced} text={text} fontSize={fontSize} glow={glow} fallback={still} />
+    </View>
+  );
+}
+
+/**
+ * Illustrated cosmetic (vector scene) filling its parent: nameplate, cover or profile effect. Live = animated Skia;
+ * otherwise a still SVG frame (cheap enough for lists and item tiles).
+ */
+export function IlloLayer({ slot, illo, colors, live, style }: { slot: Exclude<IlloSlot, 'deco'>; illo: string; colors?: string[]; live?: boolean; style?: StyleProp<ViewStyle> }) {
+  const reduced = useReducedMotion();
+  const [{ w, h }, onLayout] = useSize();
+  const art = illoFor(slot, illo);
+  const cols = colors ?? [];
+  const still = art && w > 0 && h > 0 ? <IlloSvg illo={art} width={w} height={h} colors={cols} /> : null;
+  return (
+    <View style={[{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }, style]} onLayout={onLayout} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {art && w > 0 && h > 0 ? live ? <FxView kind="bg" fx="" illo={art} colors={cols} width={w} height={h} live={!reduced} fallback={still} /> : still : null}
+    </View>
+  );
+}
+
+/** Illustrated avatar decoration (crown, ears, wings...) centred on an avatar of `avatar` px inside a `box` px footprint. */
+export function IlloDeco({ illo, colors, avatar, box, live }: { illo: string; colors?: string[]; avatar: number; box: number; live?: boolean }) {
+  const reduced = useReducedMotion();
+  const art = illoFor('deco', illo);
+  if (!art) return null;
+  const size = Math.round(avatar * DECO_SCALE);
+  const off = (box - size) / 2;
+  const cols = colors ?? [];
+  const still = <IlloSvg illo={art} width={size} height={size} colors={cols} />;
+  return (
+    <View style={{ position: 'absolute', left: off, top: off, width: size, height: size }} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {live ? <FxView kind="bg" fx="" illo={art} colors={cols} width={size} height={size} live={!reduced} fallback={still} /> : still}
     </View>
   );
 }
