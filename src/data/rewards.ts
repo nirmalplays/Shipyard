@@ -83,6 +83,11 @@ export interface CosmeticArt {
   shape?: 'dot' | 'ring' | 'line' | 'square' | 'glyph';
   motion?: 'fall' | 'rise' | 'drift' | 'twinkle';
   glyph?: string;
+  /** GPU shader cosmetics (src/components/fx/shaders.ts): the shader key and up to three hex colours. */
+  fx?: string;
+  colors?: string[];
+  /** Name styles: neon glow around the letters. */
+  glow?: boolean;
 }
 export interface Cosmetic {
   id: string;

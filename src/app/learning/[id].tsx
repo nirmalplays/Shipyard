@@ -106,7 +106,7 @@ export default function LearningPodPage() {
           <MonoLabel color="rgba(255,255,255,0.75)">{isPrivate ? `Private Pod · ${pod.topicName} · invite only` : 'Learning Pod · open to all'}</MonoLabel>
           <Text style={{ fontSize: 30, letterSpacing: -1, color: '#FFFFFF', ...weight(400) }}>{podName(pod)}</Text>
           <Text style={[type.callout, { color: sig.onVioletSub }]}>
-            {pod.learners}/{pod.maxLearners} learners ·{' '}
+            {pod.learners} learner{pod.learners === 1 ? '' : 's'} ·{' '}
             {isPrivate
               ? `run by @${(pod.ownerId && user(pod.ownerId)?.username) || 'its owner'}`
               : `${pod.submentors.length} sub-mentor${pod.submentors.length === 1 ? '' : 's'} · mentor ${pod.mentorId ? '@' + (user(pod.mentorId)?.username ?? 'assigned') : 'wanted: the Shipyard team moderates until one joins'}`}
@@ -126,7 +126,7 @@ export default function LearningPodPage() {
               </>
             ) : (
               <Pressable onPress={() => act('join', () => joinLearning({ podId: pod.id }), () => actions.reloadCloud())} style={{ height: 36, paddingHorizontal: 18, borderRadius: 18, backgroundColor: '#FFFFFF', justifyContent: 'center' }}>
-                <Text style={[type.callout, weight(500), { color: '#000000' }]}>{busy === 'join' ? 'Joining...' : pod.learners >= pod.maxLearners ? 'Join the waitlist' : 'Join this Pod'}</Text>
+                <Text style={[type.callout, weight(500), { color: '#000000' }]}>{busy === 'join' ? 'Joining...' : 'Join this Pod'}</Text>
               </Pressable>
             )}
           </View>

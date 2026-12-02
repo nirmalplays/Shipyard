@@ -8,7 +8,7 @@ import { Linking, Platform, Pressable, ScrollView, Share, Text, View } from 'rea
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { BadgeChip, BadgeGrid } from '../../components/Badges';
-import { AvatarWithFrame, BannerStrip, inkOn, nameColour, ProfileCover, ProfileEffect, ProTag, RANK_COLOUR, RankPill, styledName } from '../../components/Flair';
+import { AvatarWithFrame, DisplayName, ProfileCover, ProfileEffect, ProTag, RANK_COLOUR, RankPill } from '../../components/Flair';
 import { PostCard } from '../../components/PostCard';
 import { RightRail } from '../../components/RightRail';
 import { REPORT_REASONS, Sheet } from '../../components/Sheet';
@@ -137,28 +137,25 @@ export default function Profile() {
     <Button title="Add friend" style={{ flex: 1 }} small disabled={u.whoCanFriend === 'nobody'} onPress={() => { haptic('success'); actions.sendFriendRequest(u.id); }} />
   );
 
-  const styledN = styledName(u.name, flair?.font?.art);
   const nameText = (
-    <Text style={[{ fontSize: 22, letterSpacing: -0.6, ...weight(500) }, styledN.style, { color: banner ? inkOn(banner.art.hex ?? banner.art.color) : flair?.colour?.art.hex ?? nameColour(flair?.colour?.art.color) }]} numberOfLines={1}>
-      {styledN.text}
-    </Text>
+    <DisplayName name={u.name} colour={flair?.colour?.art} font={flair?.font?.art} banner={banner?.art} textStyle={{ fontSize: 22, letterSpacing: -0.6, ...weight(500) }} live />
   );
 
   const card = (
     <View onLayout={(e) => setCardW(e.nativeEvent.layout.width)} style={{ marginTop: 4, marginHorizontal: 16, borderRadius: 22, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd, overflow: 'hidden' }}>
-      <ProfileCover art={flair?.cover?.art} height={96} bannerColor={flair?.bannerColor} />
+      <ProfileCover art={flair?.cover?.art} height={96} bannerColor={flair?.bannerColor} live />
       <ProfileEffect art={flair?.effect?.art} width={cardW} height={260} />
       <View style={{ paddingHorizontal: 16, paddingBottom: 16, marginTop: -40 }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
           <View style={{ borderRadius: 28, backgroundColor: c.s1, padding: 2 }}>
-            <AvatarWithFrame userId={u.id} name={u.name} size={78} square flair={flair} />
+            <AvatarWithFrame userId={u.id} name={u.name} size={78} square flair={flair} live />
           </View>
           <View style={{ flexDirection: 'row', gap: 6, paddingBottom: 4 }}>
             <RankPill rank={path.rank} />
             {flair?.pro || rp?.pro ? <ProTag /> : null}
           </View>
         </View>
-        <View style={{ marginTop: 10, alignSelf: 'flex-start', maxWidth: '100%' }}>{banner ? <BannerStrip art={banner.art}>{nameText}</BannerStrip> : nameText}</View>
+        <View style={{ marginTop: 10, alignSelf: 'flex-start', maxWidth: '100%' }}>{nameText}</View>
         <Text style={{ fontFamily: mono, fontSize: 12, color: c.sub, marginTop: 2 }}>@{u.username}</Text>
         {title ? <Text style={[type.footnote, weight(500), { color: c.tx, marginTop: 6 }]}>{title}</Text> : null}
         <Text style={[type.footnote, { color: c.sub, marginTop: title ? 2 : 6 }]} numberOfLines={2}>

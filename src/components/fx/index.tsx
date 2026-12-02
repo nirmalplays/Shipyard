@@ -1,0 +1,155 @@
+// Cosmetics engine entry points. `live` draws the real GPU shader (profile header, Customize preview); otherwise a cheap
+// static stand-in is drawn (feeds, chat, lists), because a page can only hold a handful of live GPU canvases.
+import React, { useId, useState } from 'react';
+import { LayoutChangeEvent, StyleProp, Text, TextStyle, View, ViewStyle } from 'react-native';
+import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { useReducedMotion } from '../../theme/motion';
+import { FxView } from './FxView';
+import type { FxKind } from './shaders';
+
+export type { FxKind } from './shaders';
+
+const DEFAULTS = ['#8B5CF6', '#22D3EE', '#0B0B1A'];
+export function fxColors(colors?: string[]) {
+  return [colors?.[0] ?? DEFAULTS[0], colors?.[1] ?? colors?.[0] ?? DEFAULTS[1], colors?.[2] ?? DEFAULTS[2]];
+}
+
+function useGradId() {
+  return `fxg${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+}
+
+/** Static stand-in for a background shader: a three-stop diagonal gradient with a soft highlight. */
+export function StaticBg({ colors, width, height }: { colors?: string[]; width: number; height: number }) {
+  const [a, b, d] = fxColors(colors);
+  const id = useGradId();
+  return (
+    <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
+      <Defs>
+        <LinearGradient id={`${id}l`} x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor={d} />
+          <Stop offset="0.45" stopColor={a} />
+          <Stop offset="1" stopColor={b} />
+        </LinearGradient>
+        <RadialGradient id={`${id}r`} cx="0.25" cy="0.1" r="0.8">
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.22} />
+          <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Rect x={0} y={0} width={width} height={height} fill={`url(#${id}l)`} />
+      <Rect x={0} y={0} width={width} height={height} fill={`url(#${id}r)`} />
+    </Svg>
+  );
+}
+
+/** Static stand-in for an avatar decoration: a two-colour gradient ring with a soft outer glow. */
+export function StaticDeco({ colors, size, avatar, square }: { colors?: string[]; size: number; avatar: number; square?: boolean }) {
+  const [a, b] = fxColors(colors);
+  const id = useGradId();
+  const sw = Math.max(2, avatar / 16);
+  const r = avatar / 2 + sw / 2 + 1;
+  const c = size / 2;
+  return (
+    <Svg width={size} height={size} pointerEvents="none">
+      <Defs>
+        <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor={a} />
+          <Stop offset="1" stopColor={b} />
+        </LinearGradient>
+      </Defs>
+      {square ? (
+        <>
+          <Rect x={c - r - sw} y={c - r - sw} width={(r + sw) * 2} height={(r + sw) * 2} rx={(r + sw) * 0.54} fill="none" stroke={a} strokeOpacity={0.25} strokeWidth={sw * 2} />
+          <Rect x={c - r} y={c - r} width={r * 2} height={r * 2} rx={r * 0.54} fill="none" stroke={`url(#${id})`} strokeWidth={sw} />
+        </>
+      ) : (
+        <>
+          <Circle cx={c} cy={c} r={r + sw * 0.8} fill="none" stroke={a} strokeOpacity={0.25} strokeWidth={sw * 2} />
+          <Circle cx={c} cy={c} r={r} fill="none" stroke={`url(#${id})`} strokeWidth={sw} />
+        </>
+      )}
+    </Svg>
+  );
+}
+
+function useSize() {
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    const w = Math.round(width);
+    const h = Math.round(height);
+    setSize((s) => (s.w === w && s.h === h ? s : { w, h }));
+  };
+  return [size, onLayout] as const;
+}
+
+/**
+ * Fills its parent (absolutely positioned) with a background or effect shader. Put it first inside a View with
+ * overflow hidden; children drawn after it sit on top.
+ */
+export function FxLayer({ kind, fx, colors, live, style }: { kind: Extract<FxKind, 'bg' | 'effect'>; fx: string; colors?: string[]; live?: boolean; style?: StyleProp<ViewStyle> }) {
+  const reduced = useReducedMotion();
+  const [{ w, h }, onLayout] = useSize();
+  const still = kind === 'bg' ? <StaticBg colors={colors} width={w} height={h} /> : null;
+  return (
+    <View style={[{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }, style]} onLayout={onLayout} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {w > 0 && h > 0 ? live ? <FxView kind={kind} fx={fx} colors={fxColors(colors)} width={w} height={h} live={!reduced} fallback={still} /> : still : null}
+    </View>
+  );
+}
+
+/**
+ * Avatar decoration drawn around an avatar of `avatar` px, centred in a box of `box` px (the avatar's footprint).
+ * The canvas is larger than the box and overflows it, so flames and glows can spill out like Discord decorations.
+ */
+export function FxDeco({ fx, colors, avatar, box, square, live }: { fx: string; colors?: string[]; avatar: number; box: number; square?: boolean; live?: boolean }) {
+  const reduced = useReducedMotion();
+  const size = Math.round(box * 1.36);
+  const off = (box - size) / 2;
+  const still = <StaticDeco colors={colors} size={size} avatar={avatar} square={square} />;
+  return (
+    <View style={{ position: 'absolute', left: off, top: off, width: size, height: size }} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {live ? <FxView kind="deco" fx={fx} colors={fxColors(colors)} width={size} height={size} live={!reduced} r0={avatar / size} sq={square ? 0.54 : 0} fallback={still} /> : still}
+    </View>
+  );
+}
+
+/** A display name painted with a shader (gradient, fire, holo, chrome, gold) and an optional neon glow. */
+export function FxName({
+  text,
+  fx,
+  colors,
+  live,
+  glow,
+  fontSize = 16,
+  maxWidth = 320,
+  fallbackStyle,
+  numberOfLines = 1,
+}: {
+  text: string;
+  fx: string;
+  colors?: string[];
+  live?: boolean;
+  glow?: boolean;
+  fontSize?: number;
+  maxWidth?: number;
+  fallbackStyle?: StyleProp<TextStyle>;
+  numberOfLines?: number;
+}) {
+  const reduced = useReducedMotion();
+  const [a, b] = fxColors(colors);
+  const still = (
+    <Text
+      style={[fallbackStyle, { color: a }, glow ? { textShadowColor: b, textShadowRadius: fontSize * 0.5, textShadowOffset: { width: 0, height: 0 } } : null]}
+      numberOfLines={numberOfLines}
+    >
+      {text}
+    </Text>
+  );
+  if (!live) return still;
+  const h = Math.round(fontSize * 1.5);
+  return (
+    <View accessibilityRole="text" accessibilityLabel={text}>
+      <FxView kind="text" fx={fx} colors={fxColors(colors)} width={maxWidth} height={h} live={!reduced} text={text} fontSize={fontSize} glow={glow} fallback={still} />
+    </View>
+  );
+}

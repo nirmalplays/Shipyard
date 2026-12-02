@@ -67,7 +67,8 @@ export default function Learn() {
   const myPods = data?.pods.filter((p) => p.myRole) ?? [];
   const otherPods = data?.pods.filter((p) => !p.myRole) ?? [];
   const upcoming = (data?.classes ?? []).filter((cl) => cl.startsAt + cl.minutes * 60_000 > now).slice(0, 8);
-  const topicsWithoutPod = (data?.topics ?? []).filter((t) => !data?.pods.some((p) => p.topic === t.id));
+  // Every topic I'm not seated in yet: joining puts me in a random Pod for it (a class of up to 50 active learners).
+  const topicsWithoutPod = (data?.topics ?? []).filter((t) => !data?.pods.some((p) => p.topic === t.id && p.myRole));
 
   const body = (
     <ScrollView showsVerticalScrollIndicator={!wide} contentContainerStyle={{ paddingTop: 22, paddingBottom: 60 }}>
@@ -98,7 +99,7 @@ export default function Learn() {
           ) : (
             <>
               <Text style={{ fontSize: 22, letterSpacing: -0.6, color: '#FFFFFF', ...weight(400) }}>Take the Skill Check</Text>
-              <Text style={[type.callout, { color: sig.onVioletSub }]}>10 questions, about 7 minutes. Get your level, your strengths, and Learning Pods for what to work on next.</Text>
+              <Text style={[type.callout, { color: sig.onVioletSub }]}>20 fresh questions in 40 minutes: hard multiple choice, written answers and code. Get your level, your strengths, and a Pod for every topic you take.</Text>
               <Pressable onPress={() => router.push('/skill-check')} style={{ alignSelf: 'flex-start', height: 36, paddingHorizontal: 18, borderRadius: 18, backgroundColor: '#FFFFFF', justifyContent: 'center', marginTop: 4 }}>
                 <Text style={[type.callout, weight(500), { color: '#000000' }]}>Start</Text>
               </Pressable>
@@ -113,14 +114,11 @@ export default function Learn() {
             <Text style={[type.body, { color: c.tx }]}>You&apos;re weak in these right now. A Learning Pod for each is one tap away.</Text>
             {weak.map((t) => {
               const inPod = data?.pods.some((p) => p.topic === t && p.myRole);
-              const waiting = data?.waitlist.includes(t);
               return (
                 <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 }}>
                   <Text style={[type.bodyMedium, { color: c.tx, flex: 1 }]}>{name(t)}</Text>
                   {inPod ? (
                     <Text style={[type.caption, { color: c.sub }]}>In a Pod</Text>
-                  ) : waiting ? (
-                    <Text style={[type.caption, { color: c.sub }]}>Waitlisted</Text>
                   ) : (
                     <Button title="Join a Pod" small loading={busy === 'w' + t} onPress={() => act('w' + t, () => joinLearning({ topic: t }))} />
                   )}
@@ -162,7 +160,8 @@ export default function Learn() {
 
         {topicsWithoutPod.length ? (
           <>
-            <MonoLabel style={{ marginTop: 18, marginBottom: 8 }}>Start learning a topic</MonoLabel>
+            <MonoLabel style={{ marginTop: 18, marginBottom: 4 }}>Join a topic Pod</MonoLabel>
+            <Text style={[type.footnote, { color: c.sub, marginBottom: 8 }]}>One Pod per topic, like a class: you get a random seat in a Pod with room (up to 50 active learners). Quiet members don&apos;t take a seat from you.</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {topicsWithoutPod.map((t: Topic) => (
                 <PressableScale
@@ -266,7 +265,6 @@ function ClassCard({ cl, first, name, now, busy, act, hostName }: { cl: ClassIte
 }
 
 function PodRow({ p, busy, act, mentorName }: { p: LearningPod; busy: string | null; act: (k: string, fn: () => Promise<unknown>) => void; mentorName?: string }) {
-  const full = p.learners >= p.maxLearners;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
       <Pressable onPress={() => router.push(`/learning/${p.id}`)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }} accessibilityRole="link">
@@ -276,7 +274,7 @@ function PodRow({ p, busy, act, mentorName }: { p: LearningPod; busy: string | n
             {podName(p)}
           </Text>
           <Text style={[type.footnote, { color: c.sub }]} numberOfLines={1}>
-            {p.visibility === 'private' ? `Private · ${p.topicName}` : mentorName ? `Mentor @${mentorName}` : 'Mentor wanted · run by Shipyard team'} · {p.learners}/{p.maxLearners} learners
+            {p.visibility === 'private' ? `Private · ${p.topicName}` : mentorName ? `Mentor @${mentorName}` : 'Mentor wanted · run by Shipyard team'} · {p.learners} learner{p.learners === 1 ? '' : 's'}
             {p.nextClass ? ` · next class ${whenLabel(p.nextClass.startsAt)}` : ''}
           </Text>
         </View>
@@ -284,7 +282,7 @@ function PodRow({ p, busy, act, mentorName }: { p: LearningPod; busy: string | n
       {p.myRole ? (
         <Text style={[type.caption, { color: c.sub }]}>{p.myRole === 'learner' ? 'Learning' : p.myRole === 'submentor' ? 'Sub-mentor' : p.myRole === 'owner' ? 'Owner' : 'Mentor'}</Text>
       ) : (
-        <Button title={full ? 'Waitlist' : 'Join'} small variant="secondary" loading={busy === 'p' + p.id} onPress={() => act('p' + p.id, () => joinLearning({ podId: p.id }))} />
+        <Button title="Join" small variant="secondary" loading={busy === 'p' + p.id} onPress={() => act('p' + p.id, () => joinLearning({ podId: p.id }))} />
       )}
     </View>
   );

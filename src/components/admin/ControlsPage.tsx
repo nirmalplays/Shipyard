@@ -2,10 +2,12 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
 import { STACKS, CITIES } from '../../data/seed';
-import { useStore } from '../../data/store';
+import type { Picked } from '../../data/social';
+import { useMe, useStore } from '../../data/store';
 import { supabase } from '../../lib/supabase';
 import { c, type, weight } from '../../theme/tokens';
 import { Button, Chip } from '../ui';
+import { MediaPicker, uploadAdminMedia } from './MediaPicker';
 import { ErrorLine, Field, Loading, Panel, rpc, Segments, useConfirm, when } from './kit';
 
 type Settings = Record<string, { value: unknown; updated_at: string; updated_by: string | null }>;
@@ -142,6 +144,8 @@ export function NotifyPage() {
   const [value, setValue] = useState('');
   const [text, setText] = useState('');
   const [href, setHref] = useState('');
+  const [files, setFiles] = useState<Picked[]>([]);
+  const me = useMe();
   const [error, setError] = useState<string | null>(null);
   const { ask, dialog } = useConfirm();
   const ready = text.trim().length >= 5 && (aud === 'everyone' || aud === 'admins' || value.trim().length > 0);
@@ -149,14 +153,16 @@ export function NotifyPage() {
   const send = () =>
     ask({
       title: `Send to ${who}?`,
-      body: `"${text.trim()}"`,
+      body: `"${text.trim()}"${files.length ? ` with ${files.length === 1 && files[0].kind === 'video' ? 'a video' : `${files.length} photo${files.length === 1 ? '' : 's'}`}` : ''}`,
       confirm: 'Send',
       run: async () => {
         setError(null);
         try {
-          const n = await rpc<number>('admin_notify', { p_audience: aud, p_value: value.trim() || null, p_text: text.trim(), p_href: href.trim() || null });
+          const media = await uploadAdminMedia(me.id, files);
+          const n = await rpc<number>('admin_notify', { p_audience: aud, p_value: value.trim() || null, p_text: text.trim(), p_href: href.trim() || null, p_media: media });
           showToast(`Sent to ${n.toLocaleString()} member${n === 1 ? '' : 's'}.`);
           setText('');
+          setFiles([]);
         } catch (e) {
           setError((e as Error).message);
           throw e;
@@ -201,6 +207,7 @@ export function NotifyPage() {
         {aud === 'user' ? <Field value={value} onChangeText={setValue} placeholder="@username" /> : null}
         <Field value={text} onChangeText={setText} placeholder="Message (max 300 characters)" multiline />
         <Field value={href} onChangeText={setHref} placeholder="Opens when tapped (optional): /learn, /opportunities, or https://…" />
+        <MediaPicker files={files} onChange={setFiles} onError={setError} />
         <ErrorLine text={error} />
         <Button title={`Send to ${who}`} disabled={!ready} onPress={send} style={{ alignSelf: 'flex-start' }} />
       </Panel>

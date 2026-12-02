@@ -48,3 +48,6 @@ yarn-error.*
 scripts/_*.mjs
 
 dist-admin/
+
+supabase/.temp/
+scripts/_*.sql

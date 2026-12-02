@@ -26,6 +26,22 @@ export const STACKS = [
   'DevOps',
   'UI/UX',
   'DSA',
+  'JavaScript',
+  'TypeScript',
+  'C',
+  'C++',
+  'HTML/CSS',
+  'Rust',
+  'C#',
+  'PHP',
+  'Kotlin',
+  'Android',
+  'Swift',
+  'iOS',
+  'Web3',
+  'Cloud',
+  'Cybersecurity',
+  'Data Science',
 ];
 
 export const CITIES = ['Chennai', 'Bengaluru', 'Coimbatore', 'Hyderabad', 'Pune', 'Mumbai', 'Delhi', 'Remote'];

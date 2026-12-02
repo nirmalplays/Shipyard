@@ -1,13 +1,14 @@
-// Equipped cosmetics, drawn in code (solid fills + SVG patterns, no gradients, no images, no emoji).
+// Equipped cosmetics. Classic items are drawn with solid fills + SVG patterns; shader items (art.fx) use the GPU engine in ./fx.
 // Reusable anywhere a member is shown: <NameWithFlair userId name />, <AvatarWithFrame userId name />, <ProfileCover art />.
 // Pass `flair` when you already have it; otherwise the components fetch it (batched, cached) via useFlair().
 import React, { useEffect } from 'react';
-import { Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
+import { StyleSheet, Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
 import Animated, { cancelAnimation, Easing, interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { CosmeticArt, Flair, Rank, useFlair } from '../data/rewards';
 import { useReducedMotion } from '../theme/motion';
 import { c, mono, scheme, serifItalic, sig, swatches, type, weight } from '../theme/tokens';
+import { FxDeco, FxLayer, FxName, fxColors } from './fx';
 import { Avatar } from './ui';
 
 // ---------------------------------------------------------------- palette (token colours only)
@@ -151,7 +152,15 @@ function Drift({ on, distance, children }: { on: boolean; distance: number; chil
   return <Animated.View style={[{ position: 'absolute', left: 0, top: 0, right: -distance, bottom: 0 }, st]} pointerEvents="none">{children}</Animated.View>;
 }
 
-export function ProfileCover({ art, height = 120, style, children, bannerColor }: { art?: CosmeticArt | null; height?: number; style?: StyleProp<ViewStyle>; children?: React.ReactNode; bannerColor?: string | null }) {
+export function ProfileCover({ art, height = 120, style, children, bannerColor, live }: { art?: CosmeticArt | null; height?: number; style?: StyleProp<ViewStyle>; children?: React.ReactNode; bannerColor?: string | null; live?: boolean }) {
+  if (art?.fx) {
+    return (
+      <View style={[{ height, backgroundColor: fxColors(art.colors)[2], overflow: 'hidden' }, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <FxLayer kind="bg" fx={art.fx} colors={art.colors} live={live} />
+        {children}
+      </View>
+    );
+  }
   const a = art ?? (bannerColor ? { hex: bannerColor, pattern: 'none' } : { color: 'ink', pattern: 'none' });
   const col = a.hex ?? a.color;
   return (
@@ -165,7 +174,15 @@ export function ProfileCover({ art, height = 120, style, children, bannerColor }
 }
 
 // ---------------------------------------------------------------- name banner
-export function BannerStrip({ art, children, style }: { art: CosmeticArt; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+export function BannerStrip({ art, children, style, live }: { art: CosmeticArt; children: React.ReactNode; style?: StyleProp<ViewStyle>; live?: boolean }) {
+  if (art.fx) {
+    return (
+      <View style={[{ alignSelf: 'flex-start', borderRadius: 10, overflow: 'hidden', backgroundColor: fxColors(art.colors)[2], paddingHorizontal: 10, paddingVertical: 3, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)' }, style]}>
+        <FxLayer kind="bg" fx={art.fx} colors={art.colors} live={live} />
+        {children}
+      </View>
+    );
+  }
   return (
     <View style={[{ alignSelf: 'flex-start', borderRadius: 8, overflow: 'hidden', backgroundColor: palette(art.hex ?? art.color), paddingHorizontal: 8, paddingVertical: 2 }, style]}>
       <Drift on={!!art.animated} distance={55}>
@@ -260,6 +277,7 @@ export function AvatarWithFrame({
   frame,
   onPress,
   online,
+  live,
 }: {
   userId?: string;
   name: string;
@@ -270,6 +288,8 @@ export function AvatarWithFrame({
   frame?: CosmeticArt | null;
   onPress?: () => void;
   online?: boolean;
+  /** Draw a shader decoration live (profile header, Customize). Lists get the static version. */
+  live?: boolean;
 }) {
   const fetched = useFlair(flair || frame !== undefined ? undefined : userId);
   const art = frame !== undefined ? frame : (flair ?? fetched)?.frame?.art;
@@ -278,7 +298,7 @@ export function AvatarWithFrame({
   return (
     <View style={{ width: outer, height: outer, alignItems: 'center', justifyContent: 'center' }}>
       <Avatar name={name} userId={userId} size={size} square={square} onPress={onPress} online={online} />
-      {art ? <FrameRing art={art} size={outer} square={square} /> : null}
+      {art?.fx ? <FxDeco fx={art.fx} colors={art.colors} avatar={size} box={outer} square={square} live={live} /> : art ? <FrameRing art={art} size={outer} square={square} /> : null}
     </View>
   );
 }
@@ -351,6 +371,56 @@ function CycleText({ colors, style, children, numberOfLines }: { colors: string[
   );
 }
 
+/** Text colour on a nameplate. Shader plates are dark and busy, so they always take white. */
+export function plateInk(art: CosmeticArt) {
+  return art.fx ? '#FFFFFF' : inkOn(art.hex ?? art.color);
+}
+
+/**
+ * A name drawn with a nameplate, name colour (solid, pulsing or shader-painted) and display-name style. `live` animates
+ * shader cosmetics (profile header, Customize); elsewhere they render as a static stand-in.
+ */
+export function DisplayName({
+  name,
+  colour,
+  font,
+  banner,
+  textStyle,
+  live,
+  numberOfLines = 1,
+}: {
+  name: string;
+  colour?: CosmeticArt | null;
+  font?: CosmeticArt | null;
+  banner?: CosmeticArt | null;
+  textStyle?: StyleProp<TextStyle>;
+  live?: boolean;
+  numberOfLines?: number;
+}) {
+  const styled = styledName(name, font);
+  const solid = banner && !colour?.fx ? plateInk(banner) : colour?.hex ?? nameColour(colour?.color);
+  const baseStyle = [type.bodyMedium, textStyle, styled.style, { color: solid }];
+  const fontSize = StyleSheet.flatten(baseStyle)?.fontSize ?? 15;
+  const label = colour?.fx ? (
+    <FxName text={styled.text} fx={colour.fx} colors={colour.colors} glow={colour.glow} live={live} fontSize={fontSize} fallbackStyle={baseStyle} numberOfLines={numberOfLines} />
+  ) : !banner && colour?.animated && colour.cycle?.length ? (
+    <CycleText colors={colour.cycle} style={baseStyle} numberOfLines={numberOfLines}>
+      {styled.text}
+    </CycleText>
+  ) : (
+    <Text style={baseStyle} numberOfLines={numberOfLines}>
+      {styled.text}
+    </Text>
+  );
+  return banner ? (
+    <BannerStrip art={banner} live={live}>
+      {label}
+    </BannerStrip>
+  ) : (
+    <View style={{ flexShrink: 1 }}>{label}</View>
+  );
+}
+
 /**
  * A member's name with their equipped banner (strip behind the name), name colour (static or animated), display-name
  * style and, optionally, title and rank. Use it in post headers, chat, member lists and leaderboards.
@@ -364,6 +434,7 @@ export function NameWithFlair({
   showRank,
   showBanner = true,
   numberOfLines = 1,
+  live,
 }: {
   userId?: string;
   name: string;
@@ -373,28 +444,14 @@ export function NameWithFlair({
   showRank?: boolean;
   showBanner?: boolean;
   numberOfLines?: number;
+  live?: boolean;
 }) {
   const fetched = useFlair(flair ? undefined : userId);
   const f = flair ?? fetched;
-  const banner = showBanner ? f?.banner : null;
-  const cart = f?.colour?.art;
-  const colour = banner ? inkOn(banner.art.hex ?? banner.art.color) : cart?.hex ?? nameColour(cart?.color);
-  const styled = styledName(name, f?.font?.art);
-  const baseStyle = [type.bodyMedium, textStyle, styled.style, { color: colour }];
-  const label =
-    !banner && cart?.animated && cart.cycle?.length ? (
-      <CycleText colors={cart.cycle} style={baseStyle} numberOfLines={numberOfLines}>
-        {styled.text}
-      </CycleText>
-    ) : (
-      <Text style={baseStyle} numberOfLines={numberOfLines}>
-        {styled.text}
-      </Text>
-    );
   return (
     <View style={{ minWidth: 0 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}>
-        {banner ? <BannerStrip art={banner.art}>{label}</BannerStrip> : <View style={{ flexShrink: 1 }}>{label}</View>}
+        <DisplayName name={name} colour={f?.colour?.art} font={f?.font?.art} banner={showBanner ? f?.banner?.art : null} textStyle={textStyle} live={live} numberOfLines={numberOfLines} />
         {showRank && f ? <RankPill rank={f.rank} small /> : null}
         {showRank && f?.pro ? <ProTag /> : null}
       </View>
@@ -453,6 +510,13 @@ function Particle({ i, art, width, height }: { i: number; art: CosmeticArt; widt
 export function ProfileEffect({ art, width, height }: { art?: CosmeticArt | null; width: number; height: number }) {
   const reduced = useReducedMotion();
   if (!art || reduced || width <= 0) return null;
+  if (art.fx) {
+    return (
+      <View style={{ position: 'absolute', left: 0, top: 0, width, height, overflow: 'hidden' }} pointerEvents="none">
+        <FxLayer kind="effect" fx={art.fx} colors={art.colors} live />
+      </View>
+    );
+  }
   return (
     <View style={{ position: 'absolute', left: 0, top: 0, width, height, overflow: 'hidden' }} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {Array.from({ length: FX_COUNT }, (_, i) => (

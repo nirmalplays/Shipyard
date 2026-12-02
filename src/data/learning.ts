@@ -170,3 +170,76 @@ export const createPrivatePod = (topic: string, title: string) =>
 export const joinPrivatePod = (code: string) => rpc<{ status: string; pod_id: string }>('join_private_pod', { p_code: code });
 export const managePrivatePod = (pod: string, action: 'remove' | 'new_code' | 'make_owner' | 'close', user?: string) =>
   rpc<{ ok?: boolean; code?: string }>('manage_private_pod', { p_pod: pod, p_action: action, p_user: user ?? null });
+// ---------------------------------------------------------------- assessments (Edge Function "assess", 0030)
+export interface TopicFull extends Topic {
+  category: string;
+  sort: number;
+}
+export type AssessMode = 'skill' | 'practice';
+export interface AssessQuestion {
+  id: string;
+  type: 'mcq' | 'short' | 'code';
+  topic: string;
+  difficulty: string;
+  prompt: string;
+  code: string;
+  options?: string[];
+  language?: string;
+  starter?: string;
+  points: number;
+  /** Only after submit: */
+  answer?: number;
+  explanation?: string;
+  model_answer?: string;
+  rubric?: string[];
+}
+export interface AssessTest {
+  session_id: string;
+  mode: AssessMode;
+  topics: string[];
+  topic_names: Record<string, string>;
+  source: 'ai' | 'bank' | 'mixed';
+  questions: AssessQuestion[];
+  time_limit_seconds: number;
+  seconds_left: number;
+  resumed: boolean;
+}
+export interface AssessResult {
+  pct: number;
+  earned: number;
+  max: number;
+  level: Level;
+  topics: { topic: string; pct: number }[];
+  items: { id: string; correct?: boolean; score?: number; feedback?: string }[];
+  strengths: string[];
+  weak: string[];
+  pods: { topic: string; pod_id: string }[];
+  mode: AssessMode;
+  questions: AssessQuestion[];
+}
+
+async function assess<T>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('assess', { body });
+  if (error) {
+    let msg = error.message;
+    const ctx = (error as { context?: Response }).context;
+    if (ctx && typeof ctx.json === 'function') {
+      try {
+        const j = await ctx.json();
+        if (j?.error) msg = j.error;
+      } catch {}
+    }
+    if (/Failed to send a request|not found|404/i.test(msg)) msg = 'Tests are being set up. Try again in a few minutes.';
+    throw new Error(msg);
+  }
+  if (data?.error) throw new Error(data.error);
+  return data as T;
+}
+
+export async function loadTopicCatalogue(): Promise<TopicFull[]> {
+  const { data, error } = await supabase.from('skill_topics').select('*').order('sort');
+  if (error) throw new Error(error.message);
+  return data as TopicFull[];
+}
+export const startAssessment = (mode: AssessMode, topics: string[]) => assess<AssessTest>({ action: 'start', mode, topics });
+export const submitAssessment = (session: string, answers: Record<string, number | string>) => assess<AssessResult>({ action: 'submit', session, answers });

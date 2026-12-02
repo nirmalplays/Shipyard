@@ -1,244 +1,382 @@
-// Skill Check (docs/ui-motion-spec.md "Skill Check"): 10 questions, 45 s each, scored on the server.
-// Results are honest but never shaming: strengths + "areas to strengthen", each paired with a next step.
+// Skill Check and practice tests. Questions are written fresh for every attempt by the "assess" Edge Function (Grok):
+// hard multiple choice, short written answers and a coding task, graded on the server. Pick up to 3 topics from the
+// full catalogue. A Skill Check sets your level (every 14 days) and seats you in a Pod per topic; practice is any time.
 import { router } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
-import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AccentTitle, Button, Chip, Icon, MonoLabel, PressableScale } from '../components/ui';
-import { offerMentor, QuizResult, QuizStart, setLearningCurve, startSkillCheck, submitSkillCheck } from '../data/learning';
-import { STACKS } from '../data/seed';
+import {
+  AssessMode,
+  AssessResult,
+  AssessTest,
+  loadTopicCatalogue,
+  offerMentor,
+  setLearningCurve,
+  startAssessment,
+  submitAssessment,
+  TopicFull,
+} from '../data/learning';
 import { useMe, useStore } from '../data/store';
 import { haptic, winPattern } from '../theme/haptics';
 import { c, mono, sig, type, weight } from '../theme/tokens';
 
-type Phase = 'pick' | 'quiz' | 'result' | 'curve' | 'mentor' | 'done';
-const LEVEL_NEXT: Record<string, string> = {
-  Explorer: 'Builder',
-  Builder: 'Shipper',
-  Shipper: 'Expert',
-  Expert: 'Elite',
-};
+type Phase = 'pick' | 'building' | 'test' | 'grading' | 'result' | 'review' | 'curve' | 'mentor' | 'done';
+const LEVEL_NEXT: Record<string, string> = { Explorer: 'Builder', Builder: 'Shipper', Shipper: 'Expert', Expert: 'Elite' };
+const KIND_LABEL = { mcq: 'Multiple choice', short: 'Written answer', code: 'Write the code' } as const;
+
+function clock(s: number) {
+  const m = Math.floor(s / 60);
+  return `${m}:${String(s % 60).padStart(2, '0')}`;
+}
 
 export default function SkillCheck() {
-  const { mode, actions } = useStore();
+  const { mode: storeMode, actions } = useStore();
   const me = useMe();
   const [phase, setPhase] = useState<Phase>('pick');
-  const [stack, setStack] = useState(me.stack.find((s) => STACKS.includes(s)) ?? 'React');
-  const [quiz, setQuiz] = useState<QuizStart | null>(null);
+  const [catalogue, setCatalogue] = useState<TopicFull[] | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [kind, setKind] = useState<AssessMode>('skill');
+  const [test, setTest] = useState<AssessTest | null>(null);
   const [i, setI] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, number>>({});
-  const [deadline, setDeadline] = useState(0);
-  const [tick, setTick] = useState(0);
-  const [result, setResult] = useState<QuizResult | null>(null);
+  const [answers, setAnswers] = useState<Record<string, number | string>>({});
+  const [endsAt, setEndsAt] = useState(0);
+  const [now, setNow] = useState(0);
+  const [result, setResult] = useState<AssessResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<string[]>([]);
-  const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
-  const bar = useSharedValue(1);
-  const barStyle = useAnimatedStyle(() => ({ transform: [{ scaleX: bar.value }] }));
+  const [filter, setFilter] = useState('');
 
-  const q = quiz?.questions[i];
-  const submit = async (final: Record<string, number>) => {
-    if (!quiz) return;
-    clearInterval(timer.current);
+  useEffect(() => {
+    if (storeMode !== 'cloud') return;
+    loadTopicCatalogue()
+      .then((ts) => {
+        setCatalogue(ts);
+        const mine = me.stack.map((s) => s.toLowerCase());
+        setPicked((p) => (p.length ? p : ts.filter((t) => t.stacks.some((s) => mine.includes(s.toLowerCase()))).slice(0, 2).map((t) => t.id)));
+      })
+      .catch((e) => setErr(e instanceof Error ? e.message : String(e)));
+  }, [storeMode, me.stack]);
+
+  const groups = useMemo(() => {
+    const f = filter.trim().toLowerCase();
+    const m = new Map<string, TopicFull[]>();
+    for (const t of catalogue ?? []) {
+      if (f && !t.name.toLowerCase().includes(f) && !t.category.toLowerCase().includes(f)) continue;
+      m.set(t.category, [...(m.get(t.category) ?? []), t]);
+    }
+    return [...m.entries()];
+  }, [catalogue, filter]);
+  const topicName = (id: string) => test?.topic_names?.[id] ?? catalogue?.find((t) => t.id === id)?.name ?? id;
+
+  // ---------------------------------------------------------------- timer
+  const submitRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (phase !== 'test') return;
+    const h = setInterval(() => {
+      const n = Date.now();
+      setNow(n);
+      if (endsAt && n >= endsAt) {
+        clearInterval(h);
+        haptic('warning');
+        submitRef.current();
+      }
+    }, 1000);
+    return () => clearInterval(h);
+  }, [phase, endsAt]);
+  const left = Math.max(0, Math.round((endsAt - now) / 1000));
+
+  const begin = async () => {
     setBusy(true);
+    setErr(null);
+    setPhase('building');
     try {
-      const r = await submitSkillCheck(quiz.attempt_id, final);
+      const t = await startAssessment(kind, picked);
+      setTest(t);
+      setI(0);
+      setAnswers({});
+      const n = Date.now();
+      setNow(n);
+      setEndsAt(n + t.seconds_left * 1000);
+      setPhase('test');
+      haptic('tap');
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+      setPhase('pick');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submit = async () => {
+    if (!test) return;
+    setPhase('grading');
+    setErr(null);
+    try {
+      const r = await submitAssessment(test.session_id, answers);
       setResult(r);
       setPhase('result');
       winPattern();
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
+      setPhase('test');
     }
   };
-  /** Starts the 45-second clock for the current question (called from event handlers, not effects). */
-  const startClock = (secs: number) => {
-    setDeadline(Date.now() + secs * 1000);
-    setTick(Date.now());
-    bar.set(1);
-    bar.set(withTiming(0, { duration: secs * 1000, easing: Easing.linear }));
-  };
-  const next = (picked?: number) => {
-    if (!quiz || !q) return;
-    const a = picked === undefined ? answers : { ...answers, [q.id]: picked };
-    setAnswers(a);
-    if (i + 1 >= quiz.questions.length) submit(a);
-    else {
-      setI(i + 1);
-      startClock(quiz.seconds_per_question);
-    }
-  };
-  const left = Math.max(0, Math.ceil((deadline - tick) / 1000));
-
-  // Ticks twice a second; when time runs out the question counts as unanswered and we move on.
-  const nextRef = useRef(next);
-  const deadlineRef = useRef(deadline);
   useEffect(() => {
-    nextRef.current = next;
-    deadlineRef.current = deadline;
+    submitRef.current = submit;
   });
-  useEffect(() => {
-    if (phase !== 'quiz') return;
-    timer.current = setInterval(() => {
-      const n = Date.now();
-      setTick(n);
-      if (deadlineRef.current && n >= deadlineRef.current) {
-        deadlineRef.current = n + 60_000; // guard against double-advance before the next render
-        haptic('warning');
-        nextRef.current();
-      }
-    }, 500);
-    return () => clearInterval(timer.current);
-  }, [phase]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/learn'));
-  const name = (id: string) => result?.topics.find((x) => x.topic === id)?.name ?? id;
 
-  if (mode !== 'cloud') {
+  if (storeMode !== 'cloud') {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg, padding: 20, gap: 14 }}>
         <Pressable onPress={back} style={{ width: 40, height: 44, justifyContent: 'center' }} accessibilityLabel="Back">
           <Icon as={ChevronLeft} size={24} color={c.tx} />
         </Pressable>
         <AccentTitle text="Skill" accent="Check." />
-        <Text style={[type.body, { color: c.sub }]}>The Skill Check is scored on our server, so it needs a real account. Sign up with email or Google to take it.</Text>
+        <Text style={[type.body, { color: c.sub }]}>Tests are written and graded on our server, so they need a real account. Sign up with email or Google to take one.</Text>
       </SafeAreaView>
     );
   }
 
+  const q = test?.questions[i];
+  const answered = test ? test.questions.filter((x) => answers[x.id] !== undefined && String(answers[x.id]).trim() !== '').length : 0;
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingBottom: 30, width: '100%', maxWidth: 620, alignSelf: 'center' }}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingBottom: 30, width: '100%', maxWidth: 760, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
         <View style={{ height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Pressable onPress={back} style={{ width: 40, height: 44, marginLeft: -8, justifyContent: 'center' }} accessibilityLabel="Close">
             <Icon as={ChevronLeft} size={24} color={c.tx} />
           </Pressable>
-          <MonoLabel>{phase === 'quiz' && quiz ? `Question ${i + 1} of ${quiz.questions.length}` : 'Skill Check'}</MonoLabel>
-          <View style={{ width: 40 }} />
+          <MonoLabel>{phase === 'test' && test ? `Question ${i + 1} of ${test.questions.length}` : kind === 'skill' ? 'Skill Check' : 'Practice test'}</MonoLabel>
+          {phase === 'test' ? <Text style={{ fontFamily: mono, fontSize: 13, color: left <= 120 ? c.danger : c.sub, width: 56, textAlign: 'right' }}>{clock(left)}</Text> : <View style={{ width: 40 }} />}
         </View>
 
         {phase === 'pick' ? (
-          <View style={{ flex: 1, gap: 16, paddingTop: 18 }}>
-            <AccentTitle text="Find your" accent="level." />
-            <Text style={[type.body, { color: c.sub, lineHeight: 22 }]}>
-              10 questions, 45 seconds each: 7 from your stack, 3 general. You get a level, your strengths and the areas to work on next. Retake every 14 days.
-            </Text>
-            <MonoLabel style={{ marginTop: 10 }}>Which stack?</MonoLabel>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {STACKS.map((s) => (
-                <Chip key={s} label={s} selected={stack === s} onPress={() => setStack(s)} />
-              ))}
+          <View style={{ flex: 1, gap: 14, paddingTop: 14 }}>
+            <AccentTitle text={kind === 'skill' ? 'Find your' : 'Sharpen your'} accent={kind === 'skill' ? 'level.' : 'skills.'} />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Chip label="Skill Check" selected={kind === 'skill'} onPress={() => setKind('skill')} />
+              <Chip label="Practice test" selected={kind === 'practice'} onPress={() => setKind('practice')} />
             </View>
-            {err ? <Text style={[type.footnote, { color: c.danger }]}>{err}</Text> : null}
-            <View style={{ flex: 1, minHeight: 20 }} />
-            <Button
-              title="Start"
-              loading={busy}
-              onPress={async () => {
-                setBusy(true);
-                setErr(null);
-                try {
-                  const qz = await startSkillCheck(stack);
-                  setQuiz(qz);
-                  setI(0);
-                  setAnswers({});
-                  setPhase('quiz');
-                  startClock(qz.seconds_per_question);
-                  haptic('tap');
-                } catch (e) {
-                  setErr(e instanceof Error ? e.message : String(e));
-                } finally {
-                  setBusy(false);
-                }
-              }}
+            <Text style={[type.body, { color: c.sub, lineHeight: 22 }]}>
+              {kind === 'skill'
+                ? '20 new questions, 40 minutes: hard multiple choice, written answers and coding tasks, graded on the server. Sets your level and seats you in a Pod for each topic. Every 14 days.'
+                : '12 new questions, 25 minutes, any time. Doesn’t change your level. Every answer comes back with an explanation.'}
+            </Text>
+            <MonoLabel style={{ marginTop: 6 }}>Pick up to 3 topics · {picked.length}/3</MonoLabel>
+            <TextInput
+              value={filter}
+              onChangeText={setFilter}
+              placeholder="Search topics: C++, WebSockets, Web3…"
+              placeholderTextColor={c.faint}
+              style={[type.body, { color: c.tx, height: 44, borderRadius: 12, paddingHorizontal: 14, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd }]}
             />
+            {!catalogue && !err ? <ActivityIndicator color={c.sub} /> : null}
+            {groups.map(([cat, ts]) => (
+              <View key={cat} style={{ gap: 8 }}>
+                <Text style={[type.footnote, weight(500), { color: c.sub }]}>{cat}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {ts.map((t) => {
+                    const on = picked.includes(t.id);
+                    return (
+                      <Chip
+                        key={t.id}
+                        label={t.name}
+                        selected={on}
+                        onPress={() => setPicked((p) => (on ? p.filter((x) => x !== t.id) : p.length >= 3 ? [...p.slice(1), t.id] : [...p, t.id]))}
+                      />
+                    );
+                  })}
+                </View>
+              </View>
+            ))}
+            {err ? <Text style={[type.footnote, { color: c.danger }]}>{err}</Text> : null}
+            <View style={{ flex: 1, minHeight: 12 }} />
+            <Button title={kind === 'skill' ? 'Start Skill Check' : 'Start practice test'} loading={busy} disabled={!picked.length} onPress={begin} />
           </View>
         ) : null}
 
-        {phase === 'quiz' && q ? (
-          <View style={{ flex: 1, gap: 14, paddingTop: 10 }}>
-            <View style={{ height: 3, borderRadius: 2, backgroundColor: c.s2, overflow: 'hidden' }}>
-              <Animated.View style={[{ height: 3, backgroundColor: left <= 10 ? c.danger : c.ac, transformOrigin: 'left' }, barStyle]} />
+        {phase === 'building' || phase === 'grading' ? (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingTop: 80 }}>
+            <ActivityIndicator color={c.ac} size="large" />
+            <Text style={[type.title2, { color: c.tx, textAlign: 'center' }]}>{phase === 'building' ? 'Writing your questions' : 'Grading your answers'}</Text>
+            <Text style={[type.footnote, { color: c.sub, textAlign: 'center', maxWidth: 360 }]}>
+              {phase === 'building' ? 'Every test is new. This can take up to a minute.' : 'Written and coding answers are checked against a rubric. Up to a minute.'}
+            </Text>
+          </View>
+        ) : null}
+
+        {phase === 'test' && test && q ? (
+          <View style={{ flex: 1, gap: 14, paddingTop: 8 }}>
+            <View style={{ flexDirection: 'row', gap: 3 }}>
+              {test.questions.map((x, k) => {
+                const done = answers[x.id] !== undefined && String(answers[x.id]).trim() !== '';
+                return (
+                  <Pressable key={x.id} onPress={() => setI(k)} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: k === i ? c.ac : done ? c.tx : c.s2 }} accessibilityLabel={`Question ${k + 1}`} />
+                );
+              })}
             </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <MonoLabel>{q.topic_name}</MonoLabel>
-              <Text style={{ fontFamily: mono, fontSize: 12, color: left <= 10 ? c.danger : c.sub }}>0:{String(Math.max(0, left)).padStart(2, '0')}</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+              <MonoLabel>{topicName(q.topic)}</MonoLabel>
+              <MonoLabel>
+                {KIND_LABEL[q.type]} · {q.difficulty} · {q.points} pt{q.points === 1 ? '' : 's'}
+              </MonoLabel>
             </View>
-            <Text style={{ fontSize: 22, lineHeight: 28, letterSpacing: -0.5, color: c.tx, ...weight(400) }}>{q.prompt}</Text>
+            <Text style={{ fontSize: 19, lineHeight: 27, letterSpacing: -0.3, color: c.tx, ...weight(400) }}>{q.prompt}</Text>
             {q.code ? (
-              <View style={{ borderRadius: 14, backgroundColor: '#0D0D10', padding: 14, borderWidth: 0.5, borderColor: 'rgba(255,255,255,0.14)' }}>
+              <ScrollView horizontal style={{ borderRadius: 14, backgroundColor: '#0D0D10', borderWidth: 0.5, borderColor: 'rgba(255,255,255,0.14)' }} contentContainerStyle={{ padding: 14 }}>
                 <Text style={{ fontFamily: mono, fontSize: 13, lineHeight: 20, color: '#E4E4E7' }}>{q.code}</Text>
-              </View>
+              </ScrollView>
             ) : null}
-            <View style={{ gap: 8, marginTop: 4 }}>
-              {q.options.map((o, k) => (
-                <PressableScale
-                  key={k}
-                  disabled={busy}
-                  onPress={() => {
-                    haptic('tick');
-                    next(k);
+            {q.type === 'mcq' ? (
+              <View style={{ gap: 8 }}>
+                {(q.options ?? []).map((o, k) => {
+                  const on = answers[q.id] === k;
+                  return (
+                    <PressableScale
+                      key={k}
+                      onPress={() => {
+                        haptic('tick');
+                        setAnswers((a) => ({ ...a, [q.id]: k }));
+                      }}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: on }}
+                      style={{ minHeight: 52, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, justifyContent: 'center', backgroundColor: on ? c.acSoft : c.s1, borderWidth: on ? 1.5 : 0.5, borderColor: on ? c.ac : c.bd }}
+                    >
+                      <Text style={[type.body, { color: c.tx, fontFamily: /[{}();=<>]/.test(o) ? mono : undefined }]}>{o}</Text>
+                    </PressableScale>
+                  );
+                })}
+              </View>
+            ) : (
+              <View style={{ gap: 6 }}>
+                {q.type === 'code' && q.language ? <MonoLabel>{q.language}</MonoLabel> : null}
+                <TextInput
+                  value={typeof answers[q.id] === 'string' ? (answers[q.id] as string) : q.type === 'code' ? q.starter ?? '' : ''}
+                  onChangeText={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))}
+                  multiline
+                  autoCapitalize="none"
+                  autoCorrect={q.type !== 'code'}
+                  spellCheck={q.type !== 'code'}
+                  placeholder={q.type === 'code' ? 'Write your solution' : 'Explain in your own words (3 to 8 sentences)'}
+                  placeholderTextColor={c.faint}
+                  textAlignVertical="top"
+                  style={{
+                    minHeight: q.type === 'code' ? 260 : 160,
+                    borderRadius: 14,
+                    padding: 14,
+                    color: q.type === 'code' ? '#E4E4E7' : c.tx,
+                    backgroundColor: q.type === 'code' ? '#0D0D10' : c.s1,
+                    borderWidth: 0.5,
+                    borderColor: c.bd,
+                    fontFamily: q.type === 'code' ? mono : undefined,
+                    fontSize: q.type === 'code' ? 13 : 15,
+                    lineHeight: q.type === 'code' ? 20 : 22,
                   }}
-                  accessibilityRole="button"
-                  style={{ minHeight: 52, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, justifyContent: 'center', backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd }}
-                >
-                  <Text style={[type.body, { color: c.tx }]}>{o}</Text>
-                </PressableScale>
-              ))}
-            </View>
-            <Pressable onPress={() => next()} style={{ alignSelf: 'center', padding: 12 }}>
-              <Text style={[type.footnote, { color: c.sub }]}>Skip this one</Text>
-            </Pressable>
+                />
+              </View>
+            )}
             {err ? <Text style={[type.footnote, { color: c.danger }]}>{err}</Text> : null}
+            <View style={{ flex: 1, minHeight: 8 }} />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Button title="Back" variant="secondary" icon={ChevronLeft} disabled={i === 0} onPress={() => setI(i - 1)} style={{ flex: 1 }} />
+              {i + 1 < test.questions.length ? (
+                <Button title="Next" icon={ChevronRight} onPress={() => setI(i + 1)} style={{ flex: 1 }} />
+              ) : (
+                <Button title={`Submit · ${answered}/${test.questions.length} answered`} onPress={submit} style={{ flex: 2 }} />
+              )}
+            </View>
+            {i + 1 < test.questions.length ? (
+              <Pressable onPress={submit} style={{ alignSelf: 'center', padding: 10 }}>
+                <Text style={[type.footnote, { color: c.sub }]}>
+                  Submit now ({answered}/{test.questions.length} answered)
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
 
         {phase === 'result' && result ? (
           <View style={{ flex: 1, gap: 16, paddingTop: 14 }}>
             <View style={{ borderRadius: 28, padding: 22, backgroundColor: sig.violet, gap: 6 }}>
-              <MonoLabel color="rgba(255,255,255,0.75)">{stack} · your level</MonoLabel>
-              <Text style={{ fontSize: 44, letterSpacing: -1.8, color: '#FFFFFF', ...weight(400) }}>{result.level}</Text>
+              <MonoLabel color="rgba(255,255,255,0.75)">{result.mode === 'skill' ? 'Your level' : 'Practice result'}</MonoLabel>
+              <Text style={{ fontSize: 44, letterSpacing: -1.8, color: '#FFFFFF', ...weight(400) }}>{result.mode === 'skill' ? result.level : `${result.pct}%`}</Text>
               <Text style={[type.callout, { color: sig.onVioletSub }]}>
-                {result.correct} of {result.total} today.{' '}
-                {result.level === 'Expert' ? 'Top tier. Consider mentoring others.' : `${LEVEL_NEXT[result.level]} is next.`}
+                {result.pct}% · {result.earned} of {result.max} points.{' '}
+                {result.level === 'Expert' ? 'Top tier. Consider mentoring others.' : `${LEVEL_NEXT[result.level]} starts at ${result.level === 'Explorer' ? 40 : result.level === 'Builder' ? 65 : 85}%.`}
               </Text>
             </View>
-            {result.strengths.length ? (
-              <View style={{ gap: 8 }}>
-                <MonoLabel>Strengths</MonoLabel>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {result.strengths.map((s) => (
-                    <View key={s} style={{ borderRadius: 15, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: c.s2 }}>
-                      <Text style={[type.footnote, { color: c.tx }]}>strong in {name(s)}</Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            ) : null}
-            <View style={{ gap: 8 }}>
-              <MonoLabel>Areas to strengthen</MonoLabel>
-              {result.weak.length ? (
-                <>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                    {result.weak.map((s) => (
-                      <View key={s} style={{ borderRadius: 15, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 0.5, borderColor: c.bd }}>
-                        <Text style={[type.footnote, { color: c.tx }]}>{name(s)}</Text>
-                      </View>
-                    ))}
+            <View style={{ gap: 10 }}>
+              <MonoLabel>By topic</MonoLabel>
+              {result.topics.map((t) => (
+                <View key={t.topic} style={{ gap: 4 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <Text style={[type.callout, { color: c.tx }]}>{topicName(t.topic)}</Text>
+                    <Text style={{ fontFamily: mono, fontSize: 12, color: c.sub }}>{t.pct}%</Text>
                   </View>
-                  <Text style={[type.callout, { color: c.sub }]}>You&apos;re weak in these right now. 15 minutes a day on them moves you up.</Text>
-                </>
-              ) : (
-                <Text style={[type.callout, { color: c.sub }]}>Nothing stood out as weak today. Push for the next level.</Text>
-              )}
+                  <View style={{ height: 6, borderRadius: 3, backgroundColor: c.s2, overflow: 'hidden' }}>
+                    <View style={{ width: `${t.pct}%`, height: 6, backgroundColor: t.pct >= 70 ? sig.openToWork : t.pct < 45 ? c.danger : c.ac }} />
+                  </View>
+                </View>
+              ))}
             </View>
-            <Text style={[type.footnote, { color: c.sub }]}>You&apos;ve also joined a Skill Pod with people at the same {stack} level.</Text>
+            {result.pods?.length ? (
+              <Text style={[type.footnote, { color: c.sub }]}>
+                You have a seat in the {result.pods.map((p) => topicName(p.topic)).join(', ')} Pod{result.pods.length === 1 ? '' : 's'}: a class of up to 50 active learners each.
+              </Text>
+            ) : null}
             <View style={{ flex: 1, minHeight: 12 }} />
-            <Button title="Continue" onPress={() => setPhase(result.weak.length ? 'curve' : result.strengths.length ? 'mentor' : 'done')} />
+            <Button title="Review every answer" variant="secondary" onPress={() => setPhase('review')} />
+            <Button
+              title="Continue"
+              onPress={() => setPhase(result.mode === 'skill' ? (result.weak.length ? 'curve' : result.strengths.length ? 'mentor' : 'done') : 'done')}
+            />
+          </View>
+        ) : null}
+
+        {phase === 'review' && result ? (
+          <View style={{ gap: 14, paddingTop: 10 }}>
+            <AccentTitle text="Your" accent="answers." />
+            {result.questions.map((qq, k) => {
+              const it = result.items.find((x) => x.id === qq.id);
+              const mine = answers[qq.id];
+              const good = qq.type === 'mcq' ? !!it?.correct : (it?.score ?? 0) >= 7;
+              return (
+                <View key={qq.id} style={{ gap: 8, borderRadius: 18, padding: 14, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Icon as={good ? Check : X} size={16} color={good ? sig.openToWork : c.danger} />
+                    <MonoLabel>
+                      Q{k + 1} · {topicName(qq.topic)} · {qq.type === 'mcq' ? (it?.correct ? 'correct' : 'wrong') : `${it?.score ?? 0}/10`}
+                    </MonoLabel>
+                  </View>
+                  <Text style={[type.callout, { color: c.tx }]}>{qq.prompt}</Text>
+                  {qq.code ? <Text style={{ fontFamily: mono, fontSize: 12, lineHeight: 18, color: c.sub }}>{qq.code}</Text> : null}
+                  {qq.type === 'mcq' ? (
+                    <>
+                      <Text style={[type.footnote, { color: c.sub }]}>Your answer: {typeof mine === 'number' ? qq.options?.[mine] : 'skipped'}</Text>
+                      <Text style={[type.footnote, { color: c.tx }]}>Correct: {qq.options?.[qq.answer ?? 0]}</Text>
+                      {qq.explanation ? <Text style={[type.footnote, { color: c.sub }]}>{qq.explanation}</Text> : null}
+                    </>
+                  ) : (
+                    <>
+                      {it?.feedback ? <Text style={[type.footnote, { color: c.tx }]}>{it.feedback}</Text> : null}
+                      {qq.model_answer ? (
+                        <View style={{ gap: 4 }}>
+                          <MonoLabel>Model answer</MonoLabel>
+                          <Text style={{ fontFamily: qq.type === 'code' ? mono : undefined, fontSize: 12.5, lineHeight: 19, color: c.sub }}>{qq.model_answer}</Text>
+                        </View>
+                      ) : null}
+                    </>
+                  )}
+                </View>
+              );
+            })}
+            <Button title="Back to results" onPress={() => setPhase('result')} />
           </View>
         ) : null}
 
@@ -246,7 +384,7 @@ export default function SkillCheck() {
           <View style={{ flex: 1, gap: 14, paddingTop: 18 }}>
             <AccentTitle text="Want a learning" accent="curve?" />
             <Text style={[type.body, { color: c.sub, lineHeight: 22 }]}>
-              We&apos;ll put you in Learning Pods for {result.weak.slice(0, 3).map(name).join(', ')}. Each has a mentor, sub-mentors, weekly tasks and live classes.
+              You&apos;re weaker in {result.weak.map(topicName).join(', ')} right now. We&apos;ll seat you in those Learning Pods too: mentors, weekly tasks and live classes.
             </Text>
             <View style={{ flex: 1, minHeight: 12 }} />
             <Button
@@ -256,7 +394,7 @@ export default function SkillCheck() {
                 setBusy(true);
                 try {
                   const r = await setLearningCurve(true);
-                  setOutcome(r.map((x) => (x.status === 'joined' ? `Joined the ${name(x.topic)} Learning Pod` : `On the waitlist for ${name(x.topic)}`)));
+                  setOutcome(r.map((x) => `Joined the ${topicName(x.topic)} Learning Pod`));
                   haptic('success');
                   setPhase(result.strengths.length ? 'mentor' : 'done');
                 } catch (e) {
@@ -275,9 +413,8 @@ export default function SkillCheck() {
           <View style={{ flex: 1, gap: 14, paddingTop: 18 }}>
             <AccentTitle text="Help others" accent="grow?" />
             <Text style={[type.body, { color: c.sub, lineHeight: 22 }]}>
-              You&apos;re strong in {result.strengths.map(name).join(', ')}. Sub-mentors answer doubts and run practice in a Learning Pod; mentors with 300+ Rep at Shipper level or above lead one and teach live classes.
+              You&apos;re strong in {result.strengths.map(topicName).join(', ')}. Sub-mentors answer doubts and run practice in a Learning Pod; mentors with 300+ Rep at Shipper level or above lead one and teach live classes.
             </Text>
-            <Text style={[type.footnote, { color: c.sub }]}>Perks: Mentor title and badge, +30 Rep per class, featured to companies, mentor-only room, early access to hackathons.</Text>
             <View style={{ flex: 1, minHeight: 12 }} />
             <Button
               title="Yes, I'll help"
@@ -288,9 +425,7 @@ export default function SkillCheck() {
                   const r = await offerMentor(result.strengths);
                   setOutcome((o) => [
                     ...o,
-                    ...r.map((x) =>
-                      x.role === 'mentor' ? `Mentor of a ${name(x.topic)} Learning Pod` : x.role === 'submentor' ? `Sub-mentor in ${name(x.topic)}` : `Offered to help with ${name(x.topic)}`,
-                    ),
+                    ...r.map((x) => (x.role === 'mentor' ? `Mentor of a ${topicName(x.topic)} Learning Pod` : x.role === 'submentor' ? `Sub-mentor in ${topicName(x.topic)}` : `Offered to help with ${topicName(x.topic)}`)),
                   ]);
                   haptic('success');
                   setPhase('done');
@@ -316,9 +451,10 @@ export default function SkillCheck() {
                 </Text>
               ))
             ) : (
-              <Text style={[type.body, { color: c.sub }]}>Your level is on your builder card. Learning Pods are open to join any time from Learn.</Text>
+              <Text style={[type.body, { color: c.sub }]}>Your level is on your builder card. Practice tests are open any time.</Text>
             )}
             <View style={{ flex: 1, minHeight: 12 }} />
+            <Button title="Take another test" variant="secondary" onPress={() => { setResult(null); setTest(null); setKind('practice'); setPhase('pick'); }} />
             <Button
               title="Go to Learn"
               loading={busy}

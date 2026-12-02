@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ContentPage } from '../components/admin/ContentPage';
 import { ControlsPage, NotifyPage } from '../components/admin/ControlsPage';
 import { ConsoleNav, MemberLink, type Tab } from '../components/admin/kit';
+import { MediaPicker, uploadAdminMedia } from '../components/admin/MediaPicker';
 import { MemberDrawer, MembersPage } from '../components/admin/MembersPage';
 import { Button, Chip, Empty, Header, Icon, MonoLabel, Row, Screen, Tag, useWide } from '../components/ui';
 import {
@@ -27,7 +28,7 @@ import {
   type ModAction,
   type QueueItem,
 } from '../data/moderation';
-import { pickMedia, upload } from '../data/social';
+import { Picked, pickMedia, upload } from '../data/social';
 import { useMe, useStore } from '../data/store';
 import { ADMIN_SITE } from '../lib/site';
 import { supabase } from '../lib/supabase';
@@ -887,6 +888,8 @@ function AnnounceTab() {
   const [body, setBody] = useState('');
   const [link, setLink] = useState('');
   const [notify, setNotify] = useState(true);
+  const [files, setFiles] = useState<Picked[]>([]);
+  const me = useMe();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [list, setList] = useState<Ann[] | null>(null);
@@ -902,9 +905,17 @@ function AnnounceTab() {
   const publish = async () => {
     setBusy(true);
     setErr(null);
-    const { error } = await supabase.rpc('admin_announce', { p_kind: kind, p_title: title.trim(), p_body: body.trim(), p_link: link.trim() || null, p_notify: notify });
+    let media = null;
+    try {
+      media = await uploadAdminMedia(me.id, files);
+    } catch (e) {
+      setBusy(false);
+      return setErr(e instanceof Error ? e.message : String(e));
+    }
+    const { error } = await supabase.rpc('admin_announce', { p_kind: kind, p_title: title.trim(), p_body: body.trim(), p_link: link.trim() || null, p_notify: notify, p_media: media });
     setBusy(false);
     if (error) return setErr(error.message);
+    setFiles([]);
     haptic('success');
     showToast(notify ? 'Published, pinned on Home and sent to every member.' : 'Published and pinned on Home.');
     setTitle('');
@@ -939,6 +950,7 @@ function AnnounceTab() {
         <Field value={title} onChangeText={setTitle} placeholder="Title (e.g. Acme is hiring 20 frontend interns)" />
         <Field value={body} onChangeText={setBody} placeholder="Details" multiline />
         <Field value={link} onChangeText={setLink} placeholder="Link (optional): apply page, registration, company site" />
+        <MediaPicker files={files} onChange={setFiles} onError={setErr} />
         <Row style={{ justifyContent: 'space-between' }}>
           <Text style={[type.callout, { color: c.tx }]}>Notify every member</Text>
           <Switch value={notify} onValueChange={setNotify} />

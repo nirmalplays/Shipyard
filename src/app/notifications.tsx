@@ -30,6 +30,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SoftEmpty } from '../components/ExploreCards';
+import { PostMediaView } from '../components/PostMedia';
 import { AccentTitle, Avatar, Header, Icon, MonoLabel, PressableScale, timeAgo, useWide } from '../components/ui';
 import { markNotificationRead } from '../data/explore';
 import { useStore } from '../data/store';
@@ -234,6 +235,11 @@ export default function Notifications() {
                       </View>
                       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                         <Text style={[type.callout, on ? weight(500) : null, { color: c.tx }]}>{n.text}</Text>
+                        {n.media?.length ? (
+                          <View style={{ marginTop: 6 }}>
+                            <PostMediaView media={n.media} compact />
+                          </View>
+                        ) : null}
                         <Text style={[type.caption, { color: c.sub }]}>{timeAgo(n.createdAt)}</Text>
                       </View>
                       {on ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.ac, marginTop: 6 }} accessibilityLabel="Unread" /> : null}

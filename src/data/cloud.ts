@@ -150,7 +150,7 @@ export function mapWin(r: Row): Win {
 }
 
 function mapNotification(r: Row): Notification {
-  return { id: r.id, icon: r.icon, text: r.text, href: r.href ?? undefined, read: !!r.read_at, createdAt: t(r.created_at) };
+  return { id: r.id, icon: r.icon, text: r.text, href: r.href ?? undefined, read: !!r.read_at, createdAt: t(r.created_at), media: Array.isArray(r.media) && r.media.length ? r.media : undefined };
 }
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {

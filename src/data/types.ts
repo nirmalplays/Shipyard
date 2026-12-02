@@ -271,6 +271,8 @@ export interface Notification {
   href?: string;
   read: boolean;
   createdAt: number;
+  /** Photos / a video attached by the Shipyard team. */
+  media?: PostMedia[];
 }
 
 export interface Report {
