@@ -219,7 +219,6 @@ export function Sidebar() {
           ),
         )}
         {me ? item('Profile', `/profile/${me.id}`, path.startsWith('/profile') || path === '/settings') : null}
-        {me?.isAdmin ? item('Admin', '/admin', path === '/admin') : null}
         <MonoLabel style={{ paddingHorizontal: 12, paddingTop: 24, paddingBottom: 8 }}>Your spaces</MonoLabel>
         {spaces.map((sp) => (
           <Pressable

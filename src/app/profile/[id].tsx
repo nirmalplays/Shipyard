@@ -8,7 +8,7 @@ import { Linking, Platform, Pressable, ScrollView, Share, Text, View } from 'rea
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { BadgeChip, BadgeGrid } from '../../components/Badges';
-import { AvatarWithFrame, BannerStrip, inkOn, nameColour, ProfileCover, ProTag, RANK_COLOUR, RankPill } from '../../components/Flair';
+import { AvatarWithFrame, BannerStrip, inkOn, nameColour, ProfileCover, ProfileEffect, ProTag, RANK_COLOUR, RankPill, styledName } from '../../components/Flair';
 import { PostCard } from '../../components/PostCard';
 import { RightRail } from '../../components/RightRail';
 import { REPORT_REASONS, Sheet } from '../../components/Sheet';
@@ -43,6 +43,7 @@ export default function Profile() {
   const [rp, setRp] = useState<RewardProfile | null>(null);
   const [badges, setBadges] = useState<BadgeItem[] | null>(null);
   const [days, setDays] = useState<Record<string, number> | null>(null);
+  const [cardW, setCardW] = useState(0);
   const flair = useFlair(cloud ? id : undefined);
 
   useEffect(() => {
@@ -136,15 +137,17 @@ export default function Profile() {
     <Button title="Add friend" style={{ flex: 1 }} small disabled={u.whoCanFriend === 'nobody'} onPress={() => { haptic('success'); actions.sendFriendRequest(u.id); }} />
   );
 
+  const styledN = styledName(u.name, flair?.font?.art);
   const nameText = (
-    <Text style={{ fontSize: 22, letterSpacing: -0.6, color: banner ? inkOn(banner.art.color) : nameColour(flair?.colour?.art.color), ...weight(500) }} numberOfLines={1}>
-      {u.name}
+    <Text style={[{ fontSize: 22, letterSpacing: -0.6, ...weight(500) }, styledN.style, { color: banner ? inkOn(banner.art.hex ?? banner.art.color) : flair?.colour?.art.hex ?? nameColour(flair?.colour?.art.color) }]} numberOfLines={1}>
+      {styledN.text}
     </Text>
   );
 
   const card = (
-    <View style={{ marginTop: 4, marginHorizontal: 16, borderRadius: 22, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd, overflow: 'hidden' }}>
-      <ProfileCover art={flair?.cover?.art} height={96} />
+    <View onLayout={(e) => setCardW(e.nativeEvent.layout.width)} style={{ marginTop: 4, marginHorizontal: 16, borderRadius: 22, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd, overflow: 'hidden' }}>
+      <ProfileCover art={flair?.cover?.art} height={96} bannerColor={flair?.bannerColor} />
+      <ProfileEffect art={flair?.effect?.art} width={cardW} height={260} />
       <View style={{ paddingHorizontal: 16, paddingBottom: 16, marginTop: -40 }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
           <View style={{ borderRadius: 28, backgroundColor: c.s1, padding: 2 }}>

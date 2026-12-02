@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { Badge, useBadges } from '../../components/NavBar';
 import { GotHiredStrip, LiveClassesRow, PeopleToFollowRow, TrendingThreadsRow } from '../../components/ExploreCards';
+import { Ad, AdCard, useAds } from '../../components/AdCard';
 import { PostCard } from '../../components/PostCard';
 import { RightRail } from '../../components/RightRail';
 import { StoriesRow } from '../../components/Stories';
@@ -25,7 +26,7 @@ function InboxIcon() {
 }
 
 export default function Home() {
-  const { state } = useStore();
+  const { state, mode } = useStore();
   const me = useMe();
   const wide = useWide();
   const { main } = useDesktop();
@@ -44,9 +45,11 @@ export default function Home() {
       live = false;
     };
   }, [actions, sort, state.posts.length, state.feedFeedback?.length, state.threads, state.blocked.length]);
-  const posts = useMemo(() => {
+  // Official announcements and ads (admin_announce) stay pinned at the top of Home until unpinned.
+  const pinned = useMemo(() => state.posts.filter((p) => p.pinned && p.id.startsWith('ann_')).sort((a, b) => b.createdAt - a.createdAt), [state.posts]);
+  const sorted = useMemo(() => {
     const hidden = new Set((state.feedFeedback ?? []).filter((f) => f.kind === 'hide_post').map((f) => f.target));
-    const visible = state.posts.filter((p) => !state.blocked.includes(p.authorId) && !hidden.has(p.id));
+    const visible = state.posts.filter((p) => !state.blocked.includes(p.authorId) && !hidden.has(p.id) && !(p.pinned && p.id.startsWith('ann_')));
     if (sort === 'Hot' && ranks) {
       const order = new Map(ranks.map((r, i) => [r.id, i]));
       return visible.filter((p) => order.has(p.id)).sort((a, b) => order.get(a.id)! - order.get(b.id)!);
@@ -54,7 +57,28 @@ export default function Home() {
     const joined = new Set(state.threads.filter((t) => t.joined).map((t) => t.id));
     return sortPosts(visible, sort, now, (p) => me.following.includes(p.authorId) || (!!p.threadId && joined.has(p.threadId)));
   }, [state.posts, state.blocked, state.threads, state.feedFeedback, sort, now, me.following, ranks]);
-  const reasons = useMemo(() => new Map((ranks ?? []).map((r) => [r.id, r.reason])), [ranks]);
+  const posts = useMemo(() => [...pinned, ...sorted], [pinned, sorted]);
+  // Sponsored / collab ads (admin site) every N items, rotating through active campaigns. Never in Following.
+  const ads = useAds(mode === 'cloud');
+  const feed = useMemo(() => {
+    type Item = { kind: 'post'; id: string; post: (typeof posts)[number] } | { kind: 'ad'; id: string; ad: Ad };
+    const out: Item[] = [];
+    const every = ads[0]?.every_n ?? 6;
+    let k = 0;
+    posts.forEach((p, i) => {
+      out.push({ kind: 'post', id: p.id, post: p });
+      if (ads.length && sort !== 'Following' && (i + 1) % every === 0) {
+        const ad = ads[k++ % ads.length];
+        out.push({ kind: 'ad', id: `ad-${ad.id}-${i}`, ad });
+      }
+    });
+    return out;
+  }, [posts, ads, sort]);
+  const reasons = useMemo(() => {
+    const m = new Map((ranks ?? []).map((r) => [r.id, r.reason]));
+    for (const p of pinned) m.set(p.id, `Pinned by Shipyard · ${p.flair ?? 'Announcement'}`);
+    return m;
+  }, [ranks, pinned]);
 
   const header = (
     <View>
@@ -107,20 +131,21 @@ export default function Home() {
 
   const list = (
     <FlatList
-      data={posts}
-      keyExtractor={(p) => p.id}
+      data={feed}
+      keyExtractor={(x) => x.id}
       ListHeaderComponent={header}
       key={cols}
       numColumns={cols}
       columnWrapperStyle={cols > 1 ? { gap: 16, paddingHorizontal: 24 } : undefined}
-      renderItem={({ item, index }) => {
+      renderItem={({ item: row, index }) => {
+        const inner = row.kind === 'ad' ? <AdCard ad={row.ad} /> : <PostCard post={row.post} reason={sort === 'Hot' || row.post.pinned ? reasons.get(row.post.id) : undefined} />;
         const card =
           cols > 1 ? (
             <View style={{ flex: 1, minWidth: 0, marginBottom: 16, borderRadius: 20, borderWidth: 0.5, borderColor: c.bd, backgroundColor: c.s1, overflow: 'hidden' }}>
-              <PostCard post={item} reason={sort === 'Hot' ? reasons.get(item.id) : undefined} />
+              {inner}
             </View>
           ) : (
-            <PostCard post={item} reason={sort === 'Hot' ? reasons.get(item.id) : undefined} />
+            inner
           );
         if (cols > 1) return card;
         // Discovery mixed into the phone feed (each section hides itself when it has nothing real to show).

@@ -111,6 +111,8 @@ export interface UserHit {
   id: string;
   name: string;
   username: string;
+  /** Admin search only. */
+  email?: string | null;
   rep: number;
   banned: boolean;
   suspended_until: string | null;

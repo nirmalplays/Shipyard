@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { Input, MonoLabel, PressableScale, useWide, Wordmark } from '../components/ui';
 import { INVITE_KEY, useStore } from '../data/store';
+import { ADMIN_SITE } from '../lib/site';
 import { cloudConfigured } from '../lib/supabase';
 import { haptic } from '../theme/haptics';
 import { c, serifItalic, sig, type, weight } from '../theme/tokens';
@@ -16,7 +17,7 @@ import { c, serifItalic, sig, type, weight } from '../theme/tokens';
 export default function Welcome() {
   const { auth, error: loadError } = useStore();
   const wide = useWide();
-  const [tab, setTab] = useState<'signup' | 'signin'>('signup');
+  const [tab, setTab] = useState<'signup' | 'signin'>(ADMIN_SITE ? 'signin' : 'signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);

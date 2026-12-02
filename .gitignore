@@ -47,3 +47,4 @@ yarn-error.*
 # scratch scripts
 scripts/_*.mjs
 
+dist-admin/

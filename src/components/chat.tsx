@@ -14,6 +14,7 @@ import type { MediaInfo, Message, MessageTag } from '../data/types';
 import { haptic } from '../theme/haptics';
 import { c, mono, serifItalic, sig, type, weight } from '../theme/tokens';
 import { AvatarWithFrame } from './Flair';
+import { SwipeToReply } from './SwipeToReply';
 import { Icon, MonoLabel, timeAgo } from './ui';
 
 export const TAGS: { key: MessageTag | 'all'; label: string }[] = [
@@ -213,10 +214,13 @@ export function MessageItem({
   showReplies = true,
   onLongPress,
   onOpenThread,
+  onReply,
 }: {
   m: Message;
   prev?: Message;
   showReplies?: boolean;
+  /** Swipe right to reply. */
+  onReply?: (m: Message) => void;
   onLongPress: (m: Message) => void;
   onOpenThread?: (m: Message) => void;
 }) {
@@ -260,6 +264,7 @@ export function MessageItem({
   const replied = m.replyToId ? state.messages.find((x) => x.id === m.replyToId) : undefined;
 
   return (
+    <SwipeToReply onReply={() => onReply?.(m)} enabled={!!onReply && !m.deletedAt}>
     <View style={{ flexDirection: 'row', justifyContent: mine ? 'flex-end' : 'flex-start', alignItems: 'flex-end', gap: 8, marginTop: grouped ? 3 : 8 }}>
       {!mine ? (
         <View style={{ width: 32 }}>
@@ -352,6 +357,7 @@ export function MessageItem({
         ) : null}
       </View>
     </View>
+    </SwipeToReply>
   );
 }
 

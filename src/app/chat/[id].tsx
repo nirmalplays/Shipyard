@@ -231,7 +231,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
             item.kind === 'day' ? (
               <MonoLabel style={{ alignSelf: 'center', marginTop: 4, marginBottom: 8 }}>{item.label}</MonoLabel>
             ) : (
-              <MessageItem m={item.m} prev={item.prev} onLongPress={setSelected} onOpenThread={setThread} />
+              <MessageItem m={item.m} prev={item.prev} onLongPress={setSelected} onOpenThread={setThread} onReply={(msg) => setReplyTo(msg)} />
             )
           }
         />

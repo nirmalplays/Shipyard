@@ -8,7 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const dist = path.join(root, 'dist');
+// Optional folder argument (e.g. dist-admin for the admin website build).
+const dist = path.join(root, process.argv[2] ?? 'dist');
 const from = path.join(dist, 'assets', 'node_modules');
 const to = path.join(dist, 'assets', 'vendor');
 

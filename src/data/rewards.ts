@@ -66,12 +66,23 @@ export interface BadgeItem {
   earnedAt: number | null;
   holders: number;
 }
-export type CosmeticType = 'name_banner' | 'avatar_frame' | 'profile_cover' | 'name_colour' | 'title';
+export type CosmeticType = 'name_banner' | 'avatar_frame' | 'profile_cover' | 'name_colour' | 'title' | 'name_font' | 'profile_effect';
 export interface CosmeticArt {
   color?: string;
+  /** Exact colour (#RRGGBB) instead of a palette key. */
+  hex?: string;
+  /** Animated name colours pulse between two hex colours. */
+  cycle?: string[];
   pattern?: string;
   style?: string;
   animated?: boolean;
+  /** Display-name style wrapper: tag | fn | comment | shell | exe | braces | hash | semi | sudo | const | prod | arrow. */
+  wrap?: string;
+  caps?: boolean;
+  /** Profile effects: particle shape, motion and glyph. */
+  shape?: 'dot' | 'ring' | 'line' | 'square' | 'glyph';
+  motion?: 'fall' | 'rise' | 'drift' | 'twinkle';
+  glyph?: string;
 }
 export interface Cosmetic {
   id: string;
@@ -307,11 +318,15 @@ export interface Flair {
   frame: CatalogItem | null;
   cover: CatalogItem | null;
   colour: CatalogItem | null;
+  font: CatalogItem | null;
+  effect: CatalogItem | null;
+  /** Free banner colour (#RRGGBB) shown when no cover is equipped. */
+  bannerColor: string | null;
   title: string;
   rank: Rank;
   pro: boolean;
 }
-export const EMPTY_FLAIR: Flair = { banner: null, frame: null, cover: null, colour: null, title: '', rank: 'Rookie', pro: false };
+export const EMPTY_FLAIR: Flair = { banner: null, frame: null, cover: null, colour: null, font: null, effect: null, bannerColor: null, title: '', rank: 'Rookie', pro: false };
 
 let catalog: Promise<Record<string, CatalogItem>> | null = null;
 function loadCatalog() {
@@ -338,7 +353,7 @@ async function flush() {
   try {
     const [cat, prof, contrib] = await Promise.all([
       loadCatalog(),
-      supabase.from('profiles').select('id, rep, title, equipped_banner, equipped_frame, equipped_cover, equipped_colour, pro_until').in('id', ids),
+      supabase.from('profiles').select('id, rep, title, equipped_banner, equipped_frame, equipped_cover, equipped_colour, equipped_font, equipped_effect, banner_color, pro_until').in('id', ids),
       supabase.from('project_contributors').select('user_id').in('user_id', ids),
     ]);
     if (prof.error) throw prof.error;
@@ -352,6 +367,9 @@ async function flush() {
         frame: pick(p.equipped_frame),
         cover: pick(p.equipped_cover),
         colour: pick(p.equipped_colour),
+        font: pick(p.equipped_font),
+        effect: pick(p.equipped_effect),
+        bannerColor: p.banner_color ?? null,
         title: p.title ?? '',
         rank: rankFor(p.rep ?? 0, shipped[p.id] ?? 0),
         pro: !!p.pro_until && new Date(p.pro_until).getTime() > now,

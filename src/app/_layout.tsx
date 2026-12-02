@@ -20,6 +20,7 @@ import { StoreProvider, useStore } from '../data/store';
 import { loadHapticLevel } from '../theme/haptics';
 import { c, scheme } from '../theme/tokens';
 import '../lib/livekitSetup';
+import { ADMIN_SITE } from '../lib/site';
 
 const APP_SCREENS = [
   '(tabs)',
@@ -80,7 +81,7 @@ function Gate() {
     if (status === prev) return;
     prevStatus.current = status;
     if (status === 'loading') return;
-    const target = status === 'out' ? '/welcome' : status === 'onboarding' ? '/onboarding' : '/';
+    const target = status === 'out' ? '/welcome' : status === 'onboarding' ? '/onboarding' : ADMIN_SITE ? '/admin' : '/';
     const openedLegalPage = prev === 'loading' && PUBLIC_PATHS.includes(bootPath.current) && bootPath.current !== '/welcome';
     const deepLinkIntoApp = prev === 'loading' && status === 'in' && !PUBLIC_PATHS.includes(bootPath.current) && bootPath.current !== '/onboarding';
     if (openedLegalPage || deepLinkIntoApp) return;
@@ -134,7 +135,7 @@ function Gate() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {/* Desktop: persistent left sidebar beside every signed-in page (Web.dc.html). */}
-      {wide && onboarded ? (
+      {wide && onboarded && !ADMIN_SITE ? (
         <View style={{ flex: 1, flexDirection: 'row' }}>
           <Sidebar />
           <View style={{ flex: 1, minWidth: 0 }}>{stack}</View>
@@ -143,8 +144,8 @@ function Gate() {
         stack
       )}
       {state ? <Confetti trigger={state.celebrate} /> : null}
-      {mode === 'cloud' && onboarded ? <IncomingCalls /> : null}
-      <ConsentGate />
+      {mode === 'cloud' && onboarded && !ADMIN_SITE ? <IncomingCalls /> : null}
+      {ADMIN_SITE ? null : <ConsentGate />}
       <Toast />
     </View>
   );

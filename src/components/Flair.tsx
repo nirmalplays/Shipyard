@@ -3,16 +3,17 @@
 // Pass `flair` when you already have it; otherwise the components fetch it (batched, cached) via useFlair().
 import React, { useEffect } from 'react';
 import { Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { CosmeticArt, Flair, Rank, useFlair } from '../data/rewards';
 import { useReducedMotion } from '../theme/motion';
-import { c, mono, scheme, sig, swatches, type, weight } from '../theme/tokens';
+import { c, mono, scheme, serifItalic, sig, swatches, type, weight } from '../theme/tokens';
 import { Avatar } from './ui';
 
 // ---------------------------------------------------------------- palette (token colours only)
 /** Palette keys used by cosmetics.art.color in the database. */
 export function palette(key?: string): string {
+  if (key && key.startsWith('#')) return key;
   switch (key) {
     case 'gold':
       return sig.gold;
@@ -41,6 +42,7 @@ export function palette(key?: string): string {
 }
 /** Text on top of a palette fill. */
 export function inkOn(key?: string) {
+  if (key && key.startsWith('#')) return '#FFFFFF';
   return key === 'gold' || key === 'silver' || key === 'green' ? '#0A0A0A' : key === 'ink' || !key ? c.tx : '#FFFFFF';
 }
 /** A readable name colour in both themes. */
@@ -130,16 +132,33 @@ export function PatternArt({ pattern, width, height, ink, density = 1 }: { patte
 }
 
 function patternInk(color?: string) {
+  if (color && color.startsWith('#')) return 'rgba(255,255,255,0.18)';
   return color === 'gold' || color === 'silver' || color === 'green' ? 'rgba(0,0,0,0.16)' : color === 'ink' || !color ? c.bd : 'rgba(255,255,255,0.18)';
 }
 
 // ---------------------------------------------------------------- profile cover
 /** Discord-style header: a solid fill with a drawn pattern. Defaults to the plain surface. */
-export function ProfileCover({ art, height = 120, style, children }: { art?: CosmeticArt | null; height?: number; style?: StyleProp<ViewStyle>; children?: React.ReactNode }) {
-  const a = art ?? { color: 'ink', pattern: 'none' };
+/** Slides its child left forever (animated nameplates / covers). Off when reduce-motion is on. */
+function Drift({ on, distance, children }: { on: boolean; distance: number; children: React.ReactNode }) {
+  const reduced = useReducedMotion();
+  const x = useSharedValue(0);
+  useEffect(() => {
+    if (!on || reduced) return;
+    x.set(withRepeat(withTiming(-distance, { duration: 6000, easing: Easing.linear }), -1, false));
+    return () => cancelAnimation(x);
+  }, [on, reduced, distance, x]);
+  const st = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  return <Animated.View style={[{ position: 'absolute', left: 0, top: 0, right: -distance, bottom: 0 }, st]} pointerEvents="none">{children}</Animated.View>;
+}
+
+export function ProfileCover({ art, height = 120, style, children, bannerColor }: { art?: CosmeticArt | null; height?: number; style?: StyleProp<ViewStyle>; children?: React.ReactNode; bannerColor?: string | null }) {
+  const a = art ?? (bannerColor ? { hex: bannerColor, pattern: 'none' } : { color: 'ink', pattern: 'none' });
+  const col = a.hex ?? a.color;
   return (
-    <View style={[{ height, backgroundColor: palette(a.color), overflow: 'hidden' }, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <PatternArt pattern={a.pattern} width={1400} height={height} ink={patternInk(a.color)} />
+    <View style={[{ height, backgroundColor: palette(col), overflow: 'hidden' }, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Drift on={!!a.animated} distance={88}>
+        <PatternArt pattern={a.pattern} width={1500} height={height} ink={patternInk(col)} />
+      </Drift>
       {children}
     </View>
   );
@@ -148,8 +167,10 @@ export function ProfileCover({ art, height = 120, style, children }: { art?: Cos
 // ---------------------------------------------------------------- name banner
 export function BannerStrip({ art, children, style }: { art: CosmeticArt; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[{ alignSelf: 'flex-start', borderRadius: 8, overflow: 'hidden', backgroundColor: palette(art.color), paddingHorizontal: 8, paddingVertical: 2 }, style]}>
-      <PatternArt pattern={art.pattern} width={420} height={40} ink={patternInk(art.color)} density={1.6} />
+    <View style={[{ alignSelf: 'flex-start', borderRadius: 8, overflow: 'hidden', backgroundColor: palette(art.hex ?? art.color), paddingHorizontal: 8, paddingVertical: 2 }, style]}>
+      <Drift on={!!art.animated} distance={55}>
+        <PatternArt pattern={art.pattern} width={480} height={40} ink={patternInk(art.hex ?? art.color)} density={1.6} />
+      </Drift>
       {children}
     </View>
   );
@@ -164,6 +185,16 @@ function Spin({ on, children, size }: { on: boolean; children: React.ReactNode; 
     return () => cancelAnimation(r);
   }, [on, r]);
   const st = useAnimatedStyle(() => ({ transform: [{ rotate: `${r.value}deg` }] }));
+  return <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: size, height: size }, st]} pointerEvents="none">{children}</Animated.View>;
+}
+
+function Pulse({ children, size }: { children: React.ReactNode; size: number }) {
+  const o = useSharedValue(1);
+  useEffect(() => {
+    o.set(withRepeat(withTiming(0.35, { duration: 1100, easing: Easing.inOut(Easing.quad) }), -1, true));
+    return () => cancelAnimation(o);
+  }, [o]);
+  const st = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ scale: 1 + (1 - o.value) * 0.06 }] }));
   return <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: size, height: size }, st]} pointerEvents="none">{children}</Animated.View>;
 }
 
@@ -205,8 +236,10 @@ export function FrameRing({ art, size, square, animate = true }: { art: Cosmetic
       {els}
     </Svg>
   );
-  const spin = !!art.animated && animate && !reduced && !square;
-  return spin ? (
+  const moving = !!art.animated && animate && !reduced;
+  const spins = moving && !square && ['ticks', 'orbit', 'dashed', 'pixel'].includes(style);
+  if (moving && !spins) return <Pulse size={size}>{svg}</Pulse>;
+  return spins ? (
     <Spin on size={size}>
       {svg}
     </Spin>
@@ -272,9 +305,55 @@ export function ProTag() {
   );
 }
 
+/** Display-name style: font family / weight / case and the developer-themed wrapper around the name. */
+export function styledName(name: string, art?: CosmeticArt | null): { text: string; style: TextStyle } {
+  if (!art) return { text: name, style: {} };
+  const s = art.style ?? 'sans';
+  const style: TextStyle =
+    s === 'mono' ? { fontFamily: mono } :
+    s === 'serif' ? { ...serifItalic, fontSize: undefined } :
+    s === 'heavy' ? { ...weight(600), letterSpacing: -0.4 } :
+    s === 'light' ? { ...weight(300) } :
+    s === 'spaced' ? { letterSpacing: 2, textTransform: 'uppercase' } :
+    s === 'caps' ? { textTransform: 'uppercase', letterSpacing: 0.6 } : {};
+  if (art.caps) Object.assign(style, { textTransform: 'uppercase' });
+  const w = art.wrap;
+  const text =
+    w === 'tag' ? `<${name.replace(/\s+/g, '')} />` :
+    w === 'fn' ? `${name}()` :
+    w === 'comment' ? `// ${name}` :
+    w === 'shell' ? `$ ${name}` :
+    w === 'exe' ? `${name}.exe` :
+    w === 'braces' ? `{ ${name} }` :
+    w === 'hash' ? `#${name.replace(/\s+/g, '')}` :
+    w === 'semi' ? `${name};` :
+    w === 'sudo' ? `sudo ${name}` :
+    w === 'const' ? `const ${name.replace(/\s+/g, '_')}` :
+    w === 'prod' ? `${name} --prod` :
+    w === 'arrow' ? `→ ${name}` : name;
+  return { text, style };
+}
+
+/** A name colour that pulses between two colours (animated name colours). */
+function CycleText({ colors, style, children, numberOfLines }: { colors: string[]; style: StyleProp<TextStyle>; children: React.ReactNode; numberOfLines?: number }) {
+  const reduced = useReducedMotion();
+  const p = useSharedValue(0);
+  useEffect(() => {
+    if (reduced) return;
+    p.set(withRepeat(withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.quad) }), -1, true));
+    return () => cancelAnimation(p);
+  }, [p, reduced]);
+  const st = useAnimatedStyle(() => ({ color: interpolateColor(p.value, [0, 1], [colors[0], colors[1] ?? colors[0]]) }));
+  return (
+    <Animated.Text style={[style, st]} numberOfLines={numberOfLines}>
+      {children}
+    </Animated.Text>
+  );
+}
+
 /**
- * A member's name with their equipped banner (strip behind the name), name colour and, optionally, title and rank.
- * Use it in post headers, chat, member lists and leaderboards.
+ * A member's name with their equipped banner (strip behind the name), name colour (static or animated), display-name
+ * style and, optionally, title and rank. Use it in post headers, chat, member lists and leaderboards.
  */
 export function NameWithFlair({
   userId,
@@ -298,12 +377,20 @@ export function NameWithFlair({
   const fetched = useFlair(flair ? undefined : userId);
   const f = flair ?? fetched;
   const banner = showBanner ? f?.banner : null;
-  const colour = banner ? inkOn(banner.art.color) : nameColour(f?.colour?.art.color);
-  const label = (
-    <Text style={[type.bodyMedium, textStyle, { color: colour }]} numberOfLines={numberOfLines}>
-      {name}
-    </Text>
-  );
+  const cart = f?.colour?.art;
+  const colour = banner ? inkOn(banner.art.hex ?? banner.art.color) : cart?.hex ?? nameColour(cart?.color);
+  const styled = styledName(name, f?.font?.art);
+  const baseStyle = [type.bodyMedium, textStyle, styled.style, { color: colour }];
+  const label =
+    !banner && cart?.animated && cart.cycle?.length ? (
+      <CycleText colors={cart.cycle} style={baseStyle} numberOfLines={numberOfLines}>
+        {styled.text}
+      </CycleText>
+    ) : (
+      <Text style={baseStyle} numberOfLines={numberOfLines}>
+        {styled.text}
+      </Text>
+    );
   return (
     <View style={{ minWidth: 0 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}>
@@ -316,6 +403,61 @@ export function NameWithFlair({
           {f.title}
         </Text>
       ) : null}
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------- profile effects (animated particles)
+const FX_COUNT = 14;
+function Particle({ i, art, width, height }: { i: number; art: CosmeticArt; width: number; height: number }) {
+  const t = useSharedValue(0);
+  const seed = rnd(i * 3.7 + 1);
+  const dur = 4200 + rnd(i + 11) * 4200;
+  useEffect(() => {
+    t.set(withDelay(rnd(i + 5) * 3000, withRepeat(withTiming(1, { duration: dur, easing: Easing.linear }), -1, false)));
+    return () => cancelAnimation(t);
+  }, [t, i, dur]);
+  const motion = art.motion ?? (art.style === 'snow' || art.style === 'confetti' ? 'fall' : art.style === 'stars' || art.style === 'sparkle' ? 'twinkle' : 'drift');
+  const x0 = seed * width;
+  const y0 = rnd(i + 23) * height;
+  const st = useAnimatedStyle(() => {
+    const v = t.value;
+    if (motion === 'fall') return { transform: [{ translateX: x0 + Math.sin(v * 6.28 + seed * 6) * 8 }, { translateY: -12 + v * (height + 24) }], opacity: 0.85 };
+    if (motion === 'rise') return { transform: [{ translateX: x0 + Math.sin(v * 6.28 + seed * 6) * 8 }, { translateY: height + 12 - v * (height + 24) }], opacity: 1 - v * 0.6 };
+    if (motion === 'drift') return { transform: [{ translateX: -20 + ((x0 / width + v) % 1) * (width + 40) }, { translateY: y0 + Math.sin(v * 6.28) * 6 }], opacity: 0.8 };
+    return { transform: [{ translateX: x0 }, { translateY: y0 }], opacity: Math.abs(Math.sin(v * 3.14)) };
+  });
+  const col = art.color === 'white' ? '#FFFFFF' : palette(art.hex ?? art.color);
+  const shape = art.shape ?? (art.style === 'confetti' ? 'square' : art.style === 'stars' || art.style === 'sparkle' ? 'glyph' : 'dot');
+  const size = 3 + rnd(i + 31) * 5;
+  const glyph = art.glyph ?? (art.style === 'stars' || art.style === 'sparkle' ? '*' : '•');
+  const g = glyph.length > 1 && glyph !== '</>' ? glyph[i % glyph.length] : glyph;
+  return (
+    <Animated.View style={[{ position: 'absolute', left: 0, top: 0 }, st]} pointerEvents="none">
+      {shape === 'glyph' ? (
+        <Text style={{ fontFamily: mono, fontSize: 10 + size, color: col }}>{g}</Text>
+      ) : shape === 'line' ? (
+        <View style={{ width: 1.5, height: 10 + size * 2, borderRadius: 1, backgroundColor: col, transform: [{ rotate: motion === 'drift' ? '70deg' : '12deg' }] }} />
+      ) : shape === 'square' ? (
+        <View style={{ width: size + 1, height: size + 1, backgroundColor: i % 3 === 0 ? sig.lime : col, transform: [{ rotate: `${seed * 90}deg` }] }} />
+      ) : shape === 'ring' ? (
+        <View style={{ width: size * 2, height: size * 2, borderRadius: size, borderWidth: 1.2, borderColor: col }} />
+      ) : (
+        <View style={{ width: size, height: size, borderRadius: size, backgroundColor: col }} />
+      )}
+    </Animated.View>
+  );
+}
+
+/** Animated overlay for a profile header (Discord "profile effect"). Hidden when reduce-motion is on. */
+export function ProfileEffect({ art, width, height }: { art?: CosmeticArt | null; width: number; height: number }) {
+  const reduced = useReducedMotion();
+  if (!art || reduced || width <= 0) return null;
+  return (
+    <View style={{ position: 'absolute', left: 0, top: 0, width, height, overflow: 'hidden' }} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {Array.from({ length: FX_COUNT }, (_, i) => (
+        <Particle key={i} i={i} art={art} width={width} height={height} />
+      ))}
     </View>
   );
 }
