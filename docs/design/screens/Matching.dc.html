@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Found your Pod</title>
+<script src="./preview.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..600&amp;family=Geist+Mono:wght@400&amp;family=Instrument+Serif:ital@1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{text-decoration:none;color:inherit}
+@keyframes sweep{to{transform:rotate(360deg)}}
+@keyframes ping{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes ripple{0%{transform:scale(.1);opacity:0}10%{opacity:.7}100%{transform:scale(1);opacity:0}}
+@keyframes burst{0%{transform:scale(.1);opacity:.9}100%{transform:scale(.8);opacity:0}}
+@keyframes shock{0%{transform:scale(.15);opacity:1}100%{transform:scale(1.2);opacity:0}}
+@keyframes buzz{0%,100%{transform:translate3d(0,0,0)}12%{transform:translate3d(-2px,0,0)}25%{transform:translate3d(2px,0,0)}37%{transform:translate3d(-2px,0,0)}50%{transform:translate3d(1.5px,0,0)}62%{transform:translate3d(-1px,0,0)}75%{transform:translate3d(.5px,0,0)}}
+@keyframes thud{0%{transform:translate3d(0,0,0)}35%{transform:translate3d(0,3px,0)}70%{transform:translate3d(0,-1px,0)}100%{transform:translate3d(0,0,0)}}
+@keyframes breathe{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes t0{from{opacity:0;transform:translate3d(0,8px,0)}to{opacity:1;transform:none}}
+@keyframes t1{from{opacity:0;transform:translate3d(0,8px,0)}to{opacity:1;transform:none}}
+@keyframes t2{from{opacity:0;transform:translate3d(0,8px,0)}to{opacity:1;transform:none}}
+@keyframes t3{from{opacity:1}to{opacity:1}}
+@keyframes c0{0%{opacity:0}15%,75%{opacity:1}100%{opacity:0}}
+@keyframes c1{0%{opacity:0}15%,75%{opacity:1}100%{opacity:0}}
+@keyframes c2{0%{opacity:0}15%,75%{opacity:1}100%{opacity:0}}
+@keyframes c3{0%{opacity:0}15%,75%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important;transition:opacity .15s !important}}
+</style>
+</helmet>
+<div style="{{root}}">
+
+  <svg width="390" height="844" aria-hidden="true" style="{{dots}}">
+    <defs><pattern id="podgrid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="1" fill="var(--grid)"/></pattern></defs>
+    <rect width="390" height="844" fill="url(#podgrid)"/>
+  </svg>
+
+  <div style="{{waveBox}}">
+    <sc-for list="{{waves}}" as="w" hint-placeholder-count="4">
+      <div style="{{w}}"></div>
+    </sc-for>
+    <div style="{{burst}}"></div>
+    <div style="{{shock}}"></div>
+  </div>
+
+  <div style="{{cue}}">{{cueText}}</div>
+
+  <div style="{{stage}}">
+
+    <div style="{{head}}">
+      <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 1.4px; color: var(--sub); text-align: center">{{kicker}}</div>
+      <h1 style="margin: 8px 0 0; font-size: 36px; line-height: 40px; font-weight: 400; letter-spacing: -1.4px; text-align: center">{{title}} <span style="font-family: 'Instrument Serif', serif; font-style: italic; font-size: 42px; letter-spacing: -0.5px; color: var(--em)">{{titleEm}}</span></h1>
+    </div>
+
+    <div style="position: relative; width: 350px; height: 400px; margin: 22px auto 0; flex: none">
+
+      <div style="{{radar}}">
+        <svg width="350" height="350" viewBox="0 0 350 350" aria-hidden="true" style="position: absolute; left: 0; top: 0">
+          <circle cx="175" cy="175" r="60" fill="none" stroke="var(--ring)"/>
+          <circle cx="175" cy="175" r="110" fill="none" stroke="var(--ring)"/>
+          <circle cx="175" cy="175" r="160" fill="none" stroke="var(--ring)"/>
+          <line x1="15" y1="175" x2="335" y2="175" stroke="var(--ring)" stroke-dasharray="2 6"/>
+          <line x1="175" y1="15" x2="175" y2="335" stroke="var(--ring)" stroke-dasharray="2 6"/>
+        </svg>
+        <div style="position: absolute; left: 0; top: 0; width: 350px; height: 350px; will-change: transform; animation: sweep 2.4s linear infinite">
+          <svg width="350" height="350" viewBox="0 0 350 350" aria-hidden="true">
+            <line x1="175" y1="175" x2="175" y2="15" stroke="var(--sweep)" stroke-width="2" stroke-linecap="round"/>
+            <line x1="175" y1="175" x2="161" y2="16" stroke="var(--sweep)" stroke-width="1.5" opacity="0.45"/>
+            <line x1="175" y1="175" x2="147" y2="18" stroke="var(--sweep)" stroke-width="1" opacity="0.22"/>
+            <line x1="175" y1="175" x2="133" y2="21" stroke="var(--sweep)" stroke-width="1" opacity="0.1"/>
+          </svg>
+        </div>
+      </div>
+
+      <div style="{{card}}">
+        <div style="display: flex; justify-content: space-between; align-items: center; font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 1.2px; color: rgba(255,255,255,0.8)"><span>POD 14 · 10 MEMBERS</span><span style="background: #C8FF4D; color: #0B0A12; border-radius: 10px; padding: 3px 8px">MATCHED</span></div>
+        <div style="font-size: 44px; line-height: 46px; font-weight: 400; letter-spacing: -1.8px; color: #FFFFFF; margin-top: 18px">The <span style="font-family: 'Instrument Serif', serif; font-style: italic; font-size: 50px; letter-spacing: -0.5px">Builders</span></div>
+        <div style="position: absolute; left: 22px; right: 22px; bottom: 22px">
+          <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px">
+            <span style="font-size: 12px; color: #FFFFFF; border: 1px solid rgba(255,255,255,0.45); border-radius: 12px; padding: 3px 10px">Frontend</span>
+            <span style="font-size: 12px; color: #FFFFFF; border: 1px solid rgba(255,255,255,0.45); border-radius: 12px; padding: 3px 10px">AI / ML</span>
+            <span style="font-size: 12px; color: #FFFFFF; border: 1px solid rgba(255,255,255,0.45); border-radius: 12px; padding: 3px 10px">2026 batch</span>
+            <span style="font-size: 12px; color: #FFFFFF; border: 1px solid rgba(255,255,255,0.45); border-radius: 12px; padding: 3px 10px">First job</span>
+          </div>
+          <div style="font-size: 13px; color: rgba(255,255,255,0.85)">Captain: priya.s · 6 online now</div>
+        </div>
+      </div>
+
+      <sc-for list="{{people}}" as="p" hint-placeholder-count="22">
+        <div style="{{p.wrap}}">
+          <div style="{{p.inner}}">
+            <img src="{{p.src}}" alt="" style="display: block; width: 44px; height: 44px; border-radius: 50%; object-fit: cover">
+            <div style="{{p.hi}}"></div>
+            <div style="{{p.cardRing}}"></div>
+            <span style="{{p.label}}">{{p.name}}</span>
+          </div>
+        </div>
+      </sc-for>
+
+      <div style="{{me}}">
+        <div style="{{meInner}}">
+          <img src="{{meSrc}}" alt="You" style="display: block; width: 60px; height: 60px; border-radius: 50%; object-fit: cover">
+          <div style="{{meRing}}"></div>
+        </div>
+      </div>
+    </div>
+
+    <div style="{{reveal}}">
+      <p style="margin: 0 0 16px; font-size: 14px; line-height: 20px; color: var(--sub); text-align: center">Your home base. The Pool, open rooms and DMs are still open to everyone.</p>
+      <a href="Main.dc.html" style="{{cta}}">Say hi to your Pod</a>
+    </div>
+  </div>
+
+  <button onClick="{{replay}}" style="position: absolute; z-index: 7; top: 14px; right: 14px; height: 30px; padding: 0 12px; border-radius: 15px; border: 0.5px solid var(--ring); background: transparent; color: var(--sub); font: 400 12px Geist, -apple-system, sans-serif; cursor: pointer">Replay</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"vibrate":{"editor":"boolean","default":true},"showHaptics":{"editor":"boolean","default":true},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { phase: 0, run: 0 }; this.timers = []; }
+  componentDidMount() { this.play(); }
+  componentWillUnmount() { this.timers.forEach(clearTimeout); }
+  buzz(pattern) { try { if (this.props.vibrate !== false && navigator.vibrate) navigator.vibrate(pattern); } catch (e) {} }
+  play() {
+    this.timers.forEach(clearTimeout);
+    this.setState({ phase: 0, run: this.state.run + 1 });
+    this.buzz([8]);
+    this.timers = [2300, 3400, 4400].map((ms, i) => setTimeout(() => { this.setState({ phase: i + 1 }); this.buzz([[18, 40, 18], [40, 60, 10], [12, 60, 24]][i]); }, ms));
+  }
+  renderVals() {
+    const dark = (this.props.theme ?? 'dark') === 'dark';
+    // Dark: deep ink, violet radar, lime highlights. Light: soft lavender, violet radar and highlights.
+    const vars = dark
+      ? '--bg:#0B0A12;--grid:#1E1B2E;--ring:#2A2545;--sweep:#8B6CFF;--wave:#6D4DFF;--hi:#C8FF4D;--em:#C8FF4D;--tx:#F5F3FF;--sub:#9C98B3;--ctaBg:#C8FF4D;--ctaTx:#0B0A12'
+      : '--bg:#F4F2FF;--grid:#DDD7FA;--ring:#D3CBF8;--sweep:#5B3DF5;--wave:#7B61FF;--hi:#5B3DF5;--em:#5B3DF5;--tx:#0B0A12;--sub:#6B6785;--ctaBg:#0B0A12;--ctaTx:#FFFFFF';
+    const phase = this.state.phase;
+    const ease = 'cubic-bezier(.22,1,.36,1)';
+    const AV = ['assets/avatar-ravi.svg', 'assets/avatar-priya.svg', 'assets/avatar-arjun.svg', 'assets/avatar-meera.svg', 'assets/avatar-sana.svg', 'assets/avatar-kiran.svg', 'assets/avatar-arya.svg'];
+    const names = ['ravi', 'priya', 'arjun', 'meera', 'sana', 'kiran', 'arya', 'dev', 'lena', 'omar', 'tara', 'yash', 'nila', 'ben', 'zoe', 'raj', 'ana', 'ken', 'ivy', 'sam', 'leo', 'mia'];
+    const chosen = [0, 2, 4, 7, 9, 12, 15, 18];
+    const people = [];
+    for (let i = 0; i < 22; i++) {
+      const r = [60, 110, 160][i % 3];
+      const a = (i * 137.5) * Math.PI / 180;
+      const bx = 175 + r * Math.cos(a), by = 175 + r * Math.sin(a);
+      const delay = ((a / (Math.PI * 2)) % 1 * 2.2).toFixed(2);
+      const ci = chosen.indexOf(i), isC = ci >= 0;
+      let x = bx, y = by, s = 26 / 44, op = 1, hi = 0, cr = 0, name = 0, lag = 0;
+      if (phase >= 1) { if (isC) { s = 40 / 44; hi = 1; name = 1; } else { op = 0.12; } }
+      if (phase >= 2) { if (isC) { x = 44 + ci * 34; y = 214; s = 1; hi = 0; cr = 1; name = 0; lag = ci * 0.045; } else { op = 0; } }
+      people.push({
+        src: AV[i % AV.length], name: names[i],
+        wrap: 'position: absolute; z-index: 3; left: 0; top: 0; width: 44px; height: 44px; will-change: transform, opacity; transform: translate3d(' + (x - 22).toFixed(1) + 'px,' + (y - 22).toFixed(1) + 'px,0) scale(' + s.toFixed(3) + '); opacity: ' + op + '; transition: transform .95s ' + ease + ' ' + lag.toFixed(3) + 's, opacity .45s ease',
+        inner: 'position: relative; width: 44px; height: 44px; animation: ' + (phase === 0 ? 'ping .55s ' + ease + ' ' + delay + 's both' : 'none'),
+        hi: 'position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--hi); opacity: ' + hi + '; transform: scale(' + (hi ? 1 : 0.8) + '); transition: opacity .35s ease, transform .45s ' + ease,
+        cardRing: 'position: absolute; inset: -3px; border-radius: 50%; border: 3px solid #5B3DF5; opacity: ' + cr + '; transition: opacity .3s ease ' + (cr ? '.5s' : '0s'),
+        label: 'position: absolute; left: 50%; top: 100%; margin-top: 8px; transform: translate3d(-50%,' + (name ? 0 : -4) + 'px,0); font-size: 12px; white-space: nowrap; color: var(--tx); opacity: ' + name + '; transition: opacity .3s ease, transform .4s ' + ease
+      });
+    }
+    const kicker = ['SCANNING THE COMMUNITY', 'MATCHED BY STACK, GOAL AND BATCH', 'MATCHED', 'MATCHED'][phase];
+    const title = ['Finding your', 'These ones', 'Found your', 'Found your'][phase];
+    const titleEm = ['people.', 'get you.', 'pod.', 'pod.'][phase];
+    const waves = [0, 1, 2, 3].map(i => 'position: absolute; left: -340px; top: -340px; width: 680px; height: 680px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--wave); opacity: 0; will-change: transform, opacity; animation: ripple 3.2s cubic-bezier(.25,.6,.35,1) ' + (-(i * 0.8)).toFixed(1) + 's infinite');
+    const ring = 'position: absolute; left: -340px; top: -340px; width: 680px; height: 680px; border-radius: 50%; box-sizing: border-box; opacity: 0; will-change: transform, opacity; ';
+    const cues = ['HAPTIC  soft tick per blip', 'HAPTIC  double buzz', 'HAPTIC  heavy thud', 'HAPTIC  success'];
+    const meX = phase >= 2 ? 44 + 8 * 34 - 22 : 145, meY = phase >= 2 ? 192 : 145, meS = phase >= 2 ? 44 / 60 : 1;
+    return {
+      people, kicker, title, titleEm, waves,
+      cueText: cues[phase],
+      cue: 'position: absolute; z-index: 6; left: 20px; top: 20px; font-family: \'Geist Mono\', monospace; font-size: 10px; letter-spacing: 1px; color: var(--sub); border: 0.5px solid var(--ring); border-radius: 10px; padding: 3px 8px; display: ' + (this.props.showHaptics !== false ? 'block' : 'none') + '; animation: c' + phase + ' 1.6s ease-out both',
+      meSrc: 'assets/avatar-nirmal.svg',
+      root: vars + '; width: 390px; height: 844px; box-sizing: border-box; background: var(--bg); color: var(--tx); font-family: Geist, -apple-system, sans-serif; display: flex; flex-direction: column; padding: 56px 20px 34px; position: relative; overflow: hidden; -webkit-font-smoothing: antialiased; transition: background-color .4s',
+      dots: 'position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; animation: ' + (phase < 2 ? 'breathe ' + (phase === 1 ? '.5s' : '1.6s') + ' ease-in-out infinite' : 'none') + '; opacity: .7',
+      waveBox: 'position: absolute; left: 195px; top: 316px; width: 0; height: 0; z-index: 0; pointer-events: none; opacity: ' + (phase >= 2 ? 0.45 : 1) + '; transition: opacity .8s ease',
+      burst: ring + 'border: 2px solid var(--hi); animation: ' + (phase === 1 ? 'burst .7s ' + ease + ' both' : 'none'),
+      shock: ring + 'border: 3px solid var(--hi); animation: ' + (phase === 2 ? 'shock 1s ' + ease + ' .3s both' : 'none'),
+      stage: 'position: relative; z-index: 1; display: flex; flex-direction: column; flex: 1; will-change: transform; animation: ' + (phase === 1 ? 'buzz .4s ease-in-out both' : phase === 2 ? 'thud .5s ' + ease + ' .3s both' : 'none'),
+      head: 'animation: t' + phase + ' .45s ' + ease + ' both',
+      radar: 'position: absolute; left: 0; top: 0; width: 350px; height: 350px; will-change: transform, opacity; transition: opacity .5s ease, transform .7s ' + ease + '; opacity: ' + (phase >= 2 ? 0 : 1) + '; transform: scale(' + (phase >= 2 ? 0.82 : 1) + ')',
+      card: 'position: absolute; z-index: 1; left: 8px; right: 8px; top: 28px; height: 330px; border-radius: 28px; background: #5B3DF5; padding: 22px; box-sizing: border-box; will-change: transform, opacity; transition: opacity .45s ease .2s, transform .8s cubic-bezier(.34,1.3,.5,1) .2s; opacity: ' + (phase >= 2 ? 1 : 0) + '; transform: translate3d(0,' + (phase >= 2 ? 0 : 40) + 'px,0) scale(' + (phase >= 2 ? 1 : 0.94) + ')',
+      me: 'position: absolute; z-index: 4; left: 0; top: 0; width: 60px; height: 60px; transform-origin: 0 0; will-change: transform; transform: translate3d(' + meX + 'px,' + meY + 'px,0) scale(' + meS.toFixed(3) + '); transition: transform .95s ' + ease + ' .3s',
+      meInner: 'position: relative; width: 60px; height: 60px; animation: ' + (phase === 0 ? 'pulse 1.6s ease-in-out infinite' : 'none'),
+      meRing: 'position: absolute; inset: -5px; border-radius: 50%; border: 2px solid ' + (phase >= 2 ? '#5B3DF5' : 'var(--tx)') + '; transition: border-color .4s ease .6s',
+      reveal: 'margin-top: auto; transition: opacity .5s ease, transform .6s ' + ease + '; opacity: ' + (phase >= 3 ? 1 : 0) + '; transform: translate3d(0,' + (phase >= 3 ? 0 : 16) + 'px,0)',
+      cta: 'height: 54px; border-radius: 27px; background: var(--ctaBg); color: var(--ctaTx); font-size: 16px; font-weight: 500; display: flex; align-items: center; justify-content: center',
+      replay: () => this.play()
+    };
+  }
+}
+</script>
+</body>
+</html>

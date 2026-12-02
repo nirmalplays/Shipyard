@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<script src="./preview.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..600&amp;family=Geist+Mono:wght@400&amp;family=Instrument+Serif:ital@1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{text-decoration:none;color:inherit}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="{{root}}">
+
+  <div style="height: 44px; display: flex; align-items: center; justify-content: space-between">
+    <a href="Profile.dc.html" aria-label="Back" style="width: 40px; height: 44px; display: flex; align-items: center; justify-content: center; margin-left: -8px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+    <span style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 1.2px; color: var(--sub)">BUILDER ID · #01482</span>
+    <span style="width: 32px"></span>
+  </div>
+
+  <h1 style="height: 50px; margin: 0; font-size: 34px; line-height: 44px; font-weight: 400; letter-spacing: -1.2px">Settings</h1>
+
+  <div style="height: 40px; margin-bottom: 12px; border-radius: 20px; background: var(--s1); border: 0.5px solid var(--bd); display: flex; align-items: center; gap: 8px; padding: 0 14px; box-sizing: border-box; color: var(--sub); font-size: 14px">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+    Search settings
+  </div>
+
+  <a href="Profile.dc.html" style="height: 76px; margin-bottom: 20px; border-radius: 18px; background: var(--s1); border: 0.5px solid var(--bd); display: flex; align-items: center; gap: 12px; padding: 0 14px; box-sizing: border-box">
+    <img src="assets/avatar-nirmal.svg" alt="" style="width: 50px; height: 50px; border-radius: 15px; object-fit: cover; flex: none">
+    <div style="flex: 1; min-width: 0">
+      <div style="font-size: 17px; font-weight: 500; letter-spacing: -0.3px">Nirmal R</div>
+      <div style="font-size: 13px; color: var(--sub); margin-top: 2px">@nirmal.r · <span style="color: var(--silver)">Silver</span> · 640 Rep</div>
+    </div>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--sub)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+  </a>
+
+  <sc-for list="{{sections}}" as="s" hint-placeholder-count="13">
+    <div style="height: 34px; box-sizing: border-box; padding: 14px 4px 0; font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 1.2px; color: var(--sub)">{{s.title}}</div>
+    <div style="border-radius: 16px; background: var(--s1); border: 0.5px solid var(--bd); overflow: hidden">
+      <sc-for list="{{s.rows}}" as="r" hint-placeholder-count="5">
+        <div style="{{r.row}}">
+
+          <sc-if value="{{r.isNav}}" hint-placeholder-val="{{true}}">
+            <div style="flex: 1; min-width: 0; font-size: 15px">{{r.label}}</div>
+            <span style="font-size: 14px; color: var(--sub); white-space: nowrap">{{r.value}}</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--sub)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; opacity: .7"><path d="M9 5l7 7-7 7"></path></svg>
+          </sc-if>
+
+          <sc-if value="{{r.isDanger}}" hint-placeholder-val="{{false}}">
+            <div style="flex: 1; font-size: 15px; color: var(--danger)">{{r.label}}</div>
+          </sc-if>
+
+          <sc-if value="{{r.isToggle}}" hint-placeholder-val="{{false}}">
+            <div style="flex: 1; min-width: 0">
+              <div style="font-size: 15px">{{r.label}}</div>
+              <sc-if value="{{r.sub}}" hint-placeholder-val="{{false}}"><div style="font-size: 12px; color: var(--sub); margin-top: 2px">{{r.sub}}</div></sc-if>
+            </div>
+            <button onClick="{{r.flip}}" aria-label="{{r.label}}" style="{{r.track}}"><span style="{{r.knob}}"></span></button>
+          </sc-if>
+
+          <sc-if value="{{r.isSeg}}" hint-placeholder-val="{{false}}">
+            <div style="width: 100%">
+              <div style="display: flex; justify-content: space-between; align-items: baseline">
+                <span style="font-size: 15px">{{r.label}}</span>
+                <span style="font-size: 12px; color: var(--sub)">{{r.hint}}</span>
+              </div>
+              <div style="display: flex; gap: 4px; margin-top: 10px; padding: 3px; border-radius: 12px; background: var(--s2)">
+                <sc-for list="{{r.opts}}" as="o" hint-placeholder-count="3"><button onClick="{{o.pick}}" style="{{o.style}}">{{o.label}}</button></sc-for>
+              </div>
+              <sc-if value="{{r.desc}}" hint-placeholder-val="{{false}}"><div style="font-size: 12px; line-height: 16px; color: var(--sub); margin-top: 8px">{{r.desc}}</div></sc-if>
+            </div>
+          </sc-if>
+
+        </div>
+      </sc-for>
+    </div>
+  </sc-for>
+
+  <div style="height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+    <div style="font-size: 18px; letter-spacing: -0.5px">ship<span style="font-family: 'Instrument Serif', serif; font-style: italic; font-size: 21px">yard</span></div>
+    <div style="font-family: 'Geist Mono', monospace; font-size: 10px; letter-spacing: 1px; color: var(--sub)">MADE FOR BUILDERS · 1.0.0</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":390,"height":4495}}'>
+const SECTIONS = [["ACCOUNT", [["nav", "Username", "@nirmal.r"], ["nav", "Email", "Verified"], ["nav", "Phone number", "+91 \u2022\u2022\u2022\u2022\u2022 4821"], ["nav", "Password and passkeys", ""], ["nav", "Connected accounts", "GitHub, Google"], ["toggle", "Two-step verification", "", true, "2fa"], ["nav", "Active sessions", "3 devices"]]], ["PROFILE AND BUILDER CARD", [["nav", "Edit builder card", ""], ["nav", "Banner, frame and cover", "5 unlocked"], ["togglesub", "Open to work", "Shows the green chip on your card", true, "otw"], ["togglesub", "Show me to companies", "Recruiters can find you in talent search", true, "talent"], ["nav", "Resume and links", "GitHub, LinkedIn"]]], ["PRIVACY", [["nav", "Who can see my profile", "Everyone"], ["nav", "Who can message me", "Friends and Pod"], ["nav", "Who can send friend requests", "Everyone"], ["toggle", "Show when I'm online", "", true, "online"], ["toggle", "Read receipts", "", true, "read"], ["toggle", "Show activity heatmap", "", true, "heat"], ["nav", "Blocked users", "2"], ["nav", "Muted words and Threads", "4"]]], ["NOTIFICATIONS", [["togglesub", "Push notifications", "Turn everything off at once", true, "push"], ["toggle", "Live classes starting", "", true, "n_class"], ["toggle", "Pod and DMs", "", true, "n_pod"], ["toggle", "Mentions in The Pool", "", true, "n_pool"], ["toggle", "Replies and upvotes", "", false, "n_votes"], ["toggle", "Friend requests", "", true, "n_fr"], ["toggle", "Jobs, gigs and hackathons", "", true, "n_jobs"], ["toggle", "Daily games and streak reminder", "", true, "n_games"], ["nav", "Quiet hours", "11 PM to 8 AM"], ["nav", "Email digest", "Weekly"]]], ["APPEARANCE", [["seg", "Theme", "", "theme"], ["nav", "Text size", "Default"], ["togglesub", "Reduce motion", "Fewer animations, no screen shake", false, "motion"], ["nav", "App icon", "Classic"]]], ["HAPTICS AND SOUND", [["seg", "Haptics", "", "haptics"], ["toggle", "App sounds", "", true, "sounds"], ["toggle", "Sounds inside chats", "", false, "chatsnd"]]], ["CHAT AND MEDIA", [["nav", "Auto-download media", "Wi-Fi only"], ["nav", "Upload quality", "High"], ["nav", "Autoplay videos", "Wi-Fi only"], ["nav", "Voice note speed", "1.5x"], ["togglesub", "Data saver", "Lower quality on mobile data", false, "data"], ["nav", "Storage used", "1.2 GB"]]], ["PODS AND LEARNING", [["nav", "My Pods", "3"], ["nav", "Pod matching preferences", "Stack, goal, batch"], ["nav", "Retake skill quiz", ""], ["nav", "Career roadmap", "Frontend Engineer"], ["nav", "Become a mentor", "Apply"], ["nav", "Campus ambassador", "RIT \u00b7 Active"]]], ["PAYMENTS", [["nav", "Shipyard Pro", "Free plan"], ["nav", "Class passes and purchases", ""], ["nav", "Mentor payouts", "Set up"], ["nav", "Billing history", ""]]], ["SAFETY", [["toggle", "Hide sensitive content", "", true, "sens"], ["nav", "My reports", "1 open"], ["nav", "Appeals", ""], ["nav", "Community guidelines", ""]]], ["LANGUAGE AND REGION", [["nav", "Language", "English"], ["nav", "Time zone", "Asia/Kolkata"]]], ["HELP AND ABOUT", [["nav", "Help centre", ""], ["togglesub", "Shake to report a bug", "Shake your phone on any screen", true, "shake"], ["nav", "Send feedback", ""], ["nav", "Terms of service", ""], ["nav", "Privacy policy", ""], ["nav", "Open-source licences", ""], ["nav", "Version", "1.0.0 (42)"]]], ["YOUR DATA", [["nav", "Download my data", ""], ["danger", "Log out", ""], ["danger", "Deactivate account", ""], ["danger", "Delete account", ""]]]];
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const on = {};
+    SECTIONS.forEach(([, rows]) => rows.forEach(r => { if (r[0] === 'toggle' || r[0] === 'togglesub') on[r[4]] = r[3]; }));
+    this.state = { on, theme: 'system', hap: 'full' };
+  }
+  buzz(p) { try { if (this.state.hap !== 'off' && navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
+  renderVals() {
+    const base = this.props.theme ?? 'dark';
+    const dark = (this.state.theme === 'system' ? base : this.state.theme) === 'dark';
+    const vars = dark
+      ? '--bg:#000000;--s1:#0E0E11;--s2:#1C1C21;--bd:rgba(255,255,255,0.12);--tx:#FFFFFF;--sub:#A1A1AA;--ac:#8B5CF6;--danger:#FF5A5F;--silver:#C0C4CC;--knob:#FFFFFF;--off:#3A3A42'
+      : '--bg:#FFFFFF;--s1:#F5F5F7;--s2:#E7E7EC;--bd:rgba(0,0,0,0.1);--tx:#0A0A0A;--sub:#6B6B73;--ac:#5B3DF5;--danger:#E5484D;--silver:#7C818C;--knob:#FFFFFF;--off:#D4D4DA';
+    const st = this.state;
+    const segDefs = {
+      theme: { opts: [['system', 'System'], ['dark', 'Dark'], ['light', 'Light']], key: 'theme', hint: 'Follows your phone on System' },
+      haptics: { opts: [['full', 'Full'], ['subtle', 'Subtle'], ['off', 'Off']], key: 'hap', hint: 'Tap to feel it' }
+    };
+    const hapDesc = { full: 'Every tap, toggle, vote and win vibrates, plus the screen buzz on big moments.', subtle: 'Only light taps and wins. No heavy thuds.', off: 'No vibration and no screen shake anywhere.' };
+    const hapFeel = { full: [18, 40, 18], subtle: [8], off: [] };
+    const sections = SECTIONS.map(([title, rows]) => ({
+      title,
+      rows: rows.map((r, i) => {
+        const t = r[0];
+        const tall = t === 'navsub' || t === 'togglesub';
+        const h = t === 'seg' ? (r[3] === 'haptics' ? 122 : 96) : tall ? 62 : 50;
+        const o = {
+          label: r[1], value: r[2], sub: t === 'togglesub' ? r[2] : '',
+          isNav: t === 'nav' || t === 'navsub', isDanger: t === 'danger', isToggle: t === 'toggle' || t === 'togglesub', isSeg: t === 'seg',
+          row: 'height: ' + h + 'px; box-sizing: border-box; padding: 0 14px; display: flex; align-items: center; gap: 10px; ' + (i ? 'border-top: 0.5px solid var(--bd); ' : '') + (t === 'seg' ? 'padding-top: 2px' : '')
+        };
+        if (o.isToggle) {
+          const k = r[4], v = !!st.on[k];
+          const muted = k !== 'push' && k.startsWith('n_') && !st.on.push;
+          o.flip = () => { if (muted) return; this.buzz([6]); this.setState({ on: Object.assign({}, st.on, { [k]: !v }) }); };
+          o.track = 'flex: none; position: relative; width: 46px; height: 28px; border-radius: 14px; border: 0; padding: 0; cursor: pointer; background: ' + (v && !muted ? 'var(--ac)' : 'var(--off)') + '; opacity: ' + (muted ? 0.4 : 1) + '; transition: background-color .22s ease, opacity .2s';
+          o.knob = 'position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--knob); box-shadow: 0 1px 3px rgba(0,0,0,0.25); transform: translate3d(' + (v ? 18 : 0) + 'px,0,0); transition: transform .26s cubic-bezier(.3,1.4,.5,1)';
+        }
+        if (o.isSeg) {
+          const d = segDefs[r[3]], cur = st[d.key];
+          o.hint = d.hint;
+          o.desc = r[3] === 'haptics' ? hapDesc[cur] : '';
+          o.opts = d.opts.map(([val, lab]) => ({
+            label: lab,
+            pick: () => { this.setState({ [d.key]: val }); try { if (navigator.vibrate) navigator.vibrate(d.key === 'hap' ? hapFeel[val] : (st.hap !== 'off' ? [6] : [])); } catch (e) {} },
+            style: 'flex: 1; height: 32px; border-radius: 9px; border: 0; cursor: pointer; font-size: 13px; font-weight: ' + (cur === val ? 500 : 400) + '; color: ' + (cur === val ? 'var(--tx)' : 'var(--sub)') + '; background: ' + (cur === val ? 'var(--bg)' : 'transparent') + '; box-shadow: ' + (cur === val ? '0 1px 2px rgba(0,0,0,0.18)' : 'none') + '; transition: background-color .2s, color .2s'
+          }));
+        }
+        return o;
+      })
+    }));
+    return {
+      sections,
+      root: vars + '; width: 390px; height: 4495px; box-sizing: border-box; background: var(--bg); color: var(--tx); font-family: Geist, -apple-system, sans-serif; padding: 12px 16px 0; -webkit-font-smoothing: antialiased; transition: background-color .3s, color .3s'
+    };
+  }
+}
+</script>
+</body>
+</html>

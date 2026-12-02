@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tab bar</title>
+<script src="./preview.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{root}}">
+  <nav aria-label="Main" style="height: 56px; display: flex; align-items: center; justify-content: space-around; padding: 0 6px">
+    <a href="Main.dc.html" aria-label="Home" style="{{t.home}}"><svg width="26" height="26" viewBox="0 0 24 24" fill="{{f.home}}" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5V20h-5v-6H9v6H4z"/></svg></a>
+    <a href="Feed.dc.html" aria-label="Threads" style="{{t.threads}}"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{w.threads}}" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z" fill="{{f.threads}}"/></svg></a>
+    <button aria-label="Create" style="{{create}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <a href="Learn.dc.html" aria-label="Learn" style="{{t.learn}}"><svg width="26" height="26" viewBox="0 0 24 24" fill="{{f.learn}}" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-4.5L21 9l-9 4.5z"/><path d="M7 11v4.5c1.4 1.3 3 2 5 2s3.6-.7 5-2V11" fill="none"/></svg></a>
+    <a href="Play.dc.html" aria-label="Play" style="{{t.play}}"><svg width="26" height="26" viewBox="0 0 24 24" fill="{{f.play}}" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/></svg></a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["home","threads","learn","play","none"],"default":"home"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":390,"height":84}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = (this.props.theme ?? 'dark') === 'dark';
+    const a = this.props.active ?? 'home';
+    const tx = dark ? '#FFFFFF' : '#0A0A0A', sub = dark ? '#8E8E96' : '#7A7A82';
+    const t = {}, f = {}, w = {};
+    ['home', 'threads', 'learn', 'play'].forEach((k) => {
+      t[k] = 'width: 52px; height: 48px; display: flex; align-items: center; justify-content: center; color: ' + (a === k ? tx : sub);
+      f[k] = a === k ? 'currentColor' : 'none';
+      w[k] = a === k ? '2' : '1.6';
+    });
+    return {
+      t, f, w,
+      create: 'width: 46px; height: 36px; border: 0; border-radius: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; background: ' + tx + '; color: ' + (dark ? '#000000' : '#FFFFFF'),
+      root: 'width: 390px; height: 84px; box-sizing: border-box; background: ' + (dark ? 'rgba(0,0,0,0.9)' : 'rgba(255,255,255,0.92)') + '; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 0.5px solid ' + (dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)') + '; font-family: Geist, -apple-system, sans-serif'
+    };
+  }
+}
+</script>
+</body>
+</html>

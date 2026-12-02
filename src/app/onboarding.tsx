@@ -1,0 +1,444 @@
+import { router } from 'expo-router';
+// Onboarding (docs/design/screens/Onboarding.dc.html) then "Found your pod" (Matching.dc.html).
+// Desktop: form on the left, your builder card assembling live on the right.
+import { ChevronLeft } from 'lucide-react-native';
+import React, { useEffect, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeInDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Circle, Defs, Line, Pattern, Rect } from 'react-native-svg';
+import { Avatar, Icon, Input, MonoLabel, PressableScale, useWide } from '../components/ui';
+import { goalLabel } from '../data/placement';
+import { CITIES, STACKS } from '../data/seed';
+import { OnboardingProfile, useStore } from '../data/store';
+import type { Experience, Goal } from '../data/types';
+import { haptic } from '../theme/haptics';
+import { useReducedMotion } from '../theme/motion';
+import { c, mono, scheme, serifItalic, sig, type, weight } from '../theme/tokens';
+
+const TRACKS = ['Frontend', 'Backend', 'Full stack', 'Mobile', 'AI / ML', 'Data', 'UI/UX', 'DevOps'];
+const GOALS: { key: Goal; label: string }[] = [
+  { key: 'job', label: 'First job' },
+  { key: 'internship', label: 'Internship' },
+  { key: 'freelance', label: 'Freelance gigs' },
+  { key: 'learning', label: 'Just learning' },
+];
+const LEVELS: { key: Experience; label: string; hint: string }[] = [
+  { key: 'beginner', label: 'Beginner', hint: 'Still learning the basics' },
+  { key: 'intermediate', label: 'Intermediate', hint: 'Built a few projects' },
+  { key: 'advanced', label: 'Advanced', hint: 'Can ship on my own' },
+];
+const GUIDELINES = [
+  'Help first. Answer one doubt for every one you ask.',
+  'No spam, no selling courses, no referral begging in DMs.',
+  'Be kind about rejections, salaries and skill levels.',
+  'Credit your squadmates for what they built.',
+  'Report anything harmful. Mods act within 24 hours.',
+];
+
+function Pill({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <PressableScale
+      onPress={() => {
+        haptic('tick');
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      style={{ height: 42, paddingHorizontal: 18, borderRadius: 21, justifyContent: 'center', backgroundColor: on ? c.tx : 'transparent', borderWidth: 0.5, borderColor: on ? c.tx : c.bd }}
+    >
+      <Text style={[{ fontSize: 15, color: on ? c.bg : c.tx }, weight(400)]}>{label}</Text>
+    </PressableScale>
+  );
+}
+
+function Radio({ label, hint, on, onPress }: { label: string; hint?: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={() => {
+        haptic('tick');
+        onPress();
+      }}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: on }}
+      style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 0.5, borderBottomColor: c.bd, paddingVertical: 8 }}
+    >
+      <View>
+        <Text style={[{ fontSize: 16, color: c.tx }, weight(400)]}>{label}</Text>
+        {hint ? <Text style={[type.footnote, { color: c.sub }]}>{hint}</Text> : null}
+      </View>
+      <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: on ? 6 : 1.5, borderColor: on ? c.tx : c.bd }} />
+    </Pressable>
+  );
+}
+
+export default function Onboarding() {
+  const { actions, auth, mode } = useStore();
+  const wide = useWide();
+  const [step, setStep] = useState(0);
+  const [matching, setMatching] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [agreed, setAgreed] = useState(false);
+  const [p, setP] = useState<OnboardingProfile>({ name: '', username: '', role: '', stack: [], experience: 'beginner', goal: 'job', city: 'Chennai', college: '' });
+  const set = (patch: Partial<OnboardingProfile>) => setP((x) => ({ ...x, ...patch }));
+
+  const steps = [
+    {
+      kicker: 'What should we',
+      accent: 'call you?',
+      sub: 'Your name and a handle people can @mention.',
+      valid: p.name.trim().length >= 2 && /^[a-z0-9._]{3,20}$/.test(p.username),
+      body: (
+        <View style={{ gap: 14 }}>
+          <Input
+            label="Name"
+            value={p.name}
+            onChangeText={(name) => set({ name })}
+            onBlur={() => !p.username && set({ username: p.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '').slice(0, 20) })}
+            placeholder="Your name"
+            autoFocus
+          />
+          <Input label="Username" value={p.username} onChangeText={(u) => set({ username: u.toLowerCase().replace(/[^a-z0-9._]/g, '') })} placeholder="3-20 letters, numbers, . or _" autoCapitalize="none" />
+        </View>
+      ),
+    },
+    {
+      kicker: 'What do you',
+      accent: 'build?',
+      sub: "Pick what fits. We'll put you with people on the same path.",
+      valid: Boolean(p.role),
+      body: (
+        <View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {TRACKS.map((r) => {
+              const picked = p.role ? p.role.split(' + ') : [];
+              const on = picked.includes(r);
+              return (
+                <Pill key={r} label={r} on={on} onPress={() => set({ role: (on ? picked.filter((x) => x !== r) : [...picked, r]).join(' + ') })} />
+              );
+            })}
+          </View>
+          <MonoLabel style={{ marginTop: 30, marginBottom: 4 }}>Your goal right now</MonoLabel>
+          {GOALS.map((g) => (
+            <Radio key={g.key} label={g.label} on={p.goal === g.key} onPress={() => set({ goal: g.key })} />
+          ))}
+        </View>
+      ),
+    },
+    {
+      kicker: 'Your',
+      accent: 'stack.',
+      sub: 'Up to four. The first one picks your stack group.',
+      valid: p.stack.length > 0,
+      body: (
+        <View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {STACKS.map((s) => (
+              <Pill
+                key={s}
+                label={p.stack.includes(s) ? `${p.stack.indexOf(s) + 1}  ${s}` : s}
+                on={p.stack.includes(s)}
+                onPress={() => set({ stack: p.stack.includes(s) ? p.stack.filter((x) => x !== s) : p.stack.length < 4 ? [...p.stack, s] : p.stack })}
+              />
+            ))}
+          </View>
+          <MonoLabel style={{ marginTop: 30, marginBottom: 4 }}>Your level</MonoLabel>
+          {LEVELS.map((l) => (
+            <Radio key={l.key} label={l.label} hint={l.hint} on={p.experience === l.key} onPress={() => set({ experience: l.key })} />
+          ))}
+        </View>
+      ),
+    },
+    {
+      kicker: 'Where are',
+      accent: 'you?',
+      sub: 'For your batch and college groups. Then the house rules.',
+      valid: Boolean(p.city) && agreed,
+      body: (
+        <View style={{ gap: 14 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {CITIES.map((ct) => (
+              <Pill key={ct} label={ct} on={p.city === ct} onPress={() => set({ city: ct })} />
+            ))}
+          </View>
+          <Input label="College (optional)" value={p.college} onChangeText={(college) => set({ college })} placeholder="e.g. RIT Chennai" />
+          <MonoLabel style={{ marginTop: 10 }}>House rules</MonoLabel>
+          {GUIDELINES.map((g, i) => (
+            <View key={g} style={{ flexDirection: 'row', gap: 12 }}>
+              <Text style={{ fontFamily: mono, fontSize: 12, color: c.sub, width: 18 }}>{String(i + 1).padStart(2, '0')}</Text>
+              <Text style={[type.callout, { color: c.tx, flex: 1 }]}>{g}</Text>
+            </View>
+          ))}
+          <Radio label="I'm 18+ and I'll follow these rules" on={agreed} onPress={() => setAgreed(!agreed)} />
+          <Text style={[type.caption, { color: c.sub }]}>
+            Full rules:{' '}
+            <Text style={{ textDecorationLine: 'underline', color: c.tx }} onPress={() => router.push('/guidelines')}>Community Guidelines</Text>,{' '}
+            <Text style={{ textDecorationLine: 'underline', color: c.tx }} onPress={() => router.push('/terms')}>Terms</Text> and{' '}
+            <Text style={{ textDecorationLine: 'underline', color: c.tx }} onPress={() => router.push('/privacy')}>Privacy Policy</Text>.
+          </Text>
+        </View>
+      ),
+    },
+  ];
+
+  if (matching)
+    return (
+      <Matching
+        p={p}
+        error={error}
+        onDone={async () => {
+          setError(null);
+          try {
+            await actions.completeOnboarding({ ...p, name: p.name.trim(), college: p.college.trim() });
+            haptic('success');
+          } catch (e) {
+            const text = e instanceof Error ? e.message : String(e);
+            setError(/duplicate|unique/i.test(text) ? 'That username is taken. Go back and pick another.' : text);
+          }
+        }}
+        onBack={() => {
+          setMatching(false);
+          setStep(0);
+        }}
+      />
+    );
+
+  const cur = steps[step];
+  const last = step === steps.length - 1;
+  const form = (
+    <View style={{ flex: 1, width: '100%', maxWidth: 520 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 44 }}>
+        <Pressable
+          onPress={() => (step ? setStep(step - 1) : auth.signOut())}
+          accessibilityLabel={step ? 'Back' : mode === 'cloud' ? 'Sign out' : 'Exit demo'}
+          style={{ width: 40, height: 44, marginLeft: -8, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Icon as={ChevronLeft} size={24} color={c.tx} />
+        </Pressable>
+        <MonoLabel>
+          Step {step + 2} of {steps.length + 1}
+        </MonoLabel>
+        <Pressable onPress={() => auth.signOut()} style={{ height: 44, justifyContent: 'center' }}>
+          <Text style={[type.body, { color: c.sub }]}>{mode === 'cloud' ? 'Sign out' : 'Exit'}</Text>
+        </Pressable>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 4, marginTop: 6, marginBottom: 34 }}>
+        {[...steps, null].map((_, i) => (
+          <View key={i} style={{ flex: 1, height: 2, backgroundColor: i <= step + 1 ? c.tx : c.bd }} />
+        ))}
+      </View>
+      <Animated.View key={step} entering={FadeInDown.duration(320)}>
+        <Text style={{ fontSize: wide ? 52 : 42, lineHeight: wide ? 54 : 44, letterSpacing: -1.8, color: c.tx, ...weight(400) }} accessibilityRole="header">
+          {cur.kicker}
+          {'\n'}
+          <Text style={[serifItalic, { fontSize: wide ? 62 : 50, letterSpacing: -0.8 }]}>{cur.accent}</Text>
+        </Text>
+        <Text style={[{ fontSize: 16, lineHeight: 22, color: c.sub, marginTop: 10, marginBottom: 24 }, weight(400)]}>{cur.sub}</Text>
+        {cur.body}
+      </Animated.View>
+      <View style={{ flex: 1, minHeight: 28 }} />
+      <PressableScale
+        onPress={() => {
+          if (!cur.valid) {
+            haptic('warning');
+            return;
+          }
+          haptic('tap');
+          if (last) setMatching(true);
+          else setStep(step + 1);
+        }}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !cur.valid }}
+        style={{ height: 54, borderRadius: 27, backgroundColor: c.tx, alignItems: 'center', justifyContent: 'center', opacity: cur.valid ? 1 : 0.35 }}
+      >
+        <Text style={[{ fontSize: 16, color: c.bg }, weight(500)]}>{last ? 'Find my pod' : 'Continue'}</Text>
+      </PressableScale>
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: wide ? 48 : 20, paddingTop: 12, paddingBottom: 34 }} keyboardShouldPersistTaps="handled">
+        <View style={{ flex: 1, width: '100%', maxWidth: 440, alignSelf: 'center', paddingTop: wide ? 40 : 0 }}>{form}</View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+// ---------------------------------------------------------------- Found your pod
+const R = [60, 110, 160];
+function Blip({ i, phase, chosen, reduced }: { i: number; phase: number; chosen: number; reduced: boolean }) {
+  const r = R[i % 3];
+  const a = (i * 137.5 * Math.PI) / 180;
+  const bx = 175 + r * Math.cos(a);
+  const by = 175 + r * Math.sin(a);
+  const isC = chosen >= 0;
+  const x = phase >= 2 && isC ? 44 + chosen * 34 : bx;
+  const y = phase >= 2 && isC ? 214 : by;
+  const s = phase >= 2 && isC ? 1 : phase >= 1 && isC ? 40 / 44 : 26 / 44;
+  const op = phase >= 2 && !isC ? 0 : phase >= 1 && !isC ? 0.12 : 1;
+  const tx = useSharedValue(bx);
+  const ty = useSharedValue(by);
+  const sc = useSharedValue(reduced ? s : 0.4);
+  const o = useSharedValue(reduced ? 1 : 0);
+  useEffect(() => {
+    const ease = { duration: 950, easing: Easing.bezier(0.22, 1, 0.36, 1) };
+    tx.value = withDelay(isC ? chosen * 45 : 0, withTiming(x, ease));
+    ty.value = withDelay(isC ? chosen * 45 : 0, withTiming(y, ease));
+    sc.value = phase === 0 ? withDelay(((a / (Math.PI * 2)) % 1) * 2200, withSpring(s, { damping: 10, stiffness: 180 })) : withTiming(s, ease);
+    o.value = phase === 0 ? withDelay(((a / (Math.PI * 2)) % 1) * 2200, withTiming(1, { duration: 300 })) : withTiming(op, { duration: 450 });
+  }, [phase, x, y, s, op, isC, chosen, a, tx, ty, sc, o]);
+  const st = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ translateX: tx.value - 22 }, { translateY: ty.value - 22 }, { scale: sc.value }] }));
+  return (
+    <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: 44, height: 44, zIndex: 3 }, st]}>
+      <View style={{ width: 44, height: 44, borderRadius: 22, borderWidth: phase >= 2 && isC ? 3 : phase === 1 && isC ? 2 : 0, borderColor: phase >= 2 ? sig.violet : scheme === 'light' ? sig.violet : sig.lime, overflow: 'hidden' }}>
+        <Avatar name=" " userId={`match_${i}`} size={44} />
+      </View>
+    </Animated.View>
+  );
+}
+
+function Matching({ p, onDone, onBack, error }: { p: OnboardingProfile; onDone: () => Promise<void>; onBack: () => void; error: string | null }) {
+  const reduced = useReducedMotion();
+  const dark = scheme !== 'light';
+  const pal = { bg: c.podBg, grid: c.podGrid, ring: c.podRing, sweep: c.podSweep, hi: dark ? sig.lime : sig.violet, tx: dark ? '#F5F3FF' : '#0B0A12', sub: dark ? '#9C98B3' : '#6B6785' };
+  const [phase, setPhase] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const spin = useSharedValue(0);
+  const stage = useSharedValue(0);
+  useEffect(() => {
+    haptic('tick');
+    if (!reduced) spin.value = withRepeat(withTiming(360, { duration: 2400, easing: Easing.linear }), -1);
+    const ts = [2300, 3400, 4400].map((ms, i) =>
+      setTimeout(() => {
+        setPhase(i + 1);
+        if (i === 0) {
+          haptic('press');
+          setTimeout(() => haptic('press'), 120);
+          if (!reduced) stage.value = withSequence(withTiming(-2, { duration: 50 }), withTiming(2, { duration: 50 }), withTiming(-2, { duration: 50 }), withTiming(0, { duration: 60 }));
+        }
+        if (i === 1) {
+          haptic('thud');
+          if (!reduced) stage.value = withDelay(300, withSequence(withTiming(3, { duration: 120 }), withSpring(0)));
+        }
+        if (i === 2) haptic('success');
+      }, ms),
+    );
+    return () => ts.forEach(clearTimeout);
+  }, [reduced, spin, stage]);
+  const sweepStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value}deg` }] }));
+  const stageStyle = useAnimatedStyle(() => ({ transform: [{ translateX: phase === 1 ? stage.value : 0 }, { translateY: phase === 2 ? stage.value : 0 }] }));
+  const radarStyle = useAnimatedStyle(() => ({ opacity: withTiming(phase >= 2 ? 0 : 1, { duration: 500 }), transform: [{ scale: withTiming(phase >= 2 ? 0.82 : 1, { duration: 700 }) }] }));
+  const cardStyle = useAnimatedStyle(() => ({
+    opacity: withDelay(200, withTiming(phase >= 2 ? 1 : 0, { duration: 450 })),
+    transform: [{ translateY: withDelay(200, withSpring(phase >= 2 ? 0 : 40, { damping: 14, stiffness: 140 })) }, { scale: withDelay(200, withSpring(phase >= 2 ? 1 : 0.94)) }],
+  }));
+  const chosenIdx = [0, 2, 4, 7, 9, 12, 15, 18];
+  const kicker = ['SCANNING THE COMMUNITY', 'MATCHED BY STACK, GOAL AND BATCH', 'MATCHED', 'MATCHED'][phase];
+  const title = ['Finding your', 'These ones', 'Found your', 'Found your'][phase];
+  const em = ['people.', 'get you.', 'pod.', 'pod.'][phase];
+  const podName = goalLabel(p.goal);
+  const [first, ...rest] = podName.split(' ');
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: pal.bg }}>
+      <Svg style={{ position: 'absolute', left: 0, top: 0, opacity: 0.7 }} width="100%" height="100%">
+        <Defs>
+          <Pattern id="podgrid" width={20} height={20} patternUnits="userSpaceOnUse">
+            <Circle cx={10} cy={10} r={1} fill={pal.grid} />
+          </Pattern>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#podgrid)" />
+      </Svg>
+      <Animated.View style={[{ flex: 1, alignItems: 'center', paddingHorizontal: 20, paddingTop: 40, paddingBottom: 34 }, stageStyle]}>
+        <Animated.View key={phase} entering={FadeIn.duration(450)} style={{ alignItems: 'center' }}>
+          <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.4, color: pal.sub }}>{kicker}</Text>
+          <Text style={{ marginTop: 8, fontSize: 36, lineHeight: 40, letterSpacing: -1.4, color: pal.tx, textAlign: 'center', ...weight(400) }} accessibilityRole="header">
+            {title} <Text style={[serifItalic, { fontSize: 42, color: pal.hi }]}>{em}</Text>
+          </Text>
+        </Animated.View>
+
+        <View style={{ width: 350, height: 400, marginTop: 22 }}>
+          <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: 350, height: 350 }, radarStyle]}>
+            <Svg width={350} height={350}>
+              {R.map((r) => (
+                <Circle key={r} cx={175} cy={175} r={r} fill="none" stroke={pal.ring} />
+              ))}
+              <Line x1={15} y1={175} x2={335} y2={175} stroke={pal.ring} strokeDasharray="2 6" />
+              <Line x1={175} y1={15} x2={175} y2={335} stroke={pal.ring} strokeDasharray="2 6" />
+            </Svg>
+            <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: 350, height: 350 }, sweepStyle]}>
+              <Svg width={350} height={350}>
+                <Line x1={175} y1={175} x2={175} y2={15} stroke={pal.sweep} strokeWidth={2} strokeLinecap="round" />
+                <Line x1={175} y1={175} x2={161} y2={16} stroke={pal.sweep} strokeWidth={1.5} opacity={0.45} />
+                <Line x1={175} y1={175} x2={147} y2={18} stroke={pal.sweep} strokeWidth={1} opacity={0.22} />
+              </Svg>
+            </Animated.View>
+          </Animated.View>
+
+          <Animated.View style={[{ position: 'absolute', zIndex: 1, left: 8, right: 8, top: 28, height: 330, borderRadius: 28, backgroundColor: sig.violet, padding: 22 }, cardStyle]}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.2, color: 'rgba(255,255,255,0.8)' }}>POD Â· 10 MEMBERS</Text>
+              <View style={{ backgroundColor: sig.lime, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}>
+                <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.2, color: '#0B0A12' }}>MATCHED</Text>
+              </View>
+            </View>
+            <Text style={{ fontSize: 44, lineHeight: 48, letterSpacing: -1.8, color: '#FFFFFF', marginTop: 18, ...weight(400) }}>
+              The {first} <Text style={[serifItalic, { fontSize: 50 }]}>{rest.join(' ')}</Text>
+            </Text>
+            <View style={{ position: 'absolute', left: 22, right: 22, bottom: 22 }}>
+              <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+                {[...(p.role ? [p.role] : []), ...p.stack.slice(0, 2), GOALS.find((g) => g.key === p.goal)?.label ?? ''].filter(Boolean).map((t) => (
+                  <View key={t} style={{ borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 3 }}>
+                    <Text style={[type.caption, { color: '#FFFFFF' }]}>{t}</Text>
+                  </View>
+                ))}
+              </View>
+              <Text style={[type.footnote, { color: 'rgba(255,255,255,0.85)' }]}>Your Captain says hi first Â· {p.city}</Text>
+            </View>
+          </Animated.View>
+
+          {Array.from({ length: 22 }).map((_, i) => (
+            <Blip key={i} i={i} phase={phase} chosen={chosenIdx.indexOf(i)} reduced={reduced} />
+          ))}
+          <View style={{ position: 'absolute', zIndex: 4, left: phase >= 2 ? 44 + 8 * 34 - 22 : 145, top: phase >= 2 ? 192 : 145, width: phase >= 2 ? 44 : 60, height: phase >= 2 ? 44 : 60, borderRadius: 30, borderWidth: 2, borderColor: phase >= 2 ? sig.violet : pal.tx, backgroundColor: sig.violet, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: '#FFFFFF', ...weight(500) }}>{p.name.slice(0, 1).toUpperCase()}</Text>
+          </View>
+        </View>
+
+        <View style={{ marginTop: 'auto', width: '100%', maxWidth: 420, opacity: phase >= 3 ? 1 : 0 }}>
+          <Text style={[type.callout, { color: pal.sub, textAlign: 'center', marginBottom: 16 }]}>Your home base. The Pool, open rooms and DMs are still open to everyone.</Text>
+          {error ? <Text style={[type.footnote, { color: c.danger, textAlign: 'center', marginBottom: 10 }]}>{error}</Text> : null}
+          <PressableScale
+            disabled={phase < 3 || busy}
+            onPress={async () => {
+              setBusy(true);
+              await onDone();
+              setBusy(false);
+            }}
+            accessibilityRole="button"
+            style={{ height: 54, borderRadius: 27, backgroundColor: dark ? sig.lime : '#0B0A12', alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Text style={[{ fontSize: 16, color: dark ? '#0B0A12' : '#FFFFFF' }, weight(500)]}>{busy ? 'Setting up...' : 'Say hi to your Pod'}</Text>
+          </PressableScale>
+          {error ? (
+            <Pressable onPress={onBack} style={{ alignSelf: 'center', padding: 12 }}>
+              <Text style={[type.footnote, { color: pal.sub }]}>Change username</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </Animated.View>
+    </SafeAreaView>
+  );
+}

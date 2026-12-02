@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Onboarding: your stack and goal</title>
+<script src="./preview.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..600&amp;family=Geist+Mono:wght@400&amp;family=Instrument+Serif:ital@1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{text-decoration:none;color:inherit}
+</style>
+</helmet>
+<div style="{{root}}">
+  <div style="{{glow}}"></div>
+
+  <div style="position: relative; display: flex; align-items: center; justify-content: space-between; height: 44px">
+    <button aria-label="Back" style="width: 40px; height: 44px; margin-left: -8px; border: 0; background: transparent; color: var(--tx); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 1.2px; color: var(--sub)">STEP 2 OF 4</div>
+    <button style="height: 44px; min-width: 44px; border: 0; background: transparent; color: var(--sub); font: 400 15px Geist, -apple-system, sans-serif; cursor: pointer">Skip</button>
+  </div>
+  <div style="position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 6px 0 34px">
+    <span style="height: 2px; background: var(--tx)"></span><span style="height: 2px; background: var(--tx)"></span><span style="height: 2px; background: var(--bd)"></span><span style="height: 2px; background: var(--bd)"></span>
+  </div>
+
+  <h1 style="position: relative; margin: 0 0 10px; font-size: 42px; line-height: 44px; font-weight: 400; letter-spacing: -1.8px">What do you<br><span style="font-family: 'Instrument Serif', serif; font-style: italic; font-size: 50px; letter-spacing: -0.8px">build?</span></h1>
+  <p style="position: relative; margin: 0 0 24px; font-size: 16px; line-height: 22px; color: var(--sub)">Pick everything that fits. We'll put you with people on the same path.</p>
+
+  <div style="position: relative; display: flex; flex-wrap: wrap; gap: 8px">
+    <sc-for list="{{stacks}}" as="s" hint-placeholder-count="8"><button onClick="{{s.toggle}}" aria-pressed="{{s.on}}" style="{{s.style}}">{{s.label}}</button></sc-for>
+  </div>
+
+  <div style="position: relative; font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 1.2px; color: var(--sub); margin: 30px 0 4px">YOUR GOAL RIGHT NOW</div>
+  <div style="position: relative">
+    <sc-for list="{{goals}}" as="g" hint-placeholder-count="4">
+      <button onClick="{{g.pick}}" aria-pressed="{{g.on}}" style="width: 100%; height: 52px; border: 0; border-bottom: 0.5px solid var(--bd); background: transparent; color: var(--tx); display: flex; align-items: center; justify-content: space-between; padding: 0; cursor: pointer; font: 400 16px Geist, -apple-system, sans-serif">{{g.label}}<span style="{{g.radio}}"></span></button>
+    </sc-for>
+  </div>
+
+  <div style="flex: 1"></div>
+  <a href="Matching.dc.html" style="{{cta}}">Continue</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { picked: ['Frontend', 'AI / ML'], goal: 'First job' };
+  }
+  renderVals() {
+    const dark = (this.props.theme ?? 'dark') === 'dark';
+    const vars = dark
+      ? '--bg:#000000;--s2:#1C1C21;--bd:rgba(255,255,255,0.16);--tx:#FFFFFF;--sub:#A1A1AA'
+      : '--bg:#FFFFFF;--s2:#EDEDF1;--bd:rgba(0,0,0,0.14);--tx:#0A0A0A;--sub:#6B6B73';
+    const stacks = ['Frontend', 'Backend', 'Full stack', 'Mobile', 'AI / ML', 'Data', 'UI/UX', 'DevOps'].map((label) => {
+      const on = this.state.picked.includes(label);
+      return {
+        label, on,
+        style: 'height: 42px; padding: 0 18px; border-radius: 21px; cursor: pointer; font: 400 15px Geist, -apple-system, sans-serif; transition: all .2s; ' + (on ? 'background: var(--tx); color: var(--bg); border: 0.5px solid var(--tx)' : 'background: transparent; color: var(--tx); border: 0.5px solid var(--bd)'),
+        toggle: () => this.setState({ picked: on ? this.state.picked.filter((x) => x !== label) : [...this.state.picked, label] })
+      };
+    });
+    const goals = ['First job', 'Internship', 'Freelance gigs', 'Just learning'].map((label) => {
+      const on = this.state.goal === label;
+      return { label, on, radio: 'width: 20px; height: 20px; border-radius: 50%; box-sizing: border-box; ' + (on ? 'border: 6px solid var(--tx)' : 'border: 1.5px solid var(--bd)'), pick: () => this.setState({ goal: label }) };
+    });
+    return {
+      stacks, goals,
+      root: vars + '; width: 390px; height: 844px; box-sizing: border-box; background: var(--bg); color: var(--tx); font-family: Geist, -apple-system, sans-serif; display: flex; flex-direction: column; padding: 12px 20px 34px; position: relative; overflow: hidden; -webkit-font-smoothing: antialiased',
+      glow: 'position: absolute; right: -120px; top: -120px; width: 360px; height: 360px; border-radius: 50%; background: transparent; pointer-events: none',
+      cta: 'position: relative; height: 54px; border-radius: 27px; background: var(--tx); color: var(--bg); font-size: 16px; font-weight: 500; display: flex; align-items: center; justify-content: center'
+    };
+  }
+}
+</script>
+</body>
+</html>

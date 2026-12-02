@@ -1,0 +1,82 @@
+{
+  "expo": {
+    "name": "Shipyard",
+    "slug": "shipyard",
+    "scheme": "shipyard",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#000000",
+    "description": "Jobless together. Hired together. The daily hangout for devs and students who are still looking.",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.shipyard.community"
+    },
+    "android": {
+      "package": "app.shipyard.community",
+      "versionCode": 3,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.INTERNET",
+        "android.permission.VIBRATE"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "themeColor": "#000000",
+      "description": "Jobless together. Hired together."
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-image",
+      "expo-font",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Shipyard uses the microphone to record voice notes in chats."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Shipyard lets you share photos and videos in chats.",
+          "cameraPermission": "Shipyard uses the camera to share photos and videos in chats.",
+          "microphonePermission": "Shipyard records audio when you film a video for a chat."
+        }
+      ],
+      [
+        "@livekit/react-native-expo-plugin",
+        {
+          "android": {
+            "audioType": "communication"
+          }
+        }
+      ],
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "Shipyard uses the camera for video calls and live classes.",
+          "microphonePermission": "Shipyard uses the microphone for voice and video calls."
+        }
+      ],
+      "expo-video"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

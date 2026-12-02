@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Learn</title>
+<script src="./preview.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..600&amp;family=Geist+Mono:wght@400&amp;family=Instrument+Serif:ital@1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{text-decoration:none;color:inherit}
+</style>
+</helmet>
+<div style="{{root}}">
+
+  <div style="padding: 18px 16px 0">
+    <div style="font-size: 34px; line-height: 36px; font-weight: 400; letter-spacing: -1.4px">Learn what<br>you're <span style="font-family: 'Instrument Serif', serif; font-style: italic; font-size: 40px; letter-spacing: -0.5px">missing.</span></div>
+  </div>
+
+  <div style="padding: 0 16px">
+    <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 1.2px; color: var(--sub); margin: 22px 0 10px">01 — YOUR ROADMAP</div>
+    <div style="{{road}}">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; color: #FFFFFF">
+        <div style="font-size: 20px; letter-spacing: -0.5px">Frontend Developer</div>
+        <div style="font-family: 'Geist Mono', monospace; font-size: 12px">40%</div>
+      </div>
+      <div style="height: 3px; border-radius: 2px; background: rgba(255,255,255,0.2); margin: 12px 0 10px"><div style="width: 40%; height: 100%; border-radius: 2px; background: #FFFFFF"></div></div>
+      <div style="font-size: 13px; color: rgba(255,255,255,0.75)">Stage 2 of 5 · React basics · 3 tasks this week</div>
+    </div>
+
+    <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 1.2px; color: var(--sub); margin: 22px 0 8px">02 — AREAS TO STRENGTHEN</div>
+    <div style="font-size: 15px; line-height: 21px">You're weak in these right now. 15 minutes a day moves you up.</div>
+    <div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap">
+      <span style="font-size: 13px; border: 0.5px solid var(--bd); border-radius: 15px; padding: 6px 12px">async JavaScript</span>
+      <span style="font-size: 13px; border: 0.5px solid var(--bd); border-radius: 15px; padding: 6px 12px">React hooks</span>
+      <span style="font-size: 13px; border-radius: 15px; padding: 6px 12px; background: var(--s2)">strong in Python</span>
+    </div>
+
+    <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 1.2px; color: var(--sub); margin: 22px 0 10px">03 — LIVE CLASSES</div>
+  </div>
+  <div style="display: flex; gap: 10px; padding: 0 16px; overflow: hidden">
+    <sc-for list="{{classes}}" as="c" hint-placeholder-count="2">
+      <div style="{{c.card}}">
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <span style="{{c.badge}}">{{c.when}}</span>
+          <span style="font-size: 12px; color: rgba(255,255,255,0.8)">{{c.going}}</span>
+        </div>
+        <div>
+          <div style="font-size: 17px; line-height: 21px; color: #FFFFFF; letter-spacing: -0.3px">{{c.title}}</div>
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 10px">
+            <span style="font-size: 12px; color: rgba(255,255,255,0.8)">{{c.by}}</span>
+            <span style="height: 30px; padding: 0 12px; border-radius: 15px; background: #FFFFFF; color: #000000; font-size: 13px; font-weight: 500; display: flex; align-items: center">Attend</span>
+          </div>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="padding: 0 16px">
+    <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 1.2px; color: var(--sub); margin: 22px 0 4px">04 — LEARNING PODS · OPEN TO ALL</div>
+    <sc-for list="{{pods}}" as="p" hint-placeholder-count="2">
+      <div style="display: flex; align-items: center; gap: 12px; padding: 10px 0">
+        <span style="{{p.av}}"></span>
+        <div style="flex: 1"><div style="font-size: 15px; font-weight: 500">{{p.name}}</div><div style="font-size: 13px; color: var(--sub)">{{p.meta}}</div></div>
+        <button style="height: 32px; padding: 0 16px; border-radius: 16px; border: 0.5px solid var(--bd); background: transparent; color: var(--tx); font: 500 13px Geist, -apple-system, sans-serif; cursor: pointer">{{p.cta}}</button>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="position: absolute; left: 0; bottom: 0; width: 390px; height: 84px">
+    <dc-import name="TabBar" active="learn" theme="{{theme}}" hint-size="390px,84px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const theme = this.props.theme ?? 'dark';
+    const dark = theme === 'dark';
+    const vars = dark
+      ? '--bg:#000000;--s1:#0E0E11;--s2:#1C1C21;--bd:rgba(255,255,255,0.16);--tx:#FFFFFF;--sub:#A1A1AA;--ac:#8B5CF6'
+      : '--bg:#FFFFFF;--s1:#F5F5F7;--s2:#EDEDF1;--bd:rgba(0,0,0,0.14);--tx:#0A0A0A;--sub:#6B6B73;--ac:#7C3AED';
+    const photo = (a, b, c) => b;
+    const classes = [
+      { when: 'LIVE · 8 PM', going: '38 going', title: 'Flutter state management', by: 'priya.s · Pod A', bg: '#5B3DF5', live: true },
+      { when: 'TOMORROW · 7 PM', going: '21 going', title: 'Two pointers, slowly', by: 'kiran.d · DSA Pod B', bg: '#141418', live: false }
+    ].map((c) => ({
+      ...c,
+      card: 'flex: none; width: 236px; height: 168px; border-radius: 20px; padding: 14px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; background: ' + c.bg,
+      badge: "font-family: 'Geist Mono', monospace; font-size: 10px; letter-spacing: 1px; color: #FFFFFF; padding: 3px 7px; border-radius: 6px; background: " + (c.live ? '#FF3B5C' : 'rgba(255,255,255,0.18)')
+    }));
+    const pods = [
+      { name: 'Flutter · Pod A', meta: 'priya.s · 4.9 · 98% on time · 22/25', cta: 'Join', g: photo('#7DD3FC', '#6D28D9', '#0E1222') },
+      { name: 'Become a sub-mentor', meta: 'strong in Python · help others, earn perks', cta: 'Apply', g: photo('#A7F3D0', '#0F766E', '#0F2422') }
+    ].map((p) => ({ ...p, av: 'width: 48px; height: 48px; flex: none; border-radius: 14px; background: ' + p.g }));
+    return {
+      theme, classes, pods,
+      root: vars + '; width: 390px; height: 844px; box-sizing: border-box; background: var(--bg); color: var(--tx); font-family: Geist, -apple-system, sans-serif; position: relative; overflow: hidden; -webkit-font-smoothing: antialiased',
+      road: 'border-radius: 20px; padding: 16px; background: #5B3DF5'
+    };
+  }
+}
+</script>
+</body>
+</html>

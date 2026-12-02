@@ -1,0 +1,37 @@
+{
+    "name":  "Shipyard: Jobless together. Hired together.",
+    "short_name":  "Shipyard",
+    "description":  "The daily hangout for devs and students who are still looking. Chat, help each other, build in squads, get hired.",
+    "id":  "/",
+    "start_url":  "/",
+    "scope":  "/",
+    "display":  "standalone",
+    "orientation":  "portrait",
+    "background_color":  "#000000",
+    "theme_color":  "#000000",
+    "categories":  [
+                       "social",
+                       "education",
+                       "productivity"
+                   ],
+    "icons":  [
+                  {
+                      "purpose":  "any",
+                      "type":  "image/png",
+                      "sizes":  "192x192",
+                      "src":  "/icons/icon-192.png"
+                  },
+                  {
+                      "purpose":  "any",
+                      "type":  "image/png",
+                      "sizes":  "512x512",
+                      "src":  "/icons/icon-512.png"
+                  },
+                  {
+                      "purpose":  "maskable",
+                      "type":  "image/png",
+                      "sizes":  "512x512",
+                      "src":  "/icons/icon-maskable-512.png"
+                  }
+              ]
+}

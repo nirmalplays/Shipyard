@@ -1,0 +1,203 @@
+// First screen. Same layout as the design pack's Onboarding screen (docs/design/screens/Onboarding.dc.html):
+// mono step label, hairline progress, big title with one Instrument Serif word, quiet sub line,
+// content, and the solid tx pill CTA at the bottom. The design pack has no separate marketing page.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
+import { Input, MonoLabel, PressableScale, useWide, Wordmark } from '../components/ui';
+import { INVITE_KEY, useStore } from '../data/store';
+import { cloudConfigured } from '../lib/supabase';
+import { haptic } from '../theme/haptics';
+import { c, serifItalic, sig, type, weight } from '../theme/tokens';
+
+export default function Welcome() {
+  const { auth, error: loadError } = useStore();
+  const wide = useWide();
+  const [tab, setTab] = useState<'signup' | 'signin'>('signup');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ kind: 'error' | 'info'; text: string } | null>(
+    loadError ? { kind: 'error', text: `Couldn't load your data: ${loadError}` } : null,
+  );
+  const [agreed, setAgreed] = useState(false);
+  // Ambassador invite links (/welcome?invite=SY-XXXXXX): keep the code until the profile exists, then redeem it.
+  const { invite } = useLocalSearchParams<{ invite?: string }>();
+  useEffect(() => {
+    if (invite && /^[A-Z0-9-]{5,20}$/i.test(invite)) AsyncStorage.setItem(INVITE_KEY, invite.toUpperCase()).catch(() => {});
+  }, [invite]);
+  const valid = /^\S+@\S+\.\S+$/.test(email) && password.length >= 6 && (tab === 'signin' || agreed);
+
+  const submit = async () => {
+    if (!valid) {
+      haptic('warning');
+      setMsg({ kind: 'error', text: !/^\S+@\S+\.\S+$/.test(email) ? 'Enter a valid email.' : password.length < 6 ? 'Password needs at least 6 characters.' : 'Please read and accept the Terms, Privacy Policy and Community Guidelines.' });
+      return;
+    }
+    setBusy(true);
+    setMsg(null);
+    try {
+      if (tab === 'signup') {
+        const { needsConfirmation } = await auth.signUp(email.trim(), password);
+        if (needsConfirmation) {
+          setMsg({ kind: 'info', text: `We sent a confirmation link to ${email.trim()}. Open it, then sign in here.` });
+          setTab('signin');
+        }
+      } else {
+        await auth.signIn(email.trim(), password);
+      }
+      haptic('success');
+    } catch (e) {
+      haptic('error');
+      setMsg({ kind: 'error', text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const signup = tab === 'signup';
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 34 }} keyboardShouldPersistTaps="handled">
+        <View style={{ flex: 1, width: '100%', maxWidth: 440, alignSelf: 'center', paddingTop: wide ? 40 : 0 }}>
+          <View style={{ height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Wordmark size={22} />
+            <MonoLabel>{signup ? 'Step 1 of 5' : 'Welcome back'}</MonoLabel>
+            <Pressable
+              onPress={() => {
+                haptic('tick');
+                setTab(signup ? 'signin' : 'signup');
+                setMsg(null);
+              }}
+              style={{ height: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' }}
+              accessibilityRole="button"
+            >
+              <Text style={[{ fontSize: 15, color: c.sub }, weight(400)]}>{signup ? 'Sign in' : 'Join'}</Text>
+            </Pressable>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 4, marginTop: 6, marginBottom: 34 }}>
+            {[0, 1, 2, 3, 4].map((i) => (
+              <View key={i} style={{ flex: 1, height: 2, backgroundColor: i === 0 ? c.tx : c.bd }} />
+            ))}
+          </View>
+
+          <Text style={{ fontSize: 42, lineHeight: 44, letterSpacing: -1.8, color: c.tx, marginBottom: 10, ...weight(400) }} accessibilityRole="header">
+            {signup ? 'Jobless together.' : 'Good to see'}
+            {'\n'}
+            <Text style={[serifItalic, { fontSize: 50, letterSpacing: -0.8 }]}>{signup ? 'Hired together.' : 'you again.'}</Text>
+          </Text>
+          <Text style={[{ fontSize: 16, lineHeight: 22, color: c.sub, marginBottom: 24 }, weight(400)]}>
+            {signup
+              ? 'Your Pod, The Pool, Threads and daily games. Start with your email.'
+              : 'Sign in to your Pod, your chats and your streak.'}
+          </Text>
+
+          {cloudConfigured ? (
+            <View style={{ gap: 14, marginBottom: 6 }}>
+              <PressableScale
+                onPress={async () => {
+                  if (signup && !agreed) {
+                    haptic('warning');
+                    setMsg({ kind: 'error', text: 'Please read and accept the Terms, Privacy Policy and Community Guidelines first.' });
+                    return;
+                  }
+                  haptic('tap');
+                  setMsg(null);
+                  try {
+                    await auth.signInWithGoogle();
+                  } catch (e) {
+                    haptic('error');
+                    setMsg({ kind: 'error', text: e instanceof Error ? e.message : String(e) });
+                  }
+                }}
+                accessibilityRole="button"
+                style={{ height: 54, borderRadius: 27, borderWidth: 0.5, borderColor: c.bd, backgroundColor: c.s1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, opacity: signup && !agreed ? 0.45 : 1 }}
+              >
+                <Svg width={18} height={18} viewBox="0 0 48 48">
+                  <Path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z" />
+                  <Path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 2.9-2.2 5.4-4.7 7.1l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.5z" />
+                  <Path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.1z" />
+                  <Path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.2-13.5-10l-7.9 6.1C6.6 42.6 14.6 48 24 48z" />
+                </Svg>
+                <Text style={[{ fontSize: 16, color: c.tx }, weight(500)]}>Continue with Google</Text>
+              </PressableScale>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ flex: 1, height: 0.5, backgroundColor: c.bd }} />
+                <MonoLabel>or with email</MonoLabel>
+                <View style={{ flex: 1, height: 0.5, backgroundColor: c.bd }} />
+              </View>
+            </View>
+          ) : null}
+          {cloudConfigured ? (
+            <View style={{ gap: 14 }}>
+              <Input label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
+              <Input
+                label="Password"
+                value={password}
+                onChangeText={setPassword}
+                placeholder="At least 6 characters"
+                secureTextEntry
+                autoComplete={signup ? 'new-password' : 'current-password'}
+                onSubmitEditing={submit}
+              />
+              {msg ? <Text style={[type.footnote, { color: msg.kind === 'error' ? c.danger : sig.openToWork }]}>{msg.text}</Text> : null}
+            </View>
+          ) : (
+            <Text style={[type.callout, { color: c.sub }]}>Accounts are not configured on this build.</Text>
+          )}
+
+          <View style={{ flex: 1, minHeight: 28 }} />
+          <PressableScale
+            onPress={submit}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !valid }}
+            style={{ height: 54, borderRadius: 27, backgroundColor: c.tx, alignItems: 'center', justifyContent: 'center', opacity: valid ? 1 : 0.35 }}
+          >
+            <Text style={[{ fontSize: 16, color: c.bg }, weight(500)]}>{busy ? 'One moment...' : signup ? 'Continue' : 'Sign in'}</Text>
+          </PressableScale>
+          {signup ? (
+            <Pressable
+              onPress={() => {
+                haptic('tick');
+                setAgreed(!agreed);
+                setMsg(null);
+              }}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: agreed }}
+              style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start', marginTop: 16, paddingVertical: 4 }}
+            >
+              <View style={{ width: 22, height: 22, borderRadius: 6, marginTop: 1, borderWidth: agreed ? 0 : 1.5, borderColor: c.bd, backgroundColor: agreed ? c.ac : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                {agreed ? <Text style={{ color: '#FFFFFF', fontSize: 14, lineHeight: 16, ...weight(600) }}>✓</Text> : null}
+              </View>
+              <Text style={[type.footnote, { color: c.sub, flex: 1, lineHeight: 19 }]}>
+                I&apos;m 18 or older, and I have read and agree to the{' '}
+                <Text style={{ color: c.tx, textDecorationLine: 'underline' }} onPress={() => router.push('/terms')}>
+                  Terms of Service
+                </Text>
+                ,{' '}
+                <Text style={{ color: c.tx, textDecorationLine: 'underline' }} onPress={() => router.push('/privacy')}>
+                  Privacy Policy
+                </Text>{' '}
+                and{' '}
+                <Text style={{ color: c.tx, textDecorationLine: 'underline' }} onPress={() => router.push('/guidelines')}>
+                  Community Guidelines
+                </Text>
+                .
+              </Text>
+            </Pressable>
+          ) : (
+            <Text style={[type.caption, { color: c.sub, textAlign: 'center', marginTop: 14 }]}>
+              <Text style={{ textDecorationLine: 'underline' }} onPress={() => router.push('/terms')}>Terms</Text> ·{' '}
+              <Text style={{ textDecorationLine: 'underline' }} onPress={() => router.push('/privacy')}>Privacy</Text> ·{' '}
+              <Text style={{ textDecorationLine: 'underline' }} onPress={() => router.push('/guidelines')}>Guidelines</Text>
+            </Text>
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

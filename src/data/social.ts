@@ -1,0 +1,133 @@
+// Media and the core social actions (0018_social_core.sql): uploads to the public "social-media" bucket
+// (<user id>/<file>), post edit/delete, unsend, stories and profile photos.
+import * as ImagePicker from 'expo-image-picker';
+import { supabase } from '../lib/supabase';
+import type { PostMedia } from './types';
+
+const BUCKET = 'social-media';
+export const MAX_MB = 50;
+
+async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
+/** Public URL for a stored file (posts, stories and profile photos are public content). */
+export function publicUrl(path?: string | null) {
+  if (!path) return null;
+  return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+export interface Picked {
+  uri: string;
+  kind: 'image' | 'video';
+  mime: string;
+  width?: number;
+  height?: number;
+  durationMs?: number;
+  size?: number;
+  name: string;
+}
+
+/** Opens the gallery (or camera) and returns the chosen photos / video. */
+export async function pickMedia(opts: { video?: boolean; multiple?: boolean; camera?: boolean; square?: boolean } = {}): Promise<Picked[]> {
+  const mediaTypes: ImagePicker.MediaType[] = opts.video === false ? ['images'] : ['images', 'videos'];
+  const options: ImagePicker.ImagePickerOptions = {
+    mediaTypes,
+    quality: 0.8,
+    videoMaxDuration: 60,
+    allowsMultipleSelection: !!opts.multiple,
+    selectionLimit: opts.multiple ? 4 : 1,
+    allowsEditing: !!opts.square,
+    aspect: opts.square ? [1, 1] : undefined,
+  };
+  if (opts.camera) {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) throw new Error('Allow camera access in Settings to take a photo.');
+  }
+  const res = opts.camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
+  if (res.canceled) return [];
+  return res.assets.map((a, i) => {
+    const kind: 'image' | 'video' = a.type === 'video' ? 'video' : 'image';
+    const mime = a.mimeType ?? (kind === 'video' ? 'video/mp4' : 'image/jpeg');
+    const ext = (a.fileName?.split('.').pop() ?? mime.split('/')[1] ?? 'bin').toLowerCase();
+    return {
+      uri: a.uri,
+      kind,
+      mime,
+      width: a.width,
+      height: a.height,
+      durationMs: a.duration ?? undefined,
+      size: a.fileSize,
+      name: `${Date.now()}-${i}.${ext === 'quicktime' ? 'mov' : ext}`,
+    };
+  });
+}
+
+/** Uploads one picked file into <uid>/<folder>/ and returns its storage path. */
+export async function upload(uid: string, folder: 'posts' | 'stories' | 'avatar', f: Picked): Promise<string> {
+  if (f.size && f.size > MAX_MB * 1024 * 1024) throw new Error(`Files can be up to ${MAX_MB} MB.`);
+  const path = `${uid}/${folder}/${f.name}`;
+  const body = await (await fetch(f.uri)).arrayBuffer();
+  if (body.byteLength > MAX_MB * 1024 * 1024) throw new Error(`Files can be up to ${MAX_MB} MB.`);
+  const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: f.mime, upsert: false });
+  if (error) throw new Error(error.message);
+  return path;
+}
+
+export async function uploadPostMedia(uid: string, files: Picked[]): Promise<PostMedia[]> {
+  const out: PostMedia[] = [];
+  for (const f of files) {
+    const path = await upload(uid, 'posts', f);
+    out.push({ kind: f.kind, path, width: f.width, height: f.height, duration_ms: f.durationMs });
+  }
+  return out;
+}
+
+export const editPost = (id: string, title: string | undefined, body: string) => rpc<void>('edit_post', { p_id: id, p_title: title ?? null, p_body: body });
+export const deletePost = (id: string) => rpc<void>('delete_post', { p_id: id });
+export const unsendMessage = (id: string) => rpc<void>('unsend_message', { p_id: id });
+
+// ---------------------------------------------------------------- stories
+export interface Story {
+  id: string;
+  userId: string;
+  path: string;
+  kind: 'image' | 'video';
+  caption: string;
+  durationMs: number | null;
+  createdAt: number;
+  expiresAt: number;
+}
+
+export async function loadStories(): Promise<Story[]> {
+  const { data, error } = await supabase
+    .from('stories')
+    .select('*')
+    .gt('expires_at', new Date().toISOString())
+    .order('created_at', { ascending: true })
+    .limit(500);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    userId: r.user_id,
+    path: r.media_path,
+    kind: r.kind,
+    caption: r.caption ?? '',
+    durationMs: r.duration_ms ?? null,
+    createdAt: new Date(r.created_at).getTime(),
+    expiresAt: new Date(r.expires_at).getTime(),
+  }));
+}
+
+export async function postStory(uid: string, f: Picked, caption: string) {
+  const path = await upload(uid, 'stories', f);
+  return rpc<string>('post_story', { p_path: path, p_kind: f.kind, p_caption: caption, p_duration_ms: f.durationMs ?? null });
+}
+export const viewStory = (id: string) => rpc<void>('view_story', { p_id: id });
+export const storyViewers = (id: string) => rpc<{ user_id: string; name: string; username: string; viewed_at: string }[]>('story_viewers', { p_id: id });
+export async function deleteStory(id: string) {
+  const { error } = await supabase.from('stories').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}

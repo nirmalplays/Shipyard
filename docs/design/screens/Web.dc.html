@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Web app: Groups</title>
+<script src="./preview.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..600&amp;family=Geist+Mono:wght@400&amp;family=Instrument+Serif:ital@1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000000}
+a{text-decoration:none;color:inherit}
+</style>
+</helmet>
+<div style="{{root}}">
+
+  <aside style="flex: 1 1 240px; max-width: 270px; min-width: 220px; border-right: 0.5px solid var(--bd); padding: 22px 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
+    <div style="padding: 0 10px 24px; font-size: 26px; font-weight: 500; letter-spacing: -1px">ship<span style="font-family: 'Instrument Serif', serif; font-style: italic; font-weight: 400; font-size: 30px">yard</span></div>
+    <sc-for list="{{nav}}" as="n" hint-placeholder-count="6">
+      <a href="#" style="{{n.style}}">{{n.label}}</a>
+    </sc-for>
+    <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 1.2px; color: var(--sub); padding: 24px 12px 8px">YOUR SPACES</div>
+    <sc-for list="{{spaces}}" as="s" hint-placeholder-count="4">
+      <a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: 10px; font-size: 14px"><span style="{{s.av}}"></span>{{s.name}}</a>
+    </sc-for>
+  </aside>
+
+  <main style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 16px 28px; border-bottom: 0.5px solid var(--bd)">
+      <div style="display: flex; align-items: center; gap: 12px">
+        <span style="{{poolAv}}"></span>
+        <div><div style="font-size: 17px; font-weight: 500">The Pool</div><div style="font-size: 13px; color: var(--sub)"><span style="color: #34D399">●</span> 214 online · everyone</div></div>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <sc-for list="{{tags}}" as="t" hint-placeholder-count="5"><span style="{{t.style}}">{{t.label}}</span></sc-for>
+      </div>
+    </div>
+
+    <div style="flex: 1; padding: 24px 28px; display: flex; flex-direction: column; gap: 10px; max-width: 760px; width: 100%; box-sizing: border-box; align-self: center">
+      <div style="display: flex; gap: 10px; align-items: flex-end">
+        <img src="assets/avatar-ravi.svg" alt="" style="{{av.r}}">
+        <div><div style="font-size: 12px; color: var(--sub); margin: 0 0 3px 12px">ravi.k · help</div><div style="background: var(--s2); border-radius: 20px 20px 20px 6px; padding: 9px 14px; font-size: 15px">why is my useEffect running twice</div></div>
+      </div>
+      <div style="{{win}}">
+        <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 1.2px; color: rgba(255,255,255,0.7)">GOT HIRED</div>
+        <div style="font-size: 24px; letter-spacing: -0.7px; color: #FFFFFF; margin: 6px 0 12px">arjun just <span style="font-family: 'Instrument Serif', serif; font-style: italic; font-size: 28px">landed</span> an internship.</div>
+        <span style="display: inline-flex; height: 34px; padding: 0 16px; border-radius: 17px; background: #FFFFFF; color: #000000; font-size: 14px; font-weight: 500; align-items: center">Cheer · 86</span>
+      </div>
+      <div style="align-self: flex-end; background: var(--tx); color: var(--bg); border-radius: 20px 20px 6px 20px; padding: 9px 14px; font-size: 15px; max-width: 420px">anyone down to build a job tracker this week? need one backend person</div>
+    </div>
+
+    <div style="padding: 12px 28px 24px; max-width: 760px; width: 100%; box-sizing: border-box; align-self: center">
+      <label style="display: flex; align-items: center; height: 46px; border-radius: 23px; background: var(--s1); border: 0.5px solid var(--bd); padding: 0 18px">
+        <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message The Pool</span>
+        <input placeholder="Message The Pool..." style="flex: 1; min-width: 0; border: 0; background: transparent; font: 400 15px Geist, -apple-system, sans-serif; color: var(--tx); outline: none">
+      </label>
+    </div>
+  </main>
+
+  <aside style="flex: 1 1 260px; max-width: 320px; min-width: 240px; border-left: 0.5px solid var(--bd); padding: 22px 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 26px">
+    <section>
+      <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 1.2px; color: var(--sub); margin-bottom: 12px">LIVE NOW</div>
+      <div style="{{live}}">
+        <span style="font-family: 'Geist Mono', monospace; font-size: 10px; letter-spacing: 1px; color: #FFFFFF; background: #FF3B5C; border-radius: 6px; padding: 3px 7px; align-self: flex-start">LIVE · 8 PM</span>
+        <div><div style="font-size: 16px; color: #FFFFFF">Flutter state management</div><div style="font-size: 12px; color: rgba(255,255,255,0.8); margin-top: 2px">priya.s · 38 going</div></div>
+      </div>
+    </section>
+    <section>
+      <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 1.2px; color: var(--sub); margin-bottom: 10px">ONLINE FRIENDS</div>
+      <sc-for list="{{friends}}" as="f" hint-placeholder-count="3">
+        <div style="display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px"><img src="{{f.src}}" alt="" style="{{f.av}}">{{f.name}}<span style="margin-left: auto; font-size: 12px; color: var(--sub)">{{f.status}}</span></div>
+      </sc-for>
+    </section>
+    <section>
+      <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 1.2px; color: var(--sub); margin-bottom: 10px">TODAY'S GAMES</div>
+      <div style="font-size: 28px; font-weight: 300; letter-spacing: -1px">1 / 3</div>
+      <div style="font-size: 13px; color: var(--sub)">Stackle and Output left · resets at midnight</div>
+    </section>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = (this.props.theme ?? 'dark') === 'dark';
+    const vars = dark
+      ? '--bg:#000000;--s1:#0E0E11;--s2:#1C1C21;--bd:rgba(255,255,255,0.12);--tx:#FFFFFF;--sub:#A1A1AA'
+      : '--bg:#FFFFFF;--s1:#F5F5F7;--s2:#EDEDF1;--bd:rgba(0,0,0,0.1);--tx:#0A0A0A;--sub:#6B6B73';
+    const photo = (a, b, c) => b;
+    const p = [photo('#F5C2A8', '#7C5CFF', '#2A2140'), photo('#9EC5FF', '#1E3A8A', '#141B2E'), photo('#FFD6A5', '#B45309', '#2B1D14'), photo('#C4B5FD', '#DB2777', '#2A1430'), photo('#A7F3D0', '#0F766E', '#0F2422'), photo('#FDE68A', '#7C3AED', '#231A33')];
+    const nav = ['Groups', 'Feed', 'Learn', 'Build', 'Play', 'Profile'].map((label, i) => ({
+      label, style: 'display: flex; align-items: center; height: 40px; padding: 0 12px; border-radius: 10px; font-size: 15px; ' + (i === 0 ? 'background: var(--s2); font-weight: 500' : 'color: var(--sub)')
+    }));
+    const spaces = [['Pod 14 · Builders', 3, '50%'], ['Flutter · Pod A', 5, '8px'], ['2026 Grads · Chennai', 1, '8px'], ['React Gang', 4, '8px']].map(([name, i, r]) => ({ name, av: 'width: 26px; height: 26px; flex: none; border-radius: ' + r + '; background: ' + p[i] }));
+    const tags = ['All', 'Help', 'Wins', 'Jobs', 'Collab'].map((label, i) => ({ label, style: 'height: 30px; padding: 0 12px; border-radius: 15px; font-size: 13px; display: flex; align-items: center; ' + (i === 0 ? 'background: var(--tx); color: var(--bg)' : 'border: 0.5px solid var(--bd)') }));
+    const friends = [['ravi.k', 'in voice', 'assets/avatar-ravi.svg'], ['priya.s', 'teaching at 8', 'assets/avatar-priya.svg'], ['meera', 'online', 'assets/avatar-meera.svg']].map(([name, status, src]) => ({ name, status, src, av: 'width: 30px; height: 30px; border-radius: 50%; object-fit: cover' }));
+    return {
+      nav, spaces, tags, friends,
+      root: vars + '; width: 100%; min-height: 900px; box-sizing: border-box; background: var(--bg); color: var(--tx); font-family: Geist, -apple-system, sans-serif; display: flex; flex-wrap: wrap; -webkit-font-smoothing: antialiased',
+      poolAv: 'width: 40px; height: 40px; border-radius: 50%; background: ' + photo('rgba(167,139,250,0.9)', '#3B82F6', '#121019'),
+      av: { r: 'width: 30px; height: 30px; flex: none; border-radius: 50%; object-fit: cover' },
+      win: 'border-radius: 22px; padding: 18px; margin: 8px 0; background: #5B3DF5',
+      live: 'height: 150px; border-radius: 18px; padding: 14px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; background: #5B3DF5'
+    };
+  }
+}
+</script>
+</body>
+</html>

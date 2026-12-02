@@ -1,0 +1,172 @@
+import { Geist_300Light } from '@expo-google-fonts/geist/300Light';
+import { Geist_400Regular } from '@expo-google-fonts/geist/400Regular';
+import { Geist_500Medium } from '@expo-google-fonts/geist/500Medium';
+import { Geist_600SemiBold } from '@expo-google-fonts/geist/600SemiBold';
+import { GeistMono_400Regular } from '@expo-google-fonts/geist-mono/400Regular';
+import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif/400Regular_Italic';
+import { useFonts } from 'expo-font';
+import { router, Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import React, { useEffect, useRef } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { IncomingCalls } from '../components/call/IncomingCalls';
+import { Confetti } from '../components/Confetti';
+import { ConsentGate } from '../components/ConsentGate';
+import { Sidebar } from '../components/NavBar';
+import { Toast } from '../components/Toast';
+import { useWide } from '../components/ui';
+import { StoreProvider, useStore } from '../data/store';
+import { loadHapticLevel } from '../theme/haptics';
+import { c, scheme } from '../theme/tokens';
+import '../lib/livekitSetup';
+
+const APP_SCREENS = [
+  '(tabs)',
+  'inbox',
+  'chat/[id]',
+  'post/[id]',
+  'thread/[id]',
+  'thread/new',
+  'game/[type]',
+  'skill-check',
+  'learning/[id]',
+  'profile/[id]',
+  'edit-profile',
+  'squad/[id]',
+  'squad/new',
+  'project/[id]',
+  'project/new',
+  'groups',
+  'wins',
+  'notifications',
+  'settings',
+  'search',
+  'compose',
+  'admin',
+  // Pre-registered for the parallel work packages (each package creates its own files):
+  'badges', // rewards
+  'leaderboard', // rewards
+  'customize', // rewards: banners, frames, covers
+  'ambassadors', // rewards
+  'opportunities/[id]', // opportunities
+  'opportunities/new', // opportunities
+  'appeals', // moderation
+  'mod/thread/[id]', // moderation
+  'explore/people', // explore
+  'explore/trending', // explore
+  'career', // career
+  'career/resume', // career
+  'career/applications', // career
+  'career/interviews', // career
+  'career/vault', // career
+  'career/referrals', // career
+  'call/[id]', // in-app voice / video calls
+];
+
+const PUBLIC_PATHS = ['/welcome', '/privacy', '/terms', '/guidelines', '/auth-callback'];
+
+function Gate() {
+  const { state, mode } = useStore();
+  const wide = useWide();
+  const onboardedNow = (mode === 'demo' || mode === 'cloud') && Boolean(state?.onboarded);
+  const status = mode === 'loading' ? 'loading' : mode === 'signedOut' ? 'out' : onboardedNow ? 'in' : 'onboarding';
+  // When the auth status changes, the guards hide the current screen and expo-router falls back to *some* allowed
+  // screen (sometimes /terms). Navigate explicitly instead. A visitor who opened /privacy or /terms directly stays there.
+  const prevStatus = useRef('loading');
+  const bootPath = useRef(typeof window !== 'undefined' && window.location ? window.location.pathname : '/');
+  useEffect(() => {
+    const prev = prevStatus.current;
+    if (status === prev) return;
+    prevStatus.current = status;
+    if (status === 'loading') return;
+    const target = status === 'out' ? '/welcome' : status === 'onboarding' ? '/onboarding' : '/';
+    const openedLegalPage = prev === 'loading' && PUBLIC_PATHS.includes(bootPath.current) && bootPath.current !== '/welcome';
+    const deepLinkIntoApp = prev === 'loading' && status === 'in' && !PUBLIC_PATHS.includes(bootPath.current) && bootPath.current !== '/onboarding';
+    if (openedLegalPage || deepLinkIntoApp) return;
+    router.replace(target);
+  }, [status]);
+  if (mode === 'loading') {
+    return (
+      <View style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator color={c.sub} />
+      </View>
+    );
+  }
+  const signedIn = mode === 'demo' || mode === 'cloud';
+  const onboarded = signedIn && Boolean(state?.onboarded);
+  const stack = (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: c.bg },
+        animation: wide ? 'fade' : 'slide_from_right',
+      }}
+    >
+      <Stack.Protected guard={!signedIn}>
+        <Stack.Screen name="welcome" />
+      </Stack.Protected>
+      <Stack.Protected guard={signedIn && !onboarded}>
+        <Stack.Screen name="onboarding" />
+      </Stack.Protected>
+      <Stack.Protected guard={onboarded}>
+        {APP_SCREENS.map((name) => (
+          <Stack.Screen
+            key={name}
+            name={name}
+            options={
+              name === 'call/[id]'
+                ? { presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }
+                : name === 'compose' && !wide
+                  ? { presentation: 'modal', animation: 'slide_from_bottom' }
+                  : undefined
+            }
+          />
+        ))}
+      </Stack.Protected>
+      {/* Public pages come AFTER the guarded groups: signed-out visitors land on the first screen they may see (welcome). */}
+      <Stack.Screen name="auth-callback" />
+      <Stack.Screen name="privacy" />
+      <Stack.Screen name="terms" />
+      <Stack.Screen name="guidelines" />
+    </Stack>
+  );
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {/* Desktop: persistent left sidebar beside every signed-in page (Web.dc.html). */}
+      {wide && onboarded ? (
+        <View style={{ flex: 1, flexDirection: 'row' }}>
+          <Sidebar />
+          <View style={{ flex: 1, minWidth: 0 }}>{stack}</View>
+        </View>
+      ) : (
+        stack
+      )}
+      {state ? <Confetti trigger={state.celebrate} /> : null}
+      {mode === 'cloud' && onboarded ? <IncomingCalls /> : null}
+      <ConsentGate />
+      <Toast />
+    </View>
+  );
+}
+
+loadHapticLevel();
+
+export default function RootLayout() {
+  const [loaded, failed] = useFonts({
+    Geist_300Light,
+    Geist_400Regular,
+    Geist_500Medium,
+    Geist_600SemiBold,
+    GeistMono_400Regular,
+    InstrumentSerif_400Regular_Italic,
+  });
+  return (
+    <SafeAreaProvider>
+      <StoreProvider>
+        <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+        {loaded || failed ? <Gate /> : <View style={{ flex: 1, backgroundColor: c.bg }} />}
+      </StoreProvider>
+    </SafeAreaProvider>
+  );
+}

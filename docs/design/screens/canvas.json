@@ -1,0 +1,264 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Chat-light.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "5 · The Pool · light",
+      "w": 390,
+      "x": 1880,
+      "y": 1264
+    },
+    "Chat.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "5 · The Pool · dark",
+      "w": 390,
+      "x": 1880,
+      "y": 0
+    },
+    "Feed-light.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "6 · Thread page · light",
+      "w": 390,
+      "x": 2350,
+      "y": 1264
+    },
+    "Feed.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "6 · Thread page · dark",
+      "w": 390,
+      "x": 2350,
+      "y": 0
+    },
+    "Inbox-light.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "4 · Inbox · light",
+      "w": 390,
+      "x": 1410,
+      "y": 1264
+    },
+    "Inbox.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "4 · Inbox · dark",
+      "w": 390,
+      "x": 1410,
+      "y": 0
+    },
+    "Learn-light.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "7 · Learn · light",
+      "w": 390,
+      "x": 2820,
+      "y": 1264
+    },
+    "Learn.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "7 · Learn · dark",
+      "w": 390,
+      "x": 2820,
+      "y": 0
+    },
+    "Main-light.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "3 · Home feed · light",
+      "w": 390,
+      "x": 940,
+      "y": 1264
+    },
+    "Main.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "3 · Home feed · dark",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "Matching-light.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "2 · Found your Pod · light",
+      "w": 390,
+      "x": 470,
+      "y": 1264
+    },
+    "Matching.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "2 · Found your Pod · dark",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "Onboarding-light.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "1 · Onboarding · light",
+      "w": 390,
+      "x": 0,
+      "y": 1264
+    },
+    "Onboarding.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "1 · Onboarding · dark",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "Play-light.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "8 · Play · light",
+      "w": 390,
+      "x": 3290,
+      "y": 1264
+    },
+    "Play.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "8 · Play · dark",
+      "w": 390,
+      "x": 3290,
+      "y": 0
+    },
+    "Profile-light.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "9 · Profile · light",
+      "w": 390,
+      "x": 3760,
+      "y": 1264
+    },
+    "Profile.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "9 · Profile · dark",
+      "w": 390,
+      "x": 3760,
+      "y": 0
+    },
+    "Settings-light.dc.html": {
+      "h": 4495,
+      "is_interactive": true,
+      "title": "10 · Settings · light",
+      "w": 390,
+      "x": 4700,
+      "y": 0
+    },
+    "Settings.dc.html": {
+      "h": 4495,
+      "is_interactive": true,
+      "title": "10 · Settings · dark",
+      "w": 390,
+      "x": 4230,
+      "y": 0
+    },
+    "TabBar.dc.html": {
+      "h": 84,
+      "title": "Component · tab bar",
+      "w": 390,
+      "x": 1520,
+      "y": 2528
+    },
+    "Web.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "title": "Web app · 3-column layout",
+      "w": 1440,
+      "x": 0,
+      "y": 2528
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-28T19:48:53Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "mobile",
+    "light",
+    "web",
+    "flow",
+    "settings"
+  ],
+  "notes": {
+    "flow": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Play the flow: Onboarding → Found your Pod → Home feed. Chat icon (top right) opens the Inbox: The Pool, Pods, DMs. Tabs: Home, Threads, Create, Learn, Play. Profile → sliders icon (top right) opens Settings.\n\nStyle: our own vibe. Reddit structure (Threads, upvotes, post titles, Hot/New/Top) plus Instagram stories and notes. Pure black or white, Geist type, one Instrument Serif italic word for brand moments, violet accent. No emoji in the UI.",
+      "w": 340,
+      "x": 5170,
+      "y": 0
+    },
+    "light": {
+      "kind": "title1",
+      "maxW": 4150,
+      "text": "Light theme — same screens",
+      "w": 240,
+      "x": 0,
+      "y": 964
+    },
+    "mobile": {
+      "kind": "title1",
+      "maxW": 4150,
+      "text": "Dark theme — social-first, Hozeh-inspired",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "settings": {
+      "kind": "title1",
+      "maxW": 860,
+      "text": "Settings — full page",
+      "w": 240,
+      "x": 4230,
+      "y": -300
+    },
+    "web": {
+      "kind": "title1",
+      "maxW": 1910,
+      "text": "Web app and shared components",
+      "w": 240,
+      "x": 0,
+      "y": 2228
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Onboarding.dc.html",
+    "Matching.dc.html",
+    "Inbox.dc.html",
+    "Chat.dc.html",
+    "Feed.dc.html",
+    "Learn.dc.html",
+    "Play.dc.html",
+    "Profile.dc.html",
+    "Onboarding-light.dc.html",
+    "Matching-light.dc.html",
+    "Main-light.dc.html",
+    "Inbox-light.dc.html",
+    "Chat-light.dc.html",
+    "Feed-light.dc.html",
+    "Learn-light.dc.html",
+    "Play-light.dc.html",
+    "Profile-light.dc.html",
+    "Web.dc.html",
+    "TabBar.dc.html",
+    "Settings.dc.html",
+    "Settings-light.dc.html"
+  ],
+  "pages": [],
+  "title": "Shipyard — App Layout Concepts"
+}

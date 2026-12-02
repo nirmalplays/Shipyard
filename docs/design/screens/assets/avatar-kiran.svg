@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="9 5 46 46" width="256" height="256">
+<defs>
+
+<clipPath id="c"><rect width="64" height="64"/></clipPath></defs>
+<g clip-path="url(#c)">
+<rect x="0" y="0" width="64" height="64" fill="#D3D8E0"/>
+
+<path d="M27.5 37H36.5V45.5C36.5 47.5 34.5 49 32 49C29.5 49 27.5 47.5 27.5 45.5Z" fill="#AD764F"/>
+<path d="M7 66C8.5 52 18 45.5 32 45.5C46 45.5 55.5 52 57 66Z" fill="#3730A3"/>
+<path d="M26 45.8C28 48.5 30 49.5 32 49.5C34 49.5 36 48.5 38 45.8" fill="none" stroke="#AD764F" stroke-width="1.2" opacity="0.6"/>
+<ellipse cx="20.6" cy="29.5" rx="2.2" ry="3" fill="#AD764F"/><ellipse cx="43.4" cy="29.5" rx="2.2" ry="3" fill="#AD764F"/>
+<ellipse cx="32" cy="28" rx="11.6" ry="13.2" fill="#C99068"/>
+<path d="M32 41.2C26 41.2 21.2 36.6 20.6 30.5C22.5 36 26.8 39.3 32 39.3C37.2 39.3 41.5 36 43.4 30.5C42.8 36.6 38 41.2 32 41.2Z" fill="#AD764F" opacity="0.55"/>
+<path d="M21 25C21.5 16.5 26.5 13 32.5 13C38.5 13 43.5 16.5 43.5 25C40 21.5 36.5 20.5 32.5 20.5C28 20.5 24.5 21.5 21 25Z" fill="#3A2A20" opacity="0.92"/>
+</g></svg>

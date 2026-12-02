@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="9 5 46 46" width="256" height="256">
+<defs>
+
+<clipPath id="c"><rect width="64" height="64"/></clipPath></defs>
+<g clip-path="url(#c)">
+<rect x="0" y="0" width="64" height="64" fill="#C7BEF5"/>
+
+<path d="M27.5 37H36.5V45.5C36.5 47.5 34.5 49 32 49C29.5 49 27.5 47.5 27.5 45.5Z" fill="#A9714C"/>
+<path d="M7 66C8.5 52 18 45.5 32 45.5C46 45.5 55.5 52 57 66Z" fill="#1E1B2E"/>
+<path d="M26 45.8C28 48.5 30 49.5 32 49.5C34 49.5 36 48.5 38 45.8" fill="none" stroke="#A9714C" stroke-width="1.2" opacity="0.6"/>
+<ellipse cx="20.6" cy="29.5" rx="2.2" ry="3" fill="#A9714C"/><ellipse cx="43.4" cy="29.5" rx="2.2" ry="3" fill="#A9714C"/>
+<ellipse cx="32" cy="28" rx="11.6" ry="13.2" fill="#C68B62"/>
+<path d="M32 41.2C26 41.2 21.2 36.6 20.6 30.5C22.5 36 26.8 39.3 32 39.3C37.2 39.3 41.5 36 43.4 30.5C42.8 36.6 38 41.2 32 41.2Z" fill="#A9714C" opacity="0.55"/>
+<path d="M20.5 27.5C19.5 16 25 11 32.5 11C41 11 45.5 16 44 26C41 19.5 36 18 30 18.5C26 19 23 22.5 20.5 27.5Z" fill="#17151A"/><path d="M30 18.5C34 15 40 15.5 44 20" stroke="#17151A" stroke-width="3" fill="none" stroke-linecap="round"/>
+</g></svg>
