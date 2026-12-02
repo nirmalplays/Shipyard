@@ -1,7 +1,7 @@
 // Admin console (docs/ui-motion-spec.md "Moderation toolkit"): report queue, member lookup, appeals, audit log.
 // Admins only, cloud only. Desktop: list + detail panes side by side; phone: list, then detail.
 import { router } from 'expo-router';
-import { Briefcase, ChevronLeft, ExternalLink, Megaphone, Flag, Gavel, ScrollText, Search, ShieldCheck, Users } from 'lucide-react-native';
+import { Briefcase, ChevronLeft, ExternalLink, Flag, Gavel, ScrollText, Search, ShieldCheck, Users } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -39,17 +39,6 @@ import { haptic } from '../theme/haptics';
 import { c, mono, radius, sig, type, weight } from '../theme/tokens';
 
 type Tab = 'overview' | 'announce' | 'ads' | 'reports' | 'opps' | 'users' | 'security' | 'appeals' | 'log';
-const TABS: { key: Tab; label: string; icon: typeof Flag }[] = [
-  { key: 'overview', label: 'Overview', icon: ShieldCheck },
-  { key: 'announce', label: 'Announcements', icon: Megaphone },
-  { key: 'ads', label: 'Sponsored & collab ads', icon: Briefcase },
-  { key: 'reports', label: 'Reports', icon: Flag },
-  { key: 'opps', label: 'Opportunities to review', icon: Briefcase },
-  { key: 'users', label: 'Members (name, @, email)', icon: Users },
-  { key: 'security', label: 'Banned networks', icon: ShieldCheck },
-  { key: 'appeals', label: 'Appeals', icon: Gavel },
-  { key: 'log', label: 'Audit log', icon: ScrollText },
-];
 
 export default function Admin() {
   const { mode, auth } = useStore();
@@ -75,66 +64,150 @@ export default function Admin() {
   return <Console />;
 }
 
+const NAV: { group: string; items: { key: Tab; label: string; hint: string }[] }[] = [
+  { group: 'Monitor', items: [{ key: 'overview', label: 'Overview', hint: 'Platform health, growth and what needs attention.' }] },
+  {
+    group: 'Trust & Safety',
+    items: [
+      { key: 'reports', label: 'Reports queue', hint: 'Reported posts, messages, profiles and listings, grouped by item. Oldest first.' },
+      { key: 'appeals', label: 'Appeals', hint: 'Members asking you to review a removal, strike or ban.' },
+      { key: 'users', label: 'Members', hint: 'Find anyone by name, @username or email. Warn, strike, suspend, ban, grant rewards, see their networks.' },
+      { key: 'security', label: 'Banned networks', hint: 'IP bans for spam rings and ban evasion.' },
+      { key: 'log', label: 'Audit log', hint: 'Every moderation action, who took it and why.' },
+    ],
+  },
+  {
+    group: 'Content & growth',
+    items: [
+      { key: 'opps', label: 'Opportunities review', hint: 'Job, gig and hackathon posts held by the scam rules or reports.' },
+      { key: 'announce', label: 'Announcements', hint: 'Pinned posts on everyone\u2019s Home, with an optional notification to all members.' },
+      { key: 'ads', label: 'Sponsored & collab ads', hint: 'Campaigns shown in the feed, with targeting and live results.' },
+    ],
+  },
+];
+
 function Console() {
   const wide = useWide();
+  const { auth } = useStore();
+  const me = useMe();
   const [tab, setTab] = useState<Tab>('overview');
   const [stats, setStats] = useState<AdminStats | null>(null);
-  const [now, setNow] = useState(() => Date.now());
+  const [review, setReview] = useState(0);
   const [statsTick, setStatsTick] = useState(0);
   const refreshStats = useCallback(() => setStatsTick((n) => n + 1), []);
 
   useEffect(() => {
     let alive = true;
     adminStats()
-      .then((s) => {
-        if (!alive) return;
-        setStats(s);
-        setNow(Date.now());
-      })
+      .then((s) => alive && setStats(s))
       .catch(() => {});
+    supabase.rpc('admin_overview').then(({ data }) => alive && setReview(((data as Record<string, number>) ?? {}).opportunities_review ?? 0));
     return () => {
       alive = false;
     };
   }, [statsTick]);
 
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top']}>
-      <View style={{ paddingHorizontal: wide ? 32 : 16, paddingTop: 8, gap: 12 }}>
-        <Header title="Admin" subtitle="Trust & Safety" back />
-        <View style={{ backgroundColor: sig.violet, borderRadius: radius.hero, padding: wide ? 22 : 16, flexDirection: 'row', flexWrap: 'wrap', gap: wide ? 28 : 16 }}>
-          <Stat label="Open reports" value={stats?.open_reports} sub={stats ? `${stats.open_targets} items` : undefined} />
-          <Stat label="Oldest open" value={stats?.oldest_open ? ago(stats.oldest_open, now) : stats ? 'none' : undefined} />
-          <Stat label="Actions this week" value={stats?.actions_week} sub={stats ? `${stats.removals_week} removals` : undefined} />
-          <Stat label="Open appeals" value={stats?.open_appeals} />
-          <Stat label="Banned / suspended" value={stats ? `${stats.banned} / ${stats.suspended}` : undefined} />
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
-          {TABS.map((t) => (
-            <Chip key={t.key} label={t.label} icon={t.icon} selected={tab === t.key} onPress={() => setTab(t.key)} />
-          ))}
-        </ScrollView>
-      </View>
-      <View style={{ flex: 1, paddingHorizontal: wide ? 32 : 16, paddingTop: 8 }}>
-        {tab === 'overview' ? <OverviewTab onOpen={setTab} /> : null}
-        {tab === 'announce' ? <AnnounceTab /> : null}
-        {tab === 'ads' ? <AdsTab /> : null}
-        {tab === 'security' ? <SecurityTab /> : null}
-        {tab === 'reports' ? <ReportsTab onChanged={refreshStats} /> : null}
-        {tab === 'opps' ? <OppReviewTab /> : null}
-        {tab === 'users' ? <UsersTab onChanged={refreshStats} /> : null}
-        {tab === 'appeals' ? <AppealsTab onChanged={refreshStats} /> : null}
-        {tab === 'log' ? <LogTab /> : null}
-      </View>
-    </SafeAreaView>
+  const badge: Partial<Record<Tab, number>> = { reports: stats?.open_targets ?? 0, appeals: stats?.open_appeals ?? 0, opps: review };
+  const current = NAV.flatMap((g) => g.items).find((i) => i.key === tab);
+  const page = (
+    <>
+      {tab === 'overview' ? <OverviewTab onOpen={setTab} stats={stats} /> : null}
+      {tab === 'announce' ? <AnnounceTab /> : null}
+      {tab === 'ads' ? <AdsTab /> : null}
+      {tab === 'security' ? <SecurityTab /> : null}
+      {tab === 'reports' ? <ReportsTab onChanged={refreshStats} /> : null}
+      {tab === 'opps' ? <OppReviewTab /> : null}
+      {tab === 'users' ? <UsersTab onChanged={refreshStats} /> : null}
+      {tab === 'appeals' ? <AppealsTab onChanged={refreshStats} /> : null}
+      {tab === 'log' ? <LogTab /> : null}
+    </>
   );
-}
 
-function Stat({ label, value, sub }: { label: string; value?: number | string; sub?: string }) {
+  if (!wide) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top']}>
+        <View style={{ paddingHorizontal: 16, paddingTop: 8, gap: 10 }}>
+          <Header title="Shipyard admin" subtitle={current?.label} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
+            {NAV.flatMap((g) => g.items).map((t) => (
+              <Chip key={t.key} label={badge[t.key] ? `${t.label} · ${badge[t.key]}` : t.label} selected={tab === t.key} onPress={() => setTab(t.key)} />
+            ))}
+          </ScrollView>
+        </View>
+        <View style={{ flex: 1, paddingHorizontal: 16, paddingTop: 8 }}>{page}</View>
+      </SafeAreaView>
+    );
+  }
+
   return (
-    <View style={{ minWidth: 110 }}>
-      <MonoLabel color={sig.onVioletSub}>{label}</MonoLabel>
-      <Text style={{ color: sig.onViolet, fontSize: 28, lineHeight: 34, letterSpacing: -0.8, ...weight(300) }}>{value ?? '-'}</Text>
-      {sub ? <Text style={[type.caption, { color: sig.onVioletSub }]}>{sub}</Text> : null}
+    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: c.s1 }}>
+      <View style={{ width: 256, backgroundColor: '#0B0A12', paddingVertical: 20, paddingHorizontal: 14, justifyContent: 'space-between' }}>
+        <View style={{ gap: 18 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8 }}>
+            <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: sig.violet, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon as={ShieldCheck} size={16} color="#FFFFFF" />
+            </View>
+            <View>
+              <Text style={[type.callout, weight(600), { color: '#FFFFFF' }]}>Shipyard</Text>
+              <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1, color: 'rgba(255,255,255,0.55)' }}>ADMIN CONSOLE</Text>
+            </View>
+          </View>
+          {NAV.map((g) => (
+            <View key={g.group} style={{ gap: 2 }}>
+              <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.2, color: 'rgba(255,255,255,0.45)', paddingHorizontal: 10, marginBottom: 4 }}>{g.group.toUpperCase()}</Text>
+              {g.items.map((it) => {
+                const on = tab === it.key;
+                const n = badge[it.key] ?? 0;
+                return (
+                  <Pressable
+                    key={it.key}
+                    onPress={() => setTab(it.key)}
+                    accessibilityRole="link"
+                    accessibilityState={{ selected: on }}
+                    style={(st) => ({
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      height: 36,
+                      paddingHorizontal: 10,
+                      borderRadius: 8,
+                      backgroundColor: on ? 'rgba(255,255,255,0.12)' : (st as { hovered?: boolean }).hovered ? 'rgba(255,255,255,0.06)' : 'transparent',
+                    })}
+                  >
+                    <Text style={[type.footnote, on ? weight(600) : weight(400), { color: on ? '#FFFFFF' : 'rgba(255,255,255,0.75)', flex: 1 }]}>{it.label}</Text>
+                    {n ? (
+                      <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: it.key === 'reports' ? '#EF4444' : sig.violet, alignItems: 'center', justifyContent: 'center' }}>
+                        <Text style={[type.tiny, weight(600), { color: '#FFFFFF' }]}>{n}</Text>
+                      </View>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
+        </View>
+        <View style={{ gap: 6, paddingHorizontal: 8 }}>
+          <Text style={[type.caption, { color: 'rgba(255,255,255,0.8)' }]} numberOfLines={1}>
+            {me?.name ?? 'Admin'}
+          </Text>
+          <Pressable onPress={() => auth.signOut()} accessibilityRole="button">
+            <Text style={[type.caption, { color: 'rgba(255,255,255,0.55)' }]}>Sign out</Text>
+          </Pressable>
+        </View>
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 28, paddingVertical: 16, backgroundColor: c.bg, borderBottomWidth: 0.5, borderBottomColor: c.bd }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontSize: 22, letterSpacing: -0.5, color: c.tx, ...weight(600) }}>{current?.label}</Text>
+            <Text style={[type.footnote, { color: c.sub }]} numberOfLines={1}>
+              {current?.hint}
+            </Text>
+          </View>
+          <Button title="Refresh" small variant="secondary" onPress={refreshStats} />
+        </View>
+        <View key={statsTick} style={{ flex: 1, paddingHorizontal: 28, paddingTop: 20, backgroundColor: c.s1 }}>
+          {page}
+        </View>
+      </View>
     </View>
   );
 }
@@ -909,9 +982,11 @@ const OVERVIEW: [string, string][] = [
   ['announcements', 'Pinned announcements'],
 ];
 
-function OverviewTab({ onOpen }: { onOpen: (t: Tab) => void }) {
+function OverviewTab({ onOpen, stats }: { onOpen: (t: Tab) => void; stats: AdminStats | null }) {
   const [o, setO] = useState<Overview | null>(null);
+  const [series, setSeries] = useState<{ day: string; members: number; posts: number; messages: number; reports: number }[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [now] = useState(() => Date.now());
   useEffect(() => {
     let alive = true;
     supabase.rpc('admin_overview').then(({ data, error }) => {
@@ -919,31 +994,82 @@ function OverviewTab({ onOpen }: { onOpen: (t: Tab) => void }) {
       if (error) setErr(error.message);
       else setO(data as Overview);
     });
+    supabase.rpc('admin_timeseries', { p_days: 14 }).then(({ data }) => alive && setSeries((data as typeof series) ?? []));
     return () => {
       alive = false;
     };
   }, []);
   if (err) return <ErrorLine text={err} />;
   if (!o) return <Loading />;
+  const attention: { label: string; value: string; tone: string; tab: Tab }[] = [
+    { label: 'Open reports', value: String(stats?.open_targets ?? 0), tone: (stats?.open_targets ?? 0) ? '#EF4444' : c.tx, tab: 'reports' },
+    { label: 'Oldest report waiting', value: stats?.oldest_open ? ago(stats.oldest_open, now) : 'none', tone: c.tx, tab: 'reports' },
+    { label: 'Open appeals', value: String(stats?.open_appeals ?? 0), tone: (stats?.open_appeals ?? 0) ? sig.violet : c.tx, tab: 'appeals' },
+    { label: 'Opportunities to review', value: String(o.opportunities_review ?? 0), tone: (o.opportunities_review ?? 0) ? '#F59E0B' : c.tx, tab: 'opps' },
+    { label: 'Banned / suspended', value: `${stats?.banned ?? 0} / ${stats?.suspended ?? 0}`, tone: c.tx, tab: 'users' },
+    { label: 'Actions this week', value: String(stats?.actions_week ?? 0), tone: c.tx, tab: 'log' },
+  ];
+  const card = { padding: 16, borderRadius: 14, borderWidth: 0.5, borderColor: c.bd, backgroundColor: c.bg } as const;
+  const chart = (key: 'members' | 'posts' | 'messages' | 'reports', label: string, color: string) => {
+    const data = series ?? [];
+    const max = Math.max(1, ...data.map((d) => d[key]));
+    const total = data.reduce((a, d) => a + d[key], 0);
+    return (
+      <View key={key} style={[card, { flexGrow: 1, minWidth: 260, flexBasis: 0, gap: 10 }]}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+          <Text style={[type.footnote, weight(600), { color: c.tx }]}>{label}</Text>
+          <Text style={[type.caption, { color: c.sub }]}>{total.toLocaleString()} in 14 days</Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 90 }} accessibilityLabel={`${label}: ${data.map((d) => d[key]).join(', ')}`}>
+          {data.map((d) => (
+            <View key={d.day} style={{ flex: 1, height: Math.max(2, (d[key] / max) * 90), borderRadius: 3, backgroundColor: d[key] ? color : c.s2 }} />
+          ))}
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Text style={[type.tiny, { color: c.faint }]}>{data[0] ? new Date(data[0].day).toLocaleDateString([], { day: 'numeric', month: 'short' }) : ''}</Text>
+          <Text style={[type.tiny, { color: c.faint }]}>Today</Text>
+        </View>
+      </View>
+    );
+  };
   const actions: { label: string; onPress: () => void }[] = [
     { label: 'Post an announcement', onPress: () => onOpen('announce') },
     { label: 'Run a sponsored or collab ad', onPress: () => onOpen('ads') },
     { label: 'Post a job, gig or hackathon', onPress: () => router.push('/opportunities/new') },
     { label: 'Find a member', onPress: () => onOpen('users') },
-    { label: 'Review reports', onPress: () => onOpen('reports') },
-    { label: 'Review opportunities', onPress: () => onOpen('opps') },
     { label: 'Ambassador applications', onPress: () => router.push('/ambassadors') },
   ];
   return (
-    <ScrollView contentContainerStyle={{ gap: 16, paddingBottom: 40 }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {OVERVIEW.map(([k, label]) => (
-          <View key={k} style={{ minWidth: 150, flexGrow: 1, padding: 14, borderRadius: 16, borderWidth: 0.5, borderColor: c.bd, backgroundColor: c.s1 }}>
-            <Text style={{ fontSize: 26, letterSpacing: -0.8, color: c.tx, ...weight(500) }}>{(o[k] ?? 0).toLocaleString()}</Text>
+    <ScrollView contentContainerStyle={{ gap: 18, paddingBottom: 40 }}>
+      <MonoLabel>Needs attention</MonoLabel>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+        {attention.map((a) => (
+          <Pressable key={a.label} onPress={() => onOpen(a.tab)} style={[card, { minWidth: 170, maxWidth: 260, flexGrow: 1, flexBasis: 170 }]} accessibilityRole="link">
+            <Text style={{ fontSize: 26, letterSpacing: -0.8, color: a.tone, ...weight(600) }}>{a.value}</Text>
+            <Text style={[type.caption, { color: c.sub }]}>{a.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <MonoLabel>Platform</MonoLabel>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+        {OVERVIEW.filter(([k]) => k !== 'opportunities_review').map(([k, label]) => (
+          <View key={k} style={[card, { minWidth: 150, maxWidth: 230, flexGrow: 1, flexBasis: 150 }]}>
+            <Text style={{ fontSize: 22, letterSpacing: -0.6, color: c.tx, ...weight(600) }}>{(o[k] ?? 0).toLocaleString()}</Text>
             <Text style={[type.caption, { color: c.sub }]}>{label}</Text>
           </View>
         ))}
       </View>
+      <MonoLabel>Last 14 days</MonoLabel>
+      {series ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+          {chart('members', 'New members', sig.violet)}
+          {chart('posts', 'Posts', '#0EA5E9')}
+          {chart('messages', 'Messages', '#16A34A')}
+          {chart('reports', 'Reports filed', '#EF4444')}
+        </View>
+      ) : (
+        <Loading />
+      )}
       <MonoLabel>Quick actions</MonoLabel>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {actions.map((a) => (
@@ -953,7 +1079,6 @@ function OverviewTab({ onOpen }: { onOpen: (t: Tab) => void }) {
     </ScrollView>
   );
 }
-
 // ---------------------------------------------------------------- Announce & ads
 const KINDS = [
   { key: 'announcement', label: 'Announcement' },
