@@ -1,5 +1,7 @@
-// Applies ONE migration file (idempotent SQL) without re-running the others or the seed.
-// Usage: node scripts/apply-migration.mjs 0009_opportunities.sql
+// Applies ONE migration file (idempotent SQL) in a single transaction, without re-running the others or the seed.
+// Usage: node scripts/apply-migration.mjs 0009_opportunities.sql   (a path to the file works too)
+// Use this on the live database. scripts/migrate.mjs re-runs every migration and is for a fresh database only:
+// older migrations can't be re-applied on top of newer schema.
 // Reads SUPABASE_DB_URL from .env.local. Never prints secrets.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,10 +22,13 @@ const sql = fs.readFileSync(path.join(root, 'supabase', 'migrations', path.basen
 const c = new pg.Client({ connectionString: process.env.SUPABASE_DB_URL, ssl: { rejectUnauthorized: false } });
 await c.connect();
 try {
+  await c.query('begin');
   await c.query(sql);
+  await c.query('commit');
   console.log(`applied ${path.basename(file)}`);
 } catch (e) {
-  console.error(`FAILED ${path.basename(file)}: ${e.message}${e.position ? ` (at char ${e.position})` : ''}`);
+  await c.query('rollback').catch(() => {});
+  console.error(`FAILED (rolled back) ${path.basename(file)}: ${e.message}${e.position ? ` (at char ${e.position})` : ''}`);
   process.exitCode = 1;
 } finally {
   await c.end();

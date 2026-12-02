@@ -64,6 +64,8 @@ const APP_SCREENS = [
   'career/vault', // career
   'career/referrals', // career
   'call/[id]', // in-app voice / video calls
+  'internships', // discovery
+  'featured', // discovery
 ];
 
 const PUBLIC_PATHS = ['/welcome', '/privacy', '/terms', '/guidelines', '/auth-callback'];

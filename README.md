@@ -1,101 +1,184 @@
 # Shipyard
 
-*Jobless together. Hired together.* A chat-first community app where unemployed devs and students hang out daily, help each other, build in squads, show their work and get hired. This is the v1 build of the PRD (`../Dev Community App — PRD.docx`).
+*Jobless together. Hired together.* Shipyard is a social network for developers, students and people between jobs. Members hang out, help each other, learn in Pods, build in squads, show their work and get hired.
 
-One Expo codebase for web and Android (iOS later), backed by Supabase.
+One Expo codebase builds the Android app, the public website and a separate admin website. The backend is Supabase (Postgres, Auth, Realtime, Storage).
 
-## Run it
+| | Where |
+|---|---|
+| Public website | https://shipyard-orcin.vercel.app |
+| Admin website (admins only) | https://shipyard-admin-pi.vercel.app |
+| Android app | `Shipyard-1.0.0.apk`: package `app.shipyard.community`, installs on any Android phone |
+| Source | https://github.com/nirmalplays/Shipyard |
+
+---
+
+## Features
+
+### Accounts and profiles
+- Sign-up with email and password or Google, then onboarding: role, stack, experience, goal, city, college, guidelines, an age check and terms consent.
+- The profile is a portfolio. The **Posts** tab comes first, followed by projects, wins, Rep level, badges and a "Ready to hire" status.
+- Profile photo upload, bio and links. Privacy settings control who can DM you, who can send friend requests, online status, search visibility and whether your college is shown.
+- Friend suggestions and follows. Blocking hides a member everywhere, including stories and ads.
+
+### Feed, posts and stories
+- A Home feed ranked by relevance, with a Following tab. Shipyard announcements are pinned first.
+- Post types: text, code, links and ship logs. Posts can carry **up to 4 photos or 1 video**. You can edit your own posts (they show an "edited" label) and delete them.
+- Comments, reactions, saves, and Threads (topic communities, like subreddits).
+- **Stories:** 24-hour photo or video stories, with a viewer that shows progress, a list of who viewed yours, and delete.
+- **Sponsored and collab ads**, labelled "Sponsored". They only appear in the Home feed, at most every N posts.
+
+### Chat and calls
+- DMs, groups, squads and **The Pool**, a public chat everyone shares.
+- Messages can include text, code snippets, polls, replies, reactions and @mentions. **Swipe right on a message to reply.** You can **delete a message for everyone** within 24 hours.
+- **In-app voice and video calls** in DMs and groups, built on native WebRTC through LiveKit:
+  - Incoming-call screen with Accept and Decline.
+  - In the call: mute, camera on/off, flip camera, and speaker or earpiece.
+  - Missed, declined and finished calls are logged in the chat.
+
+### Learning
+- **Learning Pods:** small study groups per topic.
+  - **Public Pods** are mentored by an eligible member (Shipper/Expert level, strong in the topic, 300+ Rep). Mentors who are inactive for 14 days are stepped down automatically and the seat goes to the next candidate. The Shipyard team moderates any Pod that has no mentor.
+  - **Private Pods** are joined by invite code. The owner can remove members, change the code, transfer ownership or close the Pod.
+- **Classes:** scheduled live sessions in a Pod, held in the same in-app call screen.
+- **Skill Check:** a short placement quiz that matches you to a Pod.
+- *In progress:* focused topic-wise practice tests drawn from open-licensed question banks, and topic **career tracks** (React, Java, C++, Python, DSAâ€¦) whose task submissions are reviewed by mentors.
+
+### Jobs, hackathons and career
+- **Opportunities board:** jobs, internships, gigs, hackathons, hiring hackathons and bounties.
+  - Filters for work mode, city and paid roles, plus "closing soon" and "matches my stack".
+  - You can save and apply to listings, and track your applications.
+- **Scam protection:**
+  - New listings are risk-scored, and risky ones are held for admin review.
+  - Reports hide a listing automatically.
+  - When a listing is removed, everyone who applied or saved it is warned.
+- **Career hub:** resume builder with peer review, mock interviews with volunteers, referrals, and the Interview Vault (real interview questions shared by members).
+- **Internships page** (`/internships`): filters for work mode, your city, paid roles and closing in 7 days, plus "matches my stack". Sort by newest, closing first or best match, with the stipend shown on every card.
+- **Featured page** (`/featured`), Unstop-style:
+  - Pinned by Shipyard
+  - Company hackathons
+  - College hackathons & fests
+  - Closing soon
+  - Top internships
+
+### Build and show
+- **Squads:** find teammates, apply to open roles, and work in a squad workspace with chat, a task board, links and endorsements.
+- **Ship it:** shipping a project awards Rep to every contributor, and the project gets its own page.
+- **Got Hired** wall, wins with confetti, and leaderboards.
+
+### Rewards and profile style (Discord-style)
+- Rep, levels, login streaks, daily games, seasons and badges.
+- Cosmetics, **20 or more in every slot**, many of them animated:
+  - nameplates
+  - avatar decorations (frames)
+  - profile covers
+  - profile effects (falling, rising, drifting and twinkling particles)
+  - display-name styles
+  - name colours
+  - titles
+  - banner colours
+- **How they're earned:** shipping projects, getting hired, mentoring, streaks, helping others, games, seasons and the ambassador program.
+- **"Shipyard Team" certified items** are granted only by admins. Admins own every item.
+
+### Safety, enforced in the database
+- Row-level security on every table. Every action that needs privileges goes through a server function.
+- Auto-filters for slurs, spam phrases, link shorteners and WhatsApp/Telegram invites. Rate limits on messages, posts, comments, reports and calls.
+- Report anything: posts, comments, messages, profiles, Threads and listings.
+- **Strike ladder:** 1 is a warning, 2 is a 24-hour mute, 3 is a 7-day suspension, 4 is a ban.
+- **Appeals:** an admin can reverse a decision, which restores the content and voids the strike.
+- **IP bans** for spam rings. The server records which networks a member posts from.
+- In-app account deletion. Groups and Threads the member led pass to someone else.
+
+---
+
+## Admin website
+
+The admin console is a separate website: `EXPO_PUBLIC_ADMIN_SITE=1`. It never appears in the Android app or on the public website. Only accounts with `is_admin` can use it, and the database refuses admin actions from anyone else. Opening a member-app page on the admin site sends you back to the console.
+
+| Section | What you can do |
+|---|---|
+| **Overview** | See what needs attention (open reports, appeals, listings to review), platform numbers and 14-day charts. |
+| **Members** | Browse every account. Filter by new, active, reported, sanctioned, banned, admins and mods, mentors, or Pro. Sort and search by name, @handle, email or college. A member's record shows their email, sign-in method and last sign-in, and lets you:<br>â€¢ warn, strike, mute, suspend or ban<br>â€¢ reset their name, @handle, bio, photo or style<br>â€¢ change Pool mod or admin roles, grant Pro, or delete the account<br>â€¢ send them a message<br>â€¢ see their posts, comments, stories and listings, and remove any of them<br>â€¢ grant badges and certified items<br>â€¢ see their IPs and ban one<br>â€¢ read their strikes and full moderation history |
+| **Reports queue / Appeals** | Act on reported content, grouped by item. Approve an appeal (which reverses the action) or reject it. |
+| **Posts, Comments, Stories, Pool chat** | Browse and search, with filters for reported, last 24 h, media, pinned and removed. Pin a post, remove it (restorable), or delete it. Private DMs are not browsable. |
+| **Threads, Learning Pods** | Clear a Thread's description or delete the Thread. Step down a Pod's mentor (the next one is found automatically) or close the Pod. |
+| **Jobs & hackathons** | The review queue comes first. Approve, hide, verify the organisation, or remove a listing (the poster gets a strike and applicants are warned). |
+| **Announcements** | Pinned Hiring, Hackathon, Announcement or Sponsored posts on everyone's Home, with an optional notification to all members. |
+| **Notifications** | Send a notification to everyone, a stack, a city, one member, or admins. |
+| **Sponsored & collab ads** | Create a campaign with an advertiser, an optional creator partner, an image, a button, stack and city targeting, a duration and a frequency. Results show live (impressions, clicks, click-through rate), and you can pause, resume or end a campaign. |
+| **Controls** | Switches that apply immediately to every client: new sign-ups, **read-only mode**, stories, calls and ads. Plus an **in-app banner** (info or warning) that updates live. |
+| **Banned networks** | Ban or unban IP addresses, with an optional expiry. |
+| **Audit log** | Every admin action, who took it and why. |
+
+Make someone an admin: `npm run db:make-admin -- someone@example.com` (add `--revoke` to undo), or use **Make admin** on their record in the console.
+
+---
+
+## Run it locally
 
 ```bash
 npm install
-npm run web        # browser
-npm run android    # Expo Go / emulator
+npm run web                                   # member app in the browser
+EXPO_PUBLIC_ADMIN_SITE=1 npx expo start --web # admin console
+npm run android                               # dev build on a device / emulator
 ```
 
-On the welcome screen, either **create an account** (Supabase) or tap **Explore the demo**. The demo runs on local data, and sample members reply automatically.
-
-## Navigation
-
-Feed first, chat one tap away, everything else behind it (LinkedIn / Instagram / WhatsApp pattern):
-
-- **Phone:** Home (feed + stories) · Chats · ➕ Post · Jobs & Squads · More (Live, Hubs, Got Hired wall, settings). The header has search, notifications and a messages icon.
-- **Desktop:** a LinkedIn-style top bar (Home, Chats, Opportunities, Live, Hubs, Notifications, Me) on every page, and a three-column Home with a profile card, the feed, and a Messaging panel plus open roles.
-
-## Two modes
-
-| | Demo | Cloud (Supabase) |
-|---|---|---|
-| Data | On the device (AsyncStorage) | Postgres + Realtime |
-| Other members | Simulated replies | Real people, live |
-| Sign-in | None | Email + password |
-
-Both modes go through one store (`src/data/store.tsx`), so the screens don't know which one is active.
-
-**Everything syncs to Supabase in cloud mode:** profiles, follows, auto-placement into a Pod and groups, group, squad and DM chat (realtime), reactions, polls, group streaks, the feed, comments, wins, squads (roles, applications, tasks, links, endorsements), project pages, Rep, reports, blocks, the waitlist, notifications and account deletion.
-
-## Install on a phone
-
-- **Any phone (PWA):** open the deployed site, then tap **Install app** on the welcome screen. On iPhone, use Share → Add to Home Screen. It opens full-screen from the home screen.
-- **Android APK (already built):** `../Shipyard-0.1.0.apk` (arm64 phones + x86_64 emulators). Copy it to a phone and open it to install; Android will ask you to allow installs from that source. It is signed with the debug key, which is fine for testing but not for the Play Store.
-- **Rebuilding the APK on this Windows PC:** the toolchain is installed (JDK 17 in `%LOCALAPPDATA%\Programs\Temurin`, Android SDK in `%LOCALAPPDATA%\Android\Sdk`, `JAVA_HOME`/`ANDROID_HOME` set) and Windows long paths are on. Build from a short path, because React Native's generated C++ paths are about 320 characters:
-  ```powershell
-  npx expo prebuild -p android --no-install
-  robocopy . C:\sy /MIR /XD dist .expo /XF .env.local   # short build copy, without the DB password
-  # C:\sy\android\local.properties needs: sdk.dir=...\Sdk and cmake.dir=...\Sdk\cmake\3.31.6 (ninja 1.12, long-path aware)
-  cd C:\sy\android; .\gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64
-  ```
-  The APK lands in `C:\sy\android\app\build\outputs\apk\release\`.
-- **Cloud alternative:** `npx eas-cli@latest build -p android --profile preview` builds on Expo's servers (free Expo account).
-
-## Deploy the web app (Vercel)
-
-`vercel.json` is ready: the build runs `expo export --platform web` and outputs to `dist/`, with SPA rewrites and service-worker headers. The public Supabase URL and key come from `.env`.
-
-## What's built (PRD P0 / v1)
-
-- **Accounts:** sign-up, 5-step onboarding (role, stack, level, goal, city, college, guidelines, 18+ check), profile as portfolio, status tag, Rep levels.
-- **Groups and Pods:** auto-placement into a Pod plus batch, stack and college groups. The server does this in the `place_new_member()` SQL function. Also: a Captain welcome by name, open groups (creating one requires Builder level), daily prompt bot, group streaks, Captain badges, and Chat to Squad.
-- **Chat:** text, code snippets with highlighting, polls, replies, reactions, @mentions, stickers, voice note (sample), and wins with confetti.
-- **Feed and DMs:** feed with text, code, link and ship-log posts; four reactions; comments; follow and suggested devs; DMs; notifications.
-- **Build:** Squad Finder with filters and one-tap apply, squad workspace (chat, task board, links, roles, endorsements), ship-it flow that awards +100 Rep to every contributor, and project pages.
-- **Showcase:** Got Hired wall with cheers.
-- **Live and Hubs:** "coming soon" teasers with a waitlist.
-- **Trust and safety:** report anything, block, guidelines at signup, in-app account deletion, RLS on every table, and server-side Rep rules (daily cap, no self-votes).
-
-## Trust & safety
-
-These are enforced in the database (`supabase/migrations/0003_safety.sql`), so no client can bypass them:
-
-- **Auto-filters:** slurs and spam phrases (the `blocked_terms` table, whole-word match), shortened links and WhatsApp/Telegram invites, and over-long text. They cover messages, posts, comments, wins, profiles and applications.
-- **Rate limits:** 20 messages a minute, 10 posts an hour, 10 comments a minute, 15 applications a day, 30 reports a day, and no repeating the same message three times in two minutes.
-- **Refusals are visible:** a refused message or post is taken back in the app and a toast explains why.
-- **Moderation queue:** admins get **More → Moderation queue**, which lists open reports with the content. **Remove** deletes the content, takes 50 Rep from its author and notifies them; **Dismiss** closes the report.
-- **Making someone an admin:** `npm run db:make-admin -- you@example.com` (add `--revoke` to undo). Users can't make themselves admins.
+`.env` holds the public Supabase URL and publishable key (`EXPO_PUBLIC_*`, which are bundled into the app). `.env.local` holds the server secrets and is git-ignored: `SUPABASE_DB_URL`, the LiveKit keys and the Google OAuth client. See `.env.example`. Never put a secret in an `EXPO_PUBLIC_*` variable.
 
 ## Database
 
+Schema, RLS, functions and cron jobs live in `supabase/migrations/` (0001 onwards). Every file is idempotent.
+
 ```bash
-npm run db:migrate   # applies supabase/migrations/*.sql and seeds the starter community (idempotent)
-npm run db:test      # 28 checks of RLS, the RPCs and the safety rules, inside a rolled-back transaction
+node scripts/apply-migration.mjs 00NN_name.sql                       # apply ONE new migration (all or nothing)
+npm run db:migrate                                                   # FRESH database only: runs every migration in order
 ```
 
-Both commands read `SUPABASE_DB_URL` from `.env.local`. See `.env.example`.
+Don't run `db:migrate` against the live database. Older migrations can't be re-applied on top of newer schema. Use `apply-migration.mjs` for each new file instead.
 
-## Before launch
+**Tests:** each suite runs inside a transaction that is always rolled back, using throwaway users.
 
-- **Rotate the Supabase secret key and database password.** Both were shared in a chat. The app needs neither: only the publishable key ships in the app.
-- **Email confirmation:** this is on by default, so new users confirm by email, then sign in. Set a Site URL and redirect URLs in Supabase → Auth → URL Configuration.
-- **Google / GitHub / email OTP login:** enable the providers in Supabase Auth, then add the buttons to `src/app/welcome.tsx`.
-- **Not built yet:** push notifications (Expo Notifications), and real voice notes and media uploads (Supabase Storage).
-- **Play Store release:** `npx eas-cli@latest build -p android --profile production` builds an .aab. Play Console closed testing takes time, so start it early.
+```bash
+node scripts/test-db.mjs
+node scripts/tests/<suite>.test.mjs   # security, rewards, explore, opportunities, moderation, career, pods, calls, social, admin, control
+```
 
-## Layout
+## Build the Android APK (Windows)
+
+React Native's generated paths are long, so build from a short path:
+
+```powershell
+npx expo prebuild -p android --no-install
+robocopy . C:\sy /MIR /XD dist dist-admin .expo node_modules\.cache /XF .env.local
+cd C:\sy\android; .\gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+```
+
+The APK lands in `C:\sy\android\app\build\outputs\apk\release\`. For a JS-only change, copy `src\` to `C:\sy\src` and run `gradlew assembleRelease` again (incremental). The current APK is signed with a debug key: fine for sideloading, not for the Play Store. For a store build: `npx eas-cli@latest build -p android --profile production`.
+
+## Deploy the websites (Vercel)
+
+```bash
+npx expo export -p web && node scripts/prepare-web-deploy.mjs                                                    # public site -> dist/
+EXPO_PUBLIC_ADMIN_SITE=1 npx expo export -p web --output-dir dist-admin && node scripts/prepare-web-deploy.mjs dist-admin  # admin site
+```
+
+Deploy each folder with `vercel deploy --prod`. Scan the build for secrets before every upload.
+
+## Before a public launch
+
+- **Rotate** the Supabase database password, the service keys and the LiveKit secret. Some were shared in chat during development.
+- **Push notifications:** add Firebase (`google-services.json`) and an Expo account. Until then, calls ring only while the app is open.
+- **Payments for cosmetics:** needs a Razorpay account.
+- **Legal review** of the Terms, Privacy Policy and Guidelines pages, and the Google OAuth branding page.
+- **Keys for upcoming features:** `ANTHROPIC_API_KEY` (AI-generated practice questions, admin-approved) and `JUDGE0_RAPIDAPI_KEY` (code runner). Both go in `.env.local` and stay server-side.
+
+## Code layout
 
 ```
-src/app/            screens (Expo Router)
-src/components/     shared UI
-src/data/           types, seed, store (demo + cloud), cloud.ts (Supabase adapter), placement, rep
-src/lib/supabase.ts client
-supabase/migrations schema, RLS, RPCs, realtime
-scripts/            migrate + DB tests
+src/app/              screens (Expo Router); admin.tsx is the admin console shell
+src/components/       shared UI; admin/ = console pages (members, content, controls); call/ = in-app calls
+src/data/             store (demo + cloud), cloud.ts (Supabase adapter), social, calls, learning, rewards, moderation
+src/lib/              supabase client, LiveKit setup, site flag
+supabase/migrations/  schema, RLS, RPCs, realtime, cron
+scripts/              migrate, apply-migration, admin tools, DB test suites
 ```

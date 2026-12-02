@@ -156,6 +156,8 @@ const SIDEBAR = [
   { label: 'Explore', href: '/threads', match: (p: string) => p.startsWith('/threads') || p.startsWith('/thread/') || p.startsWith('/explore') || p === '/search' },
   { label: 'Learn', href: '/learn', match: (p: string) => p.startsWith('/learn') },
   { label: 'Jobs & Build', href: '/build', match: (p: string) => p.startsWith('/build') || p.startsWith('/squad') || p.startsWith('/project') || p.startsWith('/opportunities') },
+  { label: 'Internships', href: '/internships', match: (p: string) => p.startsWith('/internships') },
+  { label: 'Featured', href: '/featured', match: (p: string) => p.startsWith('/featured') },
   { label: 'Career', href: '/career', match: (p: string) => p.startsWith('/career') },
   { label: 'Play', href: '/play', match: (p: string) => p.startsWith('/play') || p.startsWith('/game') },
   { label: 'Leaderboard', href: '/leaderboard', match: (p: string) => p.startsWith('/leaderboard') || p.startsWith('/badges') },

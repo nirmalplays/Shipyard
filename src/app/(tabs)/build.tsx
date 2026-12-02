@@ -276,7 +276,33 @@ export default function Build() {
       {!wide ? <View style={{ marginTop: 18 }}>{side}</View> : null}
 
       {tab === 'opps' ? (
-        oppsView
+        <>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+            {(
+              [
+                ['Internships', 'Stipends up front, filter by city and stack', '/internships'],
+                ['Featured', 'Hackathons, fests and closing soon', '/featured'],
+              ] as const
+            ).map(([title, sub, href]) => (
+              <PressableScale
+                key={href}
+                onPress={() => {
+                  haptic('tick');
+                  router.push(href);
+                }}
+                accessibilityRole="link"
+                accessibilityLabel={title}
+                style={{ flex: 1, padding: 12, borderRadius: 16, borderWidth: 0.5, borderColor: c.bd, backgroundColor: c.s1, gap: 2 }}
+              >
+                <Text style={[type.bodyMedium, { color: c.tx }]}>{title}</Text>
+                <Text style={[type.caption, { color: c.sub }]} numberOfLines={2}>
+                  {sub}
+                </Text>
+              </PressableScale>
+            ))}
+          </View>
+          {oppsView}
+        </>
       ) : tab === 'roles' ? (
         <>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14 }} contentContainerStyle={{ gap: 6 }}>
