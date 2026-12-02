@@ -37,12 +37,18 @@ One Expo codebase builds the Android app, the public website and a separate admi
   - Missed, declined and finished calls are logged in the chat.
 
 ### Learning
-- **Learning Pods:** small study groups per topic.
-  - **Public Pods** are mentored by an eligible member (Shipper/Expert level, strong in the topic, 300+ Rep). Mentors who are inactive for 14 days are stepped down automatically and the seat goes to the next candidate. The Shipyard team moderates any Pod that has no mentor.
+- **Topic Pods:** one Pod per topic (49 topics), run like a class.
+  - Joining gives you a **random seat** in a Pod that has room: up to **50 active learners** (seen in the last 14 days). Inactive members keep their seat but don't count, and a Pod holds at most 150 people.
+  - When every Pod for a topic is full, a new one opens. A nightly job frees seats after 45 days of inactivity and merges Pods that have gone quiet.
+  - Each public Pod is mentored by an eligible member (Shipper/Expert level, strong in the topic, 300+ Rep) with up to 4 sub-mentors. Inactive mentors step down after 14 days and the next candidate takes over.
   - **Private Pods** are joined by invite code. The owner can remove members, change the code, transfer ownership or close the Pod.
 - **Classes:** scheduled live sessions in a Pod, held in the same in-app call screen.
-- **Skill Check:** a short placement quiz that matches you to a Pod.
-- *In progress:* focused topic-wise practice tests drawn from open-licensed question banks, and topic **career tracks** (React, Java, C++, Python, DSAâ€¦) whose task submissions are reviewed by mentors.
+- **Skill Check and practice tests** (`/skill-check`): pick up to 3 of 49 topics (C, C++, JavaScript, TypeScript, Node.js, building APIs, WebSockets, HTML, CSS, Web3, system design, OS, networks, security, Docker, Rust, Go and more).
+  - Every attempt is **written fresh by AI** (Groq, `gpt-oss-120b`) on the server.
+  - A Skill Check is 20 questions in 40 minutes: hard multiple choice, written answers and coding tasks, graded against a rubric. Practice tests (12 questions) are open any time.
+  - After submitting you can review every answer, with an explanation, the grader's feedback and a model answer.
+  - A Skill Check sets your level (Explorer, Builder, Shipper, Expert), strengths and weak topics, and seats you in a Pod for each topic. Retake every 14 days.
+  - Answers never reach the app before you submit. If the AI is unavailable, tests come from the stored bank, which grows with every AI-written question.
 
 ### Jobs, hackathons and career
 - **Opportunities board:** jobs, internships, gigs, hackathons, hiring hackathons and bounties.
@@ -68,7 +74,7 @@ One Expo codebase builds the Android app, the public website and a separate admi
 
 ### Rewards and profile style (Discord-style)
 - Rep, levels, login streaks, daily games, seasons and badges.
-- Cosmetics, **20 or more in every slot**, many of them animated:
+- Cosmetics, **20 or more in every slot**, many of them animated. **48 GPU items** are drawn live by Skia shaders: aurora, holographic foil, synthwave and inferno nameplates and covers; flame, neon, galaxy, glitch and frost avatar decorations; snow, embers, starfall and confetti profile effects; and fire, neon, chrome and gold-foil name styles. **Try anything on in Customize**, even locked items, before you equip it:
   - nameplates
   - avatar decorations (frames)
   - profile covers
@@ -103,8 +109,8 @@ The admin console is a separate website: `EXPO_PUBLIC_ADMIN_SITE=1`. It never ap
 | **Posts, Comments, Stories, Pool chat** | Browse and search, with filters for reported, last 24 h, media, pinned and removed. Pin a post, remove it (restorable), or delete it. Private DMs are not browsable. |
 | **Threads, Learning Pods** | Clear a Thread's description or delete the Thread. Step down a Pod's mentor (the next one is found automatically) or close the Pod. |
 | **Jobs & hackathons** | The review queue comes first. Approve, hide, verify the organisation, or remove a listing (the poster gets a strike and applicants are warned). |
-| **Announcements** | Pinned Hiring, Hackathon, Announcement or Sponsored posts on everyone's Home, with an optional notification to all members. |
-| **Notifications** | Send a notification to everyone, a stack, a city, one member, or admins. |
+| **Announcements** | Pinned Hiring, Hackathon, Announcement or Sponsored posts on everyone's Home, with up to 4 photos or a video and an optional notification to all members. |
+| **Notifications** | Send a notification to everyone, a stack, a city, one member, or admins, with up to 4 photos or a video. |
 | **Sponsored & collab ads** | Create a campaign with an advertiser, an optional creator partner, an image, a button, stack and city targeting, a duration and a frequency. Results show live (impressions, clicks, click-through rate), and you can pause, resume or end a campaign. |
 | **Controls** | Switches that apply immediately to every client: new sign-ups, **read-only mode**, stories, calls and ads. Plus an **in-app banner** (info or warning) that updates live. |
 | **Banned networks** | Ban or unban IP addresses, with an optional expiry. |
@@ -140,7 +146,7 @@ Don't run `db:migrate` against the live database. Older migrations can't be re-a
 
 ```bash
 node scripts/test-db.mjs
-node scripts/tests/<suite>.test.mjs   # security, rewards, explore, opportunities, moderation, career, pods, calls, social, admin, control
+node scripts/tests/<suite>.test.mjs   # security, rewards, explore, opportunities, moderation, career, pods, calls, social, admin, control, assess
 ```
 
 ## Build the Android APK (Windows)
@@ -154,6 +160,15 @@ cd C:\sy\android; .\gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
 ```
 
 The APK lands in `C:\sy\android\app\build\outputs\apk\release\`. For a JS-only change, copy `src\` to `C:\sy\src` and run `gradlew assembleRelease` again (incremental). The current APK is signed with a debug key: fine for sideloading, not for the Play Store. For a store build: `npx eas-cli@latest build -p android --profile production`.
+
+## Deploy the AI test function (Supabase Edge Function)
+
+```bash
+npx supabase secrets set --env-file <file with GROQ_API_KEY=...> --remote=<project-ref> --yes
+npx supabase functions deploy assess --remote=<project-ref> --use-api --yes
+node scripts/tests/assess.test.mjs         # database side (rolled back)
+npx deno run -A scripts/tests/assess-ai.ts # live generation + grading against Groq
+```
 
 ## Deploy the websites (Vercel)
 
@@ -170,7 +185,8 @@ Deploy each folder with `vercel deploy --prod`. Scan the build for secrets befor
 - **Push notifications:** add Firebase (`google-services.json`) and an Expo account. Until then, calls ring only while the app is open.
 - **Payments for cosmetics:** needs a Razorpay account.
 - **Legal review** of the Terms, Privacy Policy and Guidelines pages, and the Google OAuth branding page.
-- **Keys for upcoming features:** `ANTHROPIC_API_KEY` (AI-generated practice questions, admin-approved) and `JUDGE0_RAPIDAPI_KEY` (code runner). Both go in `.env.local` and stay server-side.
+- **AI tests:** `GROQ_API_KEY` lives in the `assess` Edge Function's secrets (and `.env.local` for local tests). The free Groq tier allows 8,000 tokens a minute per model, about one test a minute. Move to a paid Groq tier before launch.
+- **Code runner (later):** `JUDGE0_RAPIDAPI_KEY` goes in `.env.local` and stays server-side.
 
 ## Code layout
 
