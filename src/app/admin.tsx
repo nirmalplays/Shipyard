@@ -1,20 +1,22 @@
-// Admin console (docs/ui-motion-spec.md "Moderation toolkit"): report queue, member lookup, appeals, audit log.
-// Admins only, cloud only. Desktop: list + detail panes side by side; phone: list, then detail.
+// Shipyard admin console (admin website only, EXPO_PUBLIC_ADMIN_SITE=1). Operators run the platform from here:
+// members, content, reports and appeals, platform switches, announcements, notifications, ads, network bans, audit log.
+// Nothing in the console navigates into the member app; members and content open in the console's own drawers.
 import { router } from 'expo-router';
-import { Briefcase, ChevronLeft, ExternalLink, Flag, Gavel, ScrollText, Search, ShieldCheck, Users } from 'lucide-react-native';
-import React, { useCallback, useEffect, useState } from 'react';
+import { ChevronLeft, Flag, Gavel, ScrollText, ShieldCheck } from 'lucide-react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ContentPage } from '../components/admin/ContentPage';
+import { ControlsPage, NotifyPage } from '../components/admin/ControlsPage';
+import { ConsoleNav, MemberLink, type Tab } from '../components/admin/kit';
+import { MemberDrawer, MembersPage } from '../components/admin/MembersPage';
 import { Button, Chip, Empty, Header, Icon, MonoLabel, Row, Screen, Tag, useWide } from '../components/ui';
 import {
   actionLabel,
   adminAppeals,
   adminAuditLog,
-  adminFindUsers,
   adminQueue,
   adminStats,
-  adminUserAction,
-  adminUserDetail,
   ago,
   decideAppeal,
   moderate,
@@ -24,21 +26,13 @@ import {
   type AuditEntry,
   type ModAction,
   type QueueItem,
-  type UserAction,
-  type UserDetail,
-  type UserHit,
 } from '../data/moderation';
-import { loadOpportunities, type Opportunity } from '../data/opportunities';
-import { adminGrantBadge, adminGrantCosmetic, adminGrantPro } from '../data/rewards';
+import { pickMedia, upload } from '../data/social';
 import { useMe, useStore } from '../data/store';
 import { ADMIN_SITE } from '../lib/site';
-import { pickMedia, upload } from '../data/social';
 import { supabase } from '../lib/supabase';
-import { OpportunityCard } from '../components/OpportunityCard';
 import { haptic } from '../theme/haptics';
 import { c, mono, radius, sig, type, weight } from '../theme/tokens';
-
-type Tab = 'overview' | 'announce' | 'ads' | 'reports' | 'opps' | 'users' | 'security' | 'appeals' | 'log';
 
 export default function Admin() {
   const { mode, auth } = useStore();
@@ -65,23 +59,41 @@ export default function Admin() {
 }
 
 const NAV: { group: string; items: { key: Tab; label: string; hint: string }[] }[] = [
-  { group: 'Monitor', items: [{ key: 'overview', label: 'Overview', hint: 'Platform health, growth and what needs attention.' }] },
+  { group: 'Monitor', items: [{ key: 'overview', label: 'Overview', hint: 'What needs you now, platform numbers and the last 14 days.' }] },
   {
-    group: 'Trust & Safety',
+    group: 'People',
     items: [
+      { key: 'members', label: 'Members', hint: 'Every account. Filter, sort, open a record to warn, mute, suspend, ban, reset a profile, change roles or delete.' },
       { key: 'reports', label: 'Reports queue', hint: 'Reported posts, messages, profiles and listings, grouped by item. Oldest first.' },
       { key: 'appeals', label: 'Appeals', hint: 'Members asking you to review a removal, strike or ban.' },
-      { key: 'users', label: 'Members', hint: 'Find anyone by name, @username or email. Warn, strike, suspend, ban, grant rewards, see their networks.' },
-      { key: 'security', label: 'Banned networks', hint: 'IP bans for spam rings and ban evasion.' },
-      { key: 'log', label: 'Audit log', hint: 'Every moderation action, who took it and why.' },
     ],
   },
   {
-    group: 'Content & growth',
+    group: 'Content',
     items: [
-      { key: 'opps', label: 'Opportunities review', hint: 'Job, gig and hackathon posts held by the scam rules or reports.' },
-      { key: 'announce', label: 'Announcements', hint: 'Pinned posts on everyone\u2019s Home, with an optional notification to all members.' },
+      { key: 'posts', label: 'Posts', hint: 'Every post. Pin, remove (restorable) or delete.' },
+      { key: 'comments', label: 'Comments', hint: 'Every comment. Remove or delete.' },
+      { key: 'stories', label: 'Stories', hint: 'Live photo and video stories. Delete anything that breaks the rules.' },
+      { key: 'pool', label: 'Pool chat', hint: 'The public chat everyone shares. Private DMs and groups are not shown unless reported.' },
+      { key: 'threads', label: 'Threads', hint: 'Topic communities. Clear descriptions or delete a Thread.' },
+      { key: 'pods', label: 'Learning Pods', hint: 'Public and private Pods, their mentors and size. Step down a mentor or close a Pod.' },
+      { key: 'opps', label: 'Jobs & hackathons', hint: 'Listings held by the scam rules come first. Approve, hide, verify the organisation or remove.' },
+    ],
+  },
+  {
+    group: 'Reach',
+    items: [
+      { key: 'announce', label: 'Announcements', hint: 'Pinned posts on everyone’s Home: hiring drives, hackathons, launches.' },
+      { key: 'notify', label: 'Notifications', hint: 'Send a notification to everyone, a stack, a city or one member.' },
       { key: 'ads', label: 'Sponsored & collab ads', hint: 'Campaigns shown in the feed, with targeting and live results.' },
+    ],
+  },
+  {
+    group: 'Platform',
+    items: [
+      { key: 'controls', label: 'Controls', hint: 'Switches for sign-ups, read-only mode, stories, calls and ads, plus the in-app banner.' },
+      { key: 'security', label: 'Banned networks', hint: 'IP bans for spam rings and ban evasion.' },
+      { key: 'log', label: 'Audit log', hint: 'Every admin action, who took it and why.' },
     ],
   },
 ];
@@ -91,10 +103,12 @@ function Console() {
   const { auth } = useStore();
   const me = useMe();
   const [tab, setTab] = useState<Tab>('overview');
+  const [member, setMember] = useState<string | null>(null);
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [review, setReview] = useState(0);
   const [statsTick, setStatsTick] = useState(0);
   const refreshStats = useCallback(() => setStatsTick((n) => n + 1), []);
+  const nav = useMemo(() => ({ go: setTab, openMember: setMember }), []);
 
   useEffect(() => {
     let alive = true;
@@ -112,37 +126,57 @@ function Console() {
   const page = (
     <>
       {tab === 'overview' ? <OverviewTab onOpen={setTab} stats={stats} /> : null}
-      {tab === 'announce' ? <AnnounceTab /> : null}
-      {tab === 'ads' ? <AdsTab /> : null}
-      {tab === 'security' ? <SecurityTab /> : null}
+      {tab === 'members' ? <MembersPage onOpen={setMember} /> : null}
       {tab === 'reports' ? <ReportsTab onChanged={refreshStats} /> : null}
-      {tab === 'opps' ? <OppReviewTab /> : null}
-      {tab === 'users' ? <UsersTab onChanged={refreshStats} /> : null}
       {tab === 'appeals' ? <AppealsTab onChanged={refreshStats} /> : null}
+      {tab === 'posts' ? <ContentPage key="post" kind="post" /> : null}
+      {tab === 'comments' ? <ContentPage key="comment" kind="comment" /> : null}
+      {tab === 'stories' ? <ContentPage key="story" kind="story" /> : null}
+      {tab === 'pool' ? <ContentPage key="pool" kind="pool" /> : null}
+      {tab === 'threads' ? <ContentPage key="thread" kind="thread" /> : null}
+      {tab === 'pods' ? <ContentPage key="pod" kind="pod" /> : null}
+      {tab === 'opps' ? <ContentPage key="opportunity" kind="opportunity" /> : null}
+      {tab === 'announce' ? <AnnounceTab /> : null}
+      {tab === 'notify' ? <NotifyPage /> : null}
+      {tab === 'ads' ? <AdsTab /> : null}
+      {tab === 'controls' ? <ControlsPage /> : null}
+      {tab === 'security' ? <SecurityTab /> : null}
       {tab === 'log' ? <LogTab /> : null}
     </>
+  );
+  const drawer = (
+    <MemberDrawer
+      userId={member}
+      onClose={() => {
+        setMember(null);
+        refreshStats();
+      }}
+    />
   );
 
   if (!wide) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top']}>
-        <View style={{ paddingHorizontal: 16, paddingTop: 8, gap: 10 }}>
-          <Header title="Shipyard admin" subtitle={current?.label} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
-            {NAV.flatMap((g) => g.items).map((t) => (
-              <Chip key={t.key} label={badge[t.key] ? `${t.label} · ${badge[t.key]}` : t.label} selected={tab === t.key} onPress={() => setTab(t.key)} />
-            ))}
-          </ScrollView>
-        </View>
-        <View style={{ flex: 1, paddingHorizontal: 16, paddingTop: 8 }}>{page}</View>
-      </SafeAreaView>
+      <ConsoleNav.Provider value={nav}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top']}>
+          <View style={{ paddingHorizontal: 16, paddingTop: 8, gap: 10 }}>
+            <Header title="Shipyard admin" subtitle={current?.label} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
+              {NAV.flatMap((g) => g.items).map((t) => (
+                <Chip key={t.key} label={badge[t.key] ? `${t.label} · ${badge[t.key]}` : t.label} selected={tab === t.key} onPress={() => setTab(t.key)} />
+              ))}
+            </ScrollView>
+          </View>
+          <View style={{ flex: 1, paddingHorizontal: 16, paddingTop: 8 }}>{page}</View>
+        </SafeAreaView>
+        {drawer}
+      </ConsoleNav.Provider>
     );
   }
 
   return (
-    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: c.s1 }}>
-      <View style={{ width: 256, backgroundColor: '#0B0A12', paddingVertical: 20, paddingHorizontal: 14, justifyContent: 'space-between' }}>
-        <View style={{ gap: 18 }}>
+    <ConsoleNav.Provider value={nav}>
+      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: c.s1 }}>
+        <ScrollView style={{ width: 240, flexGrow: 0, backgroundColor: '#0B0A12' }} contentContainerStyle={{ paddingVertical: 20, paddingHorizontal: 12, gap: 16, minHeight: '100%' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8 }}>
             <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: sig.violet, alignItems: 'center', justifyContent: 'center' }}>
               <Icon as={ShieldCheck} size={16} color="#FFFFFF" />
@@ -153,8 +187,8 @@ function Console() {
             </View>
           </View>
           {NAV.map((g) => (
-            <View key={g.group} style={{ gap: 2 }}>
-              <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.2, color: 'rgba(255,255,255,0.45)', paddingHorizontal: 10, marginBottom: 4 }}>{g.group.toUpperCase()}</Text>
+            <View key={g.group} style={{ gap: 1 }}>
+              <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.2, color: 'rgba(255,255,255,0.45)', paddingHorizontal: 10, marginBottom: 3 }}>{g.group.toUpperCase()}</Text>
               {g.items.map((it) => {
                 const on = tab === it.key;
                 const n = badge[it.key] ?? 0;
@@ -167,7 +201,7 @@ function Console() {
                     style={(st) => ({
                       flexDirection: 'row',
                       alignItems: 'center',
-                      height: 36,
+                      height: 32,
                       paddingHorizontal: 10,
                       borderRadius: 8,
                       backgroundColor: on ? 'rgba(255,255,255,0.12)' : (st as { hovered?: boolean }).hovered ? 'rgba(255,255,255,0.06)' : 'transparent',
@@ -184,31 +218,33 @@ function Console() {
               })}
             </View>
           ))}
-        </View>
-        <View style={{ gap: 6, paddingHorizontal: 8 }}>
-          <Text style={[type.caption, { color: 'rgba(255,255,255,0.8)' }]} numberOfLines={1}>
-            {me?.name ?? 'Admin'}
-          </Text>
-          <Pressable onPress={() => auth.signOut()} accessibilityRole="button">
-            <Text style={[type.caption, { color: 'rgba(255,255,255,0.55)' }]}>Sign out</Text>
-          </Pressable>
-        </View>
-      </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 28, paddingVertical: 16, backgroundColor: c.bg, borderBottomWidth: 0.5, borderBottomColor: c.bd }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ fontSize: 22, letterSpacing: -0.5, color: c.tx, ...weight(600) }}>{current?.label}</Text>
-            <Text style={[type.footnote, { color: c.sub }]} numberOfLines={1}>
-              {current?.hint}
+          <View style={{ flex: 1 }} />
+          <View style={{ gap: 6, paddingHorizontal: 8 }}>
+            <Text style={[type.caption, { color: 'rgba(255,255,255,0.8)' }]} numberOfLines={1}>
+              {me?.name ?? 'Admin'}
             </Text>
+            <Pressable onPress={() => auth.signOut()} accessibilityRole="button">
+              <Text style={[type.caption, { color: 'rgba(255,255,255,0.55)' }]}>Sign out</Text>
+            </Pressable>
           </View>
-          <Button title="Refresh" small variant="secondary" onPress={refreshStats} />
-        </View>
-        <View key={statsTick} style={{ flex: 1, paddingHorizontal: 28, paddingTop: 20, backgroundColor: c.s1 }}>
-          {page}
+        </ScrollView>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 28, paddingVertical: 14, backgroundColor: c.bg, borderBottomWidth: 0.5, borderBottomColor: c.bd }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontSize: 20, letterSpacing: -0.4, color: c.tx, ...weight(600) }}>{current?.label}</Text>
+              <Text style={[type.footnote, { color: c.sub }]} numberOfLines={1}>
+                {current?.hint}
+              </Text>
+            </View>
+            <Button title="Refresh" small variant="secondary" onPress={refreshStats} />
+          </View>
+          <View key={statsTick} style={{ flex: 1, paddingHorizontal: 28, paddingTop: 18, backgroundColor: c.s1 }}>
+            {page}
+          </View>
         </View>
       </View>
-    </View>
+      {drawer}
+    </ConsoleNav.Provider>
   );
 }
 
@@ -393,7 +429,6 @@ function ReportDetail({ item, now, onDone }: { item: QueueItem; now: number; onD
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hint = REPORT_ACTIONS.find((a) => a.key === action)?.hint;
-  const href = item.info.href;
 
   const submit = async () => {
     setBusy(true);
@@ -420,12 +455,7 @@ function ReportDetail({ item, now, onDone }: { item: QueueItem; now: number; onD
         </View>
         <Row style={{ flexWrap: 'wrap' }} gap={12}>
           {item.info.author ? (
-            <Pressable onPress={() => router.push(`/profile/${item.info.author}`)}>
-              <Text style={[type.footnote, { color: c.ac }]}>
-                By {item.author_name ?? 'unknown'}
-                {item.author_username ? ` @${item.author_username}` : ''}
-              </Text>
-            </Pressable>
+            <MemberLink id={item.info.author} name={item.author_name} username={item.author_username} />
           ) : (
             <Text style={[type.footnote, { color: c.sub }]}>Author unknown</Text>
           )}
@@ -436,12 +466,6 @@ function ReportDetail({ item, now, onDone }: { item: QueueItem; now: number; onD
           {item.removed ? <Tag label="Already removed" tone="grey" /> : null}
           {item.info.missing ? <Tag label="Deleted" tone="grey" /> : null}
           {item.target_type === 'opportunity' && item.info.status ? <Tag label={`Status: ${item.info.status}`} tone="outline" /> : null}
-          {href ? (
-            <Pressable onPress={() => router.push(href as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Icon as={ExternalLink} size={14} color={c.ac} />
-              <Text style={[type.footnote, { color: c.ac }]}>Open</Text>
-            </Pressable>
-          ) : null}
         </Row>
       </Panel>
 
@@ -485,209 +509,6 @@ function ReportDetail({ item, now, onDone }: { item: QueueItem; now: number; onD
           disabled={action !== 'dismiss' && reason.trim().length < 3}
           onPress={submit}
         />
-      </Panel>
-    </>
-  );
-}
-
-// ---------------------------------------------------------------- members
-const USER_ACTIONS: { key: UserAction; label: string; days?: boolean }[] = [
-  { key: 'warn', label: 'Warn' },
-  { key: 'strike', label: 'Strike' },
-  { key: 'mute', label: 'Mute', days: true },
-  { key: 'unmute', label: 'Unmute' },
-  { key: 'suspend', label: 'Suspend', days: true },
-  { key: 'unsuspend', label: 'Unsuspend' },
-  { key: 'ban', label: 'Ban' },
-  { key: 'unban', label: 'Unban' },
-  { key: 'make_pool_mod', label: 'Make Pool mod' },
-  { key: 'remove_pool_mod', label: 'Remove Pool mod' },
-];
-
-function UsersTab({ onChanged }: { onChanged: () => void }) {
-  const [q, setQ] = useState('');
-  const [hits, setHits] = useState<UserHit[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [sel, setSel] = useState<string | null>(null);
-
-  const search = async () => {
-    setError(null);
-    try {
-      setHits(await adminFindUsers(q));
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
-
-  const list = (
-    <>
-      <Row gap={8}>
-        <View style={{ flex: 1 }}>
-          <TextInput
-            value={q}
-            onChangeText={setQ}
-            onSubmitEditing={search}
-            placeholder="Name, @username, email or id"
-            placeholderTextColor={c.faint}
-            autoCapitalize="none"
-            style={[type.body, { color: c.tx, backgroundColor: c.s2, borderRadius: radius.input, paddingHorizontal: 12, paddingVertical: 10 }]}
-          />
-        </View>
-        <Button title="Search" icon={Search} small onPress={search} disabled={q.trim().length < 2} />
-      </Row>
-      <ErrorLine text={error} />
-      {hits === null ? (
-        <Text style={[type.footnote, { color: c.sub }]}>Search for a member to see strikes, history and actions.</Text>
-      ) : hits.length === 0 ? (
-        <Empty title="No members found" />
-      ) : (
-        hits.map((u) => (
-          <ListItem key={u.id} selected={sel === u.id} onPress={() => setSel(u.id)}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <Text style={[type.bodyMedium, { color: c.tx }]} numberOfLines={1}>
-                {u.name} <Text style={{ color: c.sub }}>@{u.username}{u.email ? ` · ${u.email}` : ''}</Text>
-              </Text>
-              <Row gap={4}>
-                {u.is_admin ? <Tag label="Admin" mono /> : null}
-                {u.is_pool_mod ? <Tag label="Pool mod" mono /> : null}
-                {u.banned ? <Tag label="Banned" tone="orange" /> : null}
-              </Row>
-            </Row>
-            <Text style={[type.caption, { color: c.sub }]}>
-              {u.rep} Rep · {u.strikes} active strike{u.strikes === 1 ? '' : 's'}
-            </Text>
-          </ListItem>
-        ))
-      )}
-    </>
-  );
-  return (
-    <Panes
-      hasSelection={!!sel}
-      onBack={() => setSel(null)}
-      list={list}
-      detail={sel ? <UserPanel key={sel} userId={sel} onChanged={() => { onChanged(); search(); }} /> : <Empty icon={Users} title="Member lookup" body="Search, then pick a member." />}
-    />
-  );
-}
-
-function UserPanel({ userId, onChanged }: { userId: string; onChanged: () => void }) {
-  const { showToast } = useStore();
-  const [d, setD] = useState<UserDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [action, setAction] = useState<UserAction>('warn');
-  const [reason, setReason] = useState('');
-  const [days, setDays] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [tick, setTick] = useState(0);
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    let alive = true;
-    adminUserDetail(userId)
-      .then((x) => {
-        if (!alive) return;
-        setD(x);
-        setNow(Date.now());
-      })
-      .catch((e: Error) => alive && setError(e.message));
-    return () => {
-      alive = false;
-    };
-  }, [userId, tick]);
-
-  if (!d) return error ? <ErrorLine text={error} /> : <Loading />;
-  const u = d.user;
-  const meta = USER_ACTIONS.find((a) => a.key === action);
-  const submit = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await adminUserAction(u.id, action, reason.trim(), meta?.days && days ? Number(days) : undefined);
-      haptic('success');
-      showToast(res.strike_level ? `Strike ${res.strike_level} of 4 applied.` : 'Done. Logged to the audit log.');
-      setReason('');
-      setTick((n) => n + 1);
-      onChanged();
-    } catch (e) {
-      haptic('warning');
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const sanctions = [
-    u.banned ? 'Banned' : null,
-    u.suspended_until && new Date(u.suspended_until).getTime() > now ? `Suspended until ${new Date(u.suspended_until).toLocaleString()}` : null,
-    u.muted_until && new Date(u.muted_until).getTime() > now ? `Muted until ${new Date(u.muted_until).toLocaleString()}` : null,
-  ].filter(Boolean);
-
-  return (
-    <>
-      <Panel>
-        <Pressable onPress={() => router.push(`/profile/${u.id}`)}>
-          <Text style={[type.title2, { color: c.tx }]}>{u.name}</Text>
-          <Text style={[type.footnote, { color: c.ac }]}>@{u.username}</Text>
-        </Pressable>
-        {u.bio ? <Text style={[type.callout, { color: c.sub }]}>{u.bio}</Text> : null}
-        <Text style={[type.footnote, { color: c.sub }]}>
-          {u.rep} Rep · joined {ago(u.created_at, now)} · last seen {u.last_seen_at ? ago(u.last_seen_at, now) : 'never'} · {d.reports_against} reports against · {d.reports_filed} filed
-        </Text>
-        <Row style={{ flexWrap: 'wrap' }} gap={6}>
-          {u.is_admin ? <Tag label="Admin" mono /> : null}
-          {u.is_pool_mod ? <Tag label="Pool mod" mono /> : null}
-          {sanctions.length ? sanctions.map((s) => <Tag key={s!} label={s!} tone="orange" />) : <Tag label="In good standing" tone="green" />}
-        </Row>
-      </Panel>
-
-      <Panel title="Act on this account">
-        <Row style={{ flexWrap: 'wrap' }} gap={8}>
-          {USER_ACTIONS.map((a) => (
-            <Chip key={a.key} label={a.label} selected={action === a.key} onPress={() => setAction(a.key)} />
-          ))}
-        </Row>
-        <Text style={[type.footnote, { color: c.sub }]}>
-          {action === 'strike' ? `Next strike: ${Math.min(4, d.strikes.filter((s) => !s.reversed).length + 1)} of 4 (1 warning, 2 = 24 h mute, 3 = 7-day suspension, 4 = ban).` : 'The member is notified with your reason.'}
-        </Text>
-        <Field value={reason} onChangeText={setReason} placeholder="Reason" />
-        {meta?.days ? <Field value={days} onChangeText={(t) => setDays(t.replace(/[^0-9]/g, ''))} placeholder={action === 'mute' ? 'Days (default 1)' : 'Days (default 7)'} keyboardType="number-pad" /> : null}
-        <ErrorLine text={error} />
-        <Button title={`Apply: ${meta?.label}`} variant={action === 'ban' || action === 'suspend' ? 'danger' : 'primary'} loading={busy} disabled={reason.trim().length < 3} onPress={submit} />
-      </Panel>
-
-      <RewardsPanel userId={u.id} />
-      <IpPanel userId={u.id} />
-
-      <Panel title={`Strikes (${d.strikes.length})`}>
-        {d.strikes.length === 0 ? <Text style={[type.footnote, { color: c.sub }]}>No strikes.</Text> : null}
-        {d.strikes.map((s) => (
-          <Row key={s.id} style={{ justifyContent: 'space-between' }}>
-            <Text style={[type.footnote, { color: s.reversed ? c.faint : c.tx, flex: 1, textDecorationLine: s.reversed ? 'line-through' : 'none' }]} numberOfLines={2}>
-              Strike {s.level}: {s.reason}
-            </Text>
-            <Text style={[type.caption, { color: c.sub }]}>{ago(s.created_at, now)}</Text>
-          </Row>
-        ))}
-      </Panel>
-
-      <Panel title="History">
-        {d.actions.length === 0 ? <Text style={[type.footnote, { color: c.sub }]}>No moderation history.</Text> : null}
-        {d.actions.map((a) => (
-          <View key={a.id} style={{ gap: 2 }}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <Text style={[type.footnote, { color: c.tx, ...weight(500) }]}>
-                {actionLabel(a.action)}
-                {a.scope !== 'platform' ? ` · ${a.scope}` : ''}
-                {a.reversed_at ? ' · reversed' : ''}
-              </Text>
-              <Text style={[type.caption, { color: c.sub }]}>{ago(a.created_at, now)}</Text>
-            </Row>
-            <Text style={[type.caption, { color: c.sub }]}>
-              {a.reason || 'No reason'} · by {a.actor_name ?? 'system'}
-              {sanctionLabel(a.sanction, a.sanction_until, a.strike_level) ? ` · ${sanctionLabel(a.sanction, a.sanction_until, a.strike_level)}` : ''}
-            </Text>
-          </View>
-        ))}
       </Panel>
     </>
   );
@@ -797,11 +618,8 @@ function AppealDetail({ a, now, onDone }: { a: AdminAppeal; now: number; onDone:
   return (
     <>
       <Panel title="Appeal">
-        <Pressable onPress={() => router.push(`/profile/${a.user_id}`)}>
-          <Text style={[type.headline, { color: c.tx }]}>
-            {a.user_name ?? 'Member'} <Text style={{ color: c.ac }}>@{a.username}</Text>
-          </Text>
-        </Pressable>
+        <MemberLink id={a.user_id} name={a.user_name} username={a.username} />
+
         <Text style={[type.body, { color: c.tx }]}>{a.text}</Text>
         <Text style={[type.caption, { color: c.sub }]}>Filed {ago(a.created_at, now)}</Text>
       </Panel>
@@ -923,9 +741,8 @@ function LogTab() {
               </Text>
             ) : null}
             {item.target_user ? (
-              <Pressable onPress={() => router.push(`/profile/${item.target_user}`)}>
-                <Text style={[type.footnote, { color: c.ac }]}>Open member profile</Text>
-              </Pressable>
+              <MemberLink id={item.target_user} name={item.target_name ? `Open ${item.target_name}'s record` : 'Open member record'} />
+
             ) : null}
           </Panel>
         ) : (
@@ -936,33 +753,6 @@ function LogTab() {
   );
 }
 
-/** Opportunities held for review (risk flags or reports). Approve / hide / remove from the opportunity page. */
-function OppReviewTab() {
-  const [items, setItems] = useState<Opportunity[] | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [now] = useState(() => Date.now());
-  useEffect(() => {
-    let alive = true;
-    loadOpportunities({ scope: 'review' })
-      .then((r) => alive && setItems(r))
-      .catch((e) => alive && setErr(e instanceof Error ? e.message : String(e)));
-    return () => {
-      alive = false;
-    };
-  }, []);
-  if (err) return <ErrorLine text={err} />;
-  if (!items) return <Loading />;
-  if (!items.length) return <Empty icon={Briefcase} title="Nothing to review" body="Posts flagged by the scam rules or hidden by reports show up here." />;
-  return (
-    <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 40 }}>
-      {items.map((o) => (
-        <Pressable key={o.id} onPress={() => router.push(`/opportunities/${o.id}` as never)}>
-          <OpportunityCard o={o} now={now} />
-        </Pressable>
-      ))}
-    </ScrollView>
-  );
-}
 // ---------------------------------------------------------------- Overview
 type Overview = Record<string, number>;
 const OVERVIEW: [string, string][] = [
@@ -1006,7 +796,7 @@ function OverviewTab({ onOpen, stats }: { onOpen: (t: Tab) => void; stats: Admin
     { label: 'Oldest report waiting', value: stats?.oldest_open ? ago(stats.oldest_open, now) : 'none', tone: c.tx, tab: 'reports' },
     { label: 'Open appeals', value: String(stats?.open_appeals ?? 0), tone: (stats?.open_appeals ?? 0) ? sig.violet : c.tx, tab: 'appeals' },
     { label: 'Opportunities to review', value: String(o.opportunities_review ?? 0), tone: (o.opportunities_review ?? 0) ? '#F59E0B' : c.tx, tab: 'opps' },
-    { label: 'Banned / suspended', value: `${stats?.banned ?? 0} / ${stats?.suspended ?? 0}`, tone: c.tx, tab: 'users' },
+    { label: 'Banned / suspended', value: `${stats?.banned ?? 0} / ${stats?.suspended ?? 0}`, tone: c.tx, tab: 'members' },
     { label: 'Actions this week', value: String(stats?.actions_week ?? 0), tone: c.tx, tab: 'log' },
   ];
   const card = { padding: 16, borderRadius: 14, borderWidth: 0.5, borderColor: c.bd, backgroundColor: c.bg } as const;
@@ -1035,9 +825,11 @@ function OverviewTab({ onOpen, stats }: { onOpen: (t: Tab) => void; stats: Admin
   const actions: { label: string; onPress: () => void }[] = [
     { label: 'Post an announcement', onPress: () => onOpen('announce') },
     { label: 'Run a sponsored or collab ad', onPress: () => onOpen('ads') },
-    { label: 'Post a job, gig or hackathon', onPress: () => router.push('/opportunities/new') },
-    { label: 'Find a member', onPress: () => onOpen('users') },
-    { label: 'Ambassador applications', onPress: () => router.push('/ambassadors') },
+    { label: 'Post a job, internship or hackathon listing', onPress: () => router.push('/opportunities/new') },
+    { label: 'Review listings', onPress: () => onOpen('opps') },
+    { label: 'Platform switches and banner', onPress: () => onOpen('controls') },
+    { label: 'Send a notification', onPress: () => onOpen('notify') },
+    { label: 'Find a member', onPress: () => onOpen('members') },
   ];
   return (
     <ScrollView contentContainerStyle={{ gap: 18, paddingBottom: 40 }}>
@@ -1125,6 +917,14 @@ function AnnounceTab() {
     if (error) showToast(error.message);
     else setTick((n) => n + 1);
   };
+  const withdraw = async (a: Ann) => {
+    const { error } = await supabase.rpc('admin_content_action', { p_kind: 'post', p_id: a.id, p_action: 'delete', p_reason: 'Announcement withdrawn' });
+    if (error) showToast(error.message);
+    else {
+      showToast('Announcement deleted.');
+      setTick((n) => n + 1);
+    }
+  };
   return (
     <ScrollView contentContainerStyle={{ gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <Panel title="New announcement">
@@ -1145,7 +945,7 @@ function AnnounceTab() {
         </Row>
         <ErrorLine text={err} />
         <Button title="Publish" loading={busy} disabled={title.trim().length < 4} onPress={publish} />
-        <Button title="Post a job, gig or hackathon listing instead" variant="secondary" small onPress={() => router.push('/opportunities/new')} />
+        <Button title="Post a job, internship or hackathon listing (with apply tracking) instead" variant="secondary" small onPress={() => router.push('/opportunities/new')} />
       </Panel>
       <Panel title="Published">
         {!list ? <Loading /> : null}
@@ -1159,57 +959,13 @@ function AnnounceTab() {
               <Text style={[type.caption, { color: c.sub }]}>{ago(a.created_at, now)}</Text>
             </Row>
             <Row gap={8}>
-              <Button title="Open" small variant="secondary" onPress={() => router.push(`/post/${a.id}`)} />
+              <Button title="Delete" small variant="danger" onPress={() => withdraw(a)} />
               <Button title={a.pinned ? 'Unpin' : 'Pin again'} small variant="secondary" onPress={() => pin(a)} />
             </Row>
           </View>
         ))}
       </Panel>
     </ScrollView>
-  );
-}
-
-// ---------------------------------------------------------------- rewards for one member
-function RewardsPanel({ userId }: { userId: string }) {
-  const { showToast } = useStore();
-  const [badges, setBadges] = useState<{ id: string; name: string }[]>([]);
-  const [items, setItems] = useState<{ id: string; name: string; type: string; unlock_kind: string }[]>([]);
-  const [showAll, setShowAll] = useState(false);
-  useEffect(() => {
-    supabase.from('badges_catalog').select('id, name').order('name').then(({ data }) => setBadges((data as { id: string; name: string }[]) ?? []));
-    supabase.from('cosmetics').select('id, name, type, unlock_kind').order('sort').then(({ data }) => setItems((data as { id: string; name: string; type: string; unlock_kind: string }[]) ?? []));
-  }, []);
-  const run = async (label: string, fn: () => Promise<unknown>) => {
-    try {
-      await fn();
-      haptic('success');
-      showToast(`${label}. They were notified.`);
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : String(e));
-    }
-  };
-  const certified = items.filter((x) => x.unlock_kind === 'admin');
-  const shown = showAll ? items.filter((x) => x.unlock_kind !== 'default') : certified;
-  return (
-    <Panel title="Rewards">
-      <Text style={[type.footnote, { color: c.sub }]}>Certified items and badges can only come from the Shipyard team. Everything is logged.</Text>
-      <MonoLabel>Grant a badge</MonoLabel>
-      <Row style={{ flexWrap: 'wrap' }} gap={6}>
-        {badges.map((b) => (
-          <Chip key={b.id} label={b.name} onPress={() => run(`Badge "${b.name}" granted`, () => adminGrantBadge(userId, b.id))} />
-        ))}
-      </Row>
-      <MonoLabel>{showAll ? 'Grant any item' : 'Grant a certified item'}</MonoLabel>
-      <Row style={{ flexWrap: 'wrap' }} gap={6}>
-        {shown.map((x) => (
-          <Chip key={x.id} label={`${x.name} · ${x.type.replace('_', ' ')}`} onPress={() => run(`"${x.name}" granted`, () => adminGrantCosmetic(userId, x.id))} />
-        ))}
-      </Row>
-      <Row gap={8}>
-        <Button title={showAll ? 'Show certified only' : 'Show every item'} small variant="secondary" onPress={() => setShowAll(!showAll)} />
-        <Button title="Grant Pro for 30 days" small variant="secondary" onPress={() => run('Pro granted for 30 days', () => adminGrantPro(userId, 30, 'Granted by the Shipyard team'))} />
-      </Row>
-    </Panel>
   );
 }
 
@@ -1394,43 +1150,3 @@ function SecurityTab() {
   );
 }
 
-type MemberIp = { ip: string; first_seen: string; last_seen: string; hits: number; banned: boolean; shared_with: number };
-function IpPanel({ userId }: { userId: string }) {
-  const { showToast } = useStore();
-  const [ips, setIps] = useState<MemberIp[] | null>(null);
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    supabase.rpc('admin_member_ips', { p_user: userId }).then(({ data }) => alive && setIps((data as MemberIp[]) ?? []));
-    return () => {
-      alive = false;
-    };
-  }, [userId, tick]);
-  const toggle = async (x: MemberIp) => {
-    const { error } = x.banned
-      ? await supabase.rpc('admin_unban_ip', { p_ip: x.ip })
-      : await supabase.rpc('admin_ban_ip', { p_ip: x.ip, p_reason: 'Banned from a member review', p_days: null });
-    if (error) showToast(error.message);
-    else {
-      haptic('success');
-      setTick((n) => n + 1);
-    }
-  };
-  return (
-    <Panel title="Networks (IP addresses)">
-      {!ips ? <Loading /> : null}
-      {ips && !ips.length ? <Text style={[type.footnote, { color: c.sub }]}>No IPs recorded yet (recorded when they post or message).</Text> : null}
-      {ips?.map((x) => (
-        <Row key={x.ip} style={{ justifyContent: 'space-between', paddingVertical: 4 }}>
-          <View style={{ flex: 1 }}>
-            <Text style={[type.callout, { color: c.tx, fontFamily: mono }]}>{x.ip}</Text>
-            <Text style={[type.caption, { color: c.sub }]}>
-              {x.hits} uses · last {new Date(x.last_seen).toLocaleString()} · shared with {x.shared_with} other member{x.shared_with === 1 ? '' : 's'}
-            </Text>
-          </View>
-          <Button title={x.banned ? 'Unban IP' : 'Ban IP'} small variant={x.banned ? 'secondary' : 'danger'} onPress={() => toggle(x)} />
-        </Row>
-      ))}
-    </Panel>
-  );
-}

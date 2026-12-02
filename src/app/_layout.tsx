@@ -5,7 +5,7 @@ import { Geist_600SemiBold } from '@expo-google-fonts/geist/600SemiBold';
 import { GeistMono_400Regular } from '@expo-google-fonts/geist-mono/400Regular';
 import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif/400Regular_Italic';
 import { useFonts } from 'expo-font';
-import { router, Stack } from 'expo-router';
+import { router, Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef } from 'react';
 import { ActivityIndicator, View } from 'react-native';
@@ -14,6 +14,7 @@ import { IncomingCalls } from '../components/call/IncomingCalls';
 import { Confetti } from '../components/Confetti';
 import { ConsentGate } from '../components/ConsentGate';
 import { Sidebar } from '../components/NavBar';
+import { PlatformBanner } from '../components/PlatformBanner';
 import { Toast } from '../components/Toast';
 import { useWide } from '../components/ui';
 import { StoreProvider, useStore } from '../data/store';
@@ -66,6 +67,8 @@ const APP_SCREENS = [
 ];
 
 const PUBLIC_PATHS = ['/welcome', '/privacy', '/terms', '/guidelines', '/auth-callback'];
+/** Pages the admin website may show besides /admin (posting a listing uses the shared form). */
+const ADMIN_SITE_PAGES = ['/opportunities/new'];
 
 function Gate() {
   const { state, mode } = useStore();
@@ -87,6 +90,13 @@ function Gate() {
     if (openedLegalPage || deepLinkIntoApp) return;
     router.replace(target);
   }, [status]);
+  // The admin website is only the console: any member-app page (feed, profiles, chats...) bounces back to /admin.
+  const pathname = usePathname();
+  useEffect(() => {
+    if (!ADMIN_SITE || status !== 'in') return;
+    if (pathname === '/admin' || ADMIN_SITE_PAGES.includes(pathname) || PUBLIC_PATHS.includes(pathname)) return;
+    router.replace('/admin');
+  }, [pathname, status]);
   if (mode === 'loading') {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>
@@ -134,6 +144,7 @@ function Gate() {
   );
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {mode === 'cloud' && !ADMIN_SITE ? <PlatformBanner /> : null}
       {/* Desktop: persistent left sidebar beside every signed-in page (Web.dc.html). */}
       {wide && onboarded && !ADMIN_SITE ? (
         <View style={{ flex: 1, flexDirection: 'row' }}>
