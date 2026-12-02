@@ -507,9 +507,21 @@ function Particle({ i, art, width, height }: { i: number; art: CosmeticArt; widt
 }
 
 /** Animated overlay for a profile header (Discord "profile effect"). Hidden when reduce-motion is on. */
-export function ProfileEffect({ art, width, height }: { art?: CosmeticArt | null; width: number; height: number }) {
+export function ProfileEffect({ art, width, height, live = true }: { art?: CosmeticArt | null; width: number; height: number; live?: boolean }) {
   const reduced = useReducedMotion();
-  if (!art || reduced || width <= 0) return null;
+  if (!art || width <= 0) return null;
+  if (art.fx && !live) {
+    // Static stand-in (Customize tiles): a scatter of glowing dots in the effect's colours.
+    const [a, b] = fxColors(art.colors);
+    return (
+      <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
+        {Array.from({ length: 16 }, (_, i) => (
+          <Circle key={i} cx={rnd(i + 3) * width} cy={rnd(i + 41) * height} r={1 + rnd(i + 9) * 2.4} fill={i % 2 ? a : b} opacity={0.5 + rnd(i + 5) * 0.5} />
+        ))}
+      </Svg>
+    );
+  }
+  if (reduced) return null;
   if (art.fx) {
     return (
       <View style={{ position: 'absolute', left: 0, top: 0, width, height, overflow: 'hidden' }} pointerEvents="none">

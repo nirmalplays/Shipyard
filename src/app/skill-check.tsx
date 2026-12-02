@@ -115,7 +115,16 @@ export default function SkillCheck() {
     setPhase('grading');
     setErr(null);
     try {
-      const r = await submitAssessment(test.session_id, answers);
+      // Grading can be briefly rate-limited: the server keeps the attempt open, so retry a few times before giving up.
+      let r: AssessResult | null = null;
+      for (let attempt = 0; !r; attempt++) {
+        try {
+          r = await submitAssessment(test.session_id, answers);
+        } catch (e) {
+          if (attempt >= 3 || !/busy/i.test(e instanceof Error ? e.message : '')) throw e;
+          await new Promise((res) => setTimeout(res, 15_000));
+        }
+      }
       setResult(r);
       setPhase('result');
       winPattern();

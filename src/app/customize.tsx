@@ -3,9 +3,9 @@
 import { router } from 'expo-router';
 import { Award, Check, ChevronLeft, Lock } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AvatarWithFrame, BannerStrip, inkOn, nameColour, ProfileCover, ProfileEffect, ProTag, RankPill, styledName } from '../components/Flair';
+import { AvatarWithFrame, BannerStrip, DisplayName, plateInk, ProfileCover, ProfileEffect, ProTag, RankPill, styledName } from '../components/Flair';
 import { RightRail } from '../components/RightRail';
 import { AccentTitle, Button, Empty, Icon, MonoLabel, useWide } from '../components/ui';
 import { Cosmetic, CosmeticType, equipCosmetic, invalidateFlair, loadMyCosmetics, loadRewardProfile, RewardProfile } from '../data/rewards';
@@ -49,13 +49,26 @@ export default function Customize() {
   }, [mode, load]);
 
   const equipped = (t: CosmeticType) => items?.find((x) => x.type === t && x.equipped) ?? null;
-  const cover = equipped('profile_cover');
-  const frame = equipped('avatar_frame');
-  const banner = equipped('name_banner');
-  const colour = equipped('name_colour');
-  const title = equipped('title');
-  const font = equipped('name_font');
-  const effect = equipped('profile_effect');
+  // Try-on: tapping any item (owned or not) previews it on the card; Equip makes it stick.
+  const [trying, setTrying] = useState<Partial<Record<CosmeticType, Cosmetic | null>>>({});
+  const [focus, setFocus] = useState<{ type: CosmeticType; item: Cosmetic | null } | null>(null);
+  const shown = (t: CosmeticType) => (t in trying ? (trying[t] ?? null) : equipped(t));
+  const tryOn = (t: CosmeticType, item: Cosmetic | null) => {
+    haptic('tick');
+    setTrying((x) => ({ ...x, [t]: item }));
+    setFocus({ type: t, item });
+  };
+  const resetTry = () => {
+    setTrying({});
+    setFocus(null);
+  };
+  const cover = shown('profile_cover');
+  const frame = shown('avatar_frame');
+  const banner = shown('name_banner');
+  const colour = shown('name_colour');
+  const title = shown('title');
+  const font = shown('name_font');
+  const effect = shown('profile_effect');
   const [bannerColor, setBannerColor] = useState<string | null>(null);
   const [previewW, setPreviewW] = useState(0);
   useEffect(() => {
@@ -93,6 +106,12 @@ export default function Customize() {
     try {
       await equipCosmetic(t, item?.id ?? null, me.id);
       haptic('success');
+      setTrying((x) => {
+        const n = { ...x };
+        delete n[t];
+        return n;
+      });
+      setFocus(null);
     } catch (e) {
       setItems(prev);
       haptic('error');
@@ -102,21 +121,16 @@ export default function Customize() {
     }
   };
 
-  const styled = styledName(me.name, font?.art);
-  const nameText = (
-    <Text style={[type.title2, weight(500), styled.style, { color: banner ? inkOn(banner.art.hex ?? banner.art.color) : colour?.art.hex ?? nameColour(colour?.art.color) }]} numberOfLines={1}>
-      {styled.text}
-    </Text>
-  );
+  const nameText = <DisplayName name={me.name} colour={colour?.art} font={font?.art} banner={banner?.art} textStyle={[type.title2, weight(500)]} live />;
   const preview = (
     <View onLayout={(e) => setPreviewW(e.nativeEvent.layout.width)} style={{ borderRadius: 22, overflow: 'hidden', borderWidth: 0.5, borderColor: c.bd, backgroundColor: c.s1 }}>
-      <ProfileCover art={cover?.art} height={110} bannerColor={bannerColor} />
+      <ProfileCover art={cover?.art} height={110} bannerColor={bannerColor} live />
       <View style={{ paddingHorizontal: 16, paddingBottom: 16, marginTop: -34 }}>
         <View style={{ alignSelf: 'flex-start', borderRadius: 26, backgroundColor: c.s1, padding: 2 }}>
-          <AvatarWithFrame userId={me.id} name={me.name} size={72} square frame={frame?.art ?? null} />
+          <AvatarWithFrame userId={me.id} name={me.name} size={72} square frame={frame?.art ?? null} live />
         </View>
         <View style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          {banner ? <BannerStrip art={banner.art}>{nameText}</BannerStrip> : nameText}
+          {nameText}
           {rp ? <RankPill rank={rp.rank} /> : null}
           {rp?.pro ? <ProTag /> : null}
         </View>
@@ -153,8 +167,33 @@ export default function Customize() {
         <Text style={[type.footnote, { color: c.sub, marginTop: 20 }]}>Loading…</Text>
       ) : (
         <View style={wide ? { flexDirection: 'row', gap: 28, alignItems: 'flex-start', marginTop: 16 } : { marginTop: 16 }}>
-          <View style={wide ? { width: 340 } : undefined}>
+          <View style={wide ? ({ width: 340, position: Platform.OS === 'web' ? 'sticky' : 'relative', top: 12, zIndex: 2 } as unknown as ViewStyle) : undefined}>
             {preview}
+            {focus ? (
+              <View style={{ marginTop: 10, borderRadius: 16, padding: 12, gap: 8, backgroundColor: c.s1, borderWidth: 0.5, borderColor: focus.item && !focus.item.owned ? c.bd : c.ac }}>
+                <Text style={[type.callout, weight(500), { color: c.tx }]}>
+                  {focus.item ? `Trying on ${focus.item.name}` : `Previewing no ${SLOTS.find((x) => x.type === focus.type)?.label.toLowerCase()}`}
+                </Text>
+                {focus.item?.description ? <Text style={[type.footnote, { color: c.sub }]}>{focus.item.description}</Text> : null}
+                {focus.item && !focus.item.owned ? <InfoRow icon={Lock} text={`Locked · ${focus.item.unlockText}`} /> : null}
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {!focus.item || focus.item.owned ? (
+                    <Button
+                      title={focus.item?.equipped ? 'Equipped' : 'Equip'}
+                      small
+                      disabled={!!focus.item?.equipped}
+                      loading={busy === `${focus.type}:${focus.item?.id ?? 'none'}`}
+                      onPress={() => equip(focus.type, focus.item)}
+                    />
+                  ) : (
+                    <Button title="How to unlock" small variant="secondary" onPress={() => router.push('/badges')} />
+                  )}
+                  <Button title="Reset preview" small variant="secondary" onPress={resetTry} />
+                </View>
+              </View>
+            ) : (
+              <Text style={[type.caption, { color: c.sub, marginTop: 10 }]}>Tap anything below to try it on, even locked items.</Text>
+            )}
             {rp ? (
               <Text style={[type.caption, { color: c.sub, marginTop: 10 }]}>
                 {rp.pro ? 'Pro is active (granted for mentoring, ambassador tiers or by the team). ' : ''}
@@ -181,13 +220,13 @@ export default function Customize() {
                   <MonoLabel>{slot.label}</MonoLabel>
                   <Text style={[type.caption, { color: c.sub, marginTop: 2, marginBottom: 10 }]}>{slot.hint}</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-                    <Option selected={!cur} locked={false} label="None" busy={busy === `${slot.type}:none`} onPress={() => equip(slot.type, null)}>
+                    <Option selected={!cur} trying={focus?.type === slot.type && !focus.item} locked={false} label="None" onPress={() => tryOn(slot.type, null)}>
                       <View style={{ height: 44, alignItems: 'center', justifyContent: 'center' }}>
                         <Text style={[type.caption, { color: c.sub }]}>Off</Text>
                       </View>
                     </Option>
                     {list.map((x) => (
-                      <Option key={x.id} selected={x.equipped} locked={!x.owned} label={x.name} animated={!!x.art.animated} sub={x.owned ? (x.unlockKind === 'admin' ? 'Certified' : undefined) : x.unlockText} busy={busy === `${slot.type}:${x.id}`} onPress={() => equip(slot.type, x)}>
+                      <Option key={x.id} selected={x.equipped} trying={focus?.item?.id === x.id} locked={!x.owned} label={x.name} animated={!!x.art.animated || !!x.art.fx} sub={x.owned ? (x.unlockKind === 'admin' ? 'Certified' : undefined) : x.unlockText} onPress={() => tryOn(slot.type, x)}>
                         <Swatch item={x} name={me.name} userId={me.id} />
                       </Option>
                     ))}
@@ -215,17 +254,26 @@ export default function Customize() {
   );
 }
 
-function Option({ selected, locked, label, sub, busy, animated, onPress, children }: { selected: boolean; locked: boolean; label: string; sub?: string; busy?: boolean; animated?: boolean; onPress: () => void; children: React.ReactNode }) {
+function InfoRow({ icon, text }: { icon: typeof Lock; text: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <Icon as={icon} size={13} color={c.sub} />
+      <Text style={[type.footnote, { color: c.sub, flex: 1 }]}>{text}</Text>
+    </View>
+  );
+}
+
+function Option({ selected, trying, locked, label, sub, busy, animated, onPress, children }: { selected: boolean; trying?: boolean; locked: boolean; label: string; sub?: string; busy?: boolean; animated?: boolean; onPress: () => void; children: React.ReactNode }) {
   return (
     <Pressable
       onPress={onPress}
       disabled={busy}
-      style={{ width: 140, borderRadius: 16, borderWidth: selected ? 1.5 : 0.5, borderColor: selected ? c.ac : c.bd, backgroundColor: c.s1, padding: 8, opacity: busy ? 0.6 : 1 }}
+      style={{ width: 140, borderRadius: 16, borderWidth: selected || trying ? 1.5 : 0.5, borderColor: trying ? c.tx : selected ? c.ac : c.bd, borderStyle: trying && !selected ? 'dashed' : 'solid', backgroundColor: c.s1, padding: 8, opacity: busy ? 0.6 : 1 }}
       accessibilityRole="button"
       accessibilityState={{ selected, disabled: locked }}
       accessibilityLabel={`${label}${locked ? `. Locked. ${sub ?? ''}` : selected ? '. Equipped' : ''}`}
     >
-      <View style={{ opacity: locked ? 0.35 : 1 }}>{children}</View>
+      <View style={{ opacity: locked ? 0.55 : 1 }}>{children}</View>
       {animated ? <Text style={{ position: 'absolute', top: 10, right: 10, fontFamily: mono, fontSize: 8, letterSpacing: 1, color: '#FFFFFF', backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 4, borderRadius: 4, overflow: 'hidden' }}>ANIMATED</Text> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}>
         {locked ? <Icon as={Lock} size={12} color={c.faint} /> : selected ? <Icon as={Check} size={12} color={c.ac} /> : null}
@@ -256,7 +304,7 @@ function Swatch({ item, name, userId }: { item: Cosmetic; name: string; userId: 
       return (
         <View style={{ height: 44, justifyContent: 'center' }}>
           <BannerStrip art={item.art}>
-            <Text style={[type.footnote, weight(500), { color: inkOn(item.art.color) }]} numberOfLines={1}>
+            <Text style={[type.footnote, weight(500), { color: plateInk(item.art) }]} numberOfLines={1}>
               {name.split(' ')[0]}
             </Text>
           </BannerStrip>
@@ -265,9 +313,7 @@ function Swatch({ item, name, userId }: { item: Cosmetic; name: string; userId: 
     case 'name_colour':
       return (
         <View style={{ height: 44, justifyContent: 'center' }}>
-          <Text style={[type.bodyMedium, { color: item.art.hex ?? nameColour(item.art.color) }]} numberOfLines={1}>
-            {name.split(' ')[0]}
-          </Text>
+          <DisplayName name={name.split(' ')[0]} colour={item.art} />
         </View>
       );
     case 'name_font': {
@@ -283,7 +329,7 @@ function Swatch({ item, name, userId }: { item: Cosmetic; name: string; userId: 
     case 'profile_effect':
       return (
         <View style={{ height: 44, borderRadius: 10, backgroundColor: '#0B0A12', overflow: 'hidden' }}>
-          <ProfileEffect art={item.art} width={122} height={44} />
+          <ProfileEffect art={item.art} width={122} height={44} live={false} />
         </View>
       );
     default:

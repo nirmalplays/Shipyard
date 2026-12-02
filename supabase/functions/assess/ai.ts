@@ -1,11 +1,15 @@
 // AI layer for the assess function: question generation, cleaning and rubric grading (Groq). No Supabase here, so it can be
 // tested on its own (scripts/tests/assess-ai.ts).
-// AI provider: Groq (gpt-oss-120b). Skipped when the key is missing (tests then come from the question bank).
-const PROVIDERS = [
-  { name: 'groq', url: 'https://api.groq.com/openai/v1/chat/completions', key: Deno.env.get('GROQ_API_KEY') ?? '', models: [Deno.env.get('GROQ_MODEL'), 'openai/gpt-oss-120b'] },
-]
-  .map((p) => ({ ...p, models: p.models.filter(Boolean) as string[] }))
-  .filter((p) => p.key);
+// AI provider: Groq. Skipped when the key is missing (tests then come from the question bank).
+// Each Groq model has its own per-minute token budget, so generation and grading use different models first and fall
+// back to each other.
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const GROQ_KEY = Deno.env.get('GROQ_API_KEY') ?? '';
+const MODELS = {
+  gen: [Deno.env.get('GROQ_MODEL') || 'openai/gpt-oss-120b', 'openai/gpt-oss-20b'],
+  grade: ['openai/gpt-oss-20b', 'openai/gpt-oss-120b'],
+};
+export type Task = keyof typeof MODELS;
 
 export type QType = 'mcq' | 'short' | 'code';
 export interface Q {
@@ -29,19 +33,29 @@ export const POINTS: Record<QType, number> = { mcq: 1, short: 2, code: 4 };
 
 
 // ---------------------------------------------------------------- AI (Groq)
-let good: { url: string; key: string; model: string } | null = null;
-async function call(url: string, key: string, model: string, system: string, user: string, temperature: number, strict = true): Promise<unknown> {
+class RateLimited extends Error {
+  constructor(public waitMs: number) {
+    super('rate limited');
+  }
+}
+function waitFor(r: Response, body: unknown) {
+  const h = r.headers.get('retry-after');
+  if (h && !Number.isNaN(Number(h))) return Number(h) * 1000;
+  const m = JSON.stringify(body).match(/try again in ([d.]+)(ms|s)/);
+  return m ? Number(m[1]) * (m[2] === 'ms' ? 1 : 1000) : 10_000;
+}
+async function call(model: string, system: string, user: string, temperature: number, maxTokens: number, strict = true): Promise<unknown> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 110_000);
   try {
-    const r = await fetch(url, {
+    const r = await fetch(GROQ_URL, {
       method: 'POST',
       signal: ctrl.signal,
-      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${GROQ_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model,
         temperature,
-        max_completion_tokens: 16000,
+        max_completion_tokens: maxTokens,
         ...(strict ? { response_format: { type: 'json_object' } } : {}),
         messages: [
           { role: 'system', content: system },
@@ -50,9 +64,10 @@ async function call(url: string, key: string, model: string, system: string, use
       }),
     });
     const body = await r.json().catch(() => ({}));
+    if (r.status === 429) throw new RateLimited(waitFor(r, body));
     if (!r.ok) {
       // Strict JSON mode sometimes rejects long generations: retry once in plain mode and pull the JSON out ourselves.
-      if (strict && JSON.stringify(body).includes('json_validate_failed')) return await call(url, key, model, system, user, temperature, false);
+      if (strict && JSON.stringify(body).includes('json_validate_failed')) return await call(model, system, user, temperature, maxTokens, false);
       throw new Error(`${r.status} ${JSON.stringify(body).slice(0, 200)}`);
     }
     const text: string = body?.choices?.[0]?.message?.content ?? '';
@@ -64,26 +79,34 @@ async function call(url: string, key: string, model: string, system: string, use
     clearTimeout(timer);
   }
 }
-/** Asks the first provider/model that works; remembers it for the rest of this instance. */
-export async function grok(system: string, user: string, temperature: number): Promise<unknown> {
-  if (good) {
+
+/**
+ * Runs a task on Groq: tries each model for the task; a rate-limited model is retried once after the wait Groq asks for
+ * (if that's under 25 s) before moving on.
+ */
+export async function grok(system: string, user: string, temperature: number, task: Task = 'gen'): Promise<unknown> {
+  if (!GROQ_KEY) throw new Error('AI is not configured');
+  const maxTokens = task === 'gen' ? 7000 : 3000;
+  let last = 'AI unavailable';
+  let shortestWait = Infinity;
+  for (const model of MODELS[task]) {
     try {
-      return await call(good.url, good.key, good.model, system, user, temperature);
+      return await call(model, system, user, temperature, maxTokens);
     } catch (e) {
-      console.warn('assess: preferred model failed, trying others', String(e).slice(0, 200));
+      if (e instanceof RateLimited) shortestWait = Math.min(shortestWait, e.waitMs);
+      last = `${model}: ${String(e instanceof Error ? e.message : e)}`;
     }
   }
-  let last = 'AI is not configured';
-  for (const p of PROVIDERS)
-    for (const model of p.models) {
+  if (shortestWait <= 25_000) {
+    await new Promise((res) => setTimeout(res, shortestWait + 500));
+    for (const model of MODELS[task]) {
       try {
-        const out = await call(p.url, p.key, model, system, user, temperature);
-        good = { url: p.url, key: p.key, model };
-        return out;
+        return await call(model, system, user, temperature, maxTokens);
       } catch (e) {
-        last = `${p.name}/${model}: ${String(e instanceof Error ? e.message : e)}`;
+        last = `${model}: ${String(e instanceof Error ? e.message : e)}`;
       }
     }
+  }
   throw new Error(last);
 }
 
@@ -166,7 +189,7 @@ export async function gradeWritten(items: { q: Q; answer: string }[]) {
     model_answer: q.model_answer,
     candidate_answer: answer.slice(0, 6000),
   }));
-  const raw = (await grok(GRADE_SYSTEM, JSON.stringify({ items: payload }), 0.1)) as { grades?: { id: string; score: number; feedback: string }[] };
+  const raw = (await grok(GRADE_SYSTEM, JSON.stringify({ items: payload }), 0.1, 'grade')) as { grades?: { id: string; score: number; feedback: string }[] };
   for (const g of raw?.grades ?? []) {
     const s = Math.max(0, Math.min(10, Math.round(Number(g.score))));
     if (todo.some((x) => x.q.id === g.id)) out.set(g.id, { score: Number.isFinite(s) ? s : 0, feedback: str(g.feedback, 600) });

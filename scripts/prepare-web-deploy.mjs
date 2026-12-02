@@ -1,6 +1,7 @@
 // Prepares dist/ for a static Vercel deploy:
 //  1. Vercel never uploads folders named node_modules, but `expo export` puts fonts in dist/assets/node_modules.
 //     Move them to dist/assets/vendor and rewrite every reference.
+//  3. Copy canvaskit.wasm (Skia on the web) into the build.
 //  2. Write dist/vercel.json (SPA rewrites + cache headers) from the project's vercel.json, with no build step.
 // Usage: npx expo export --platform web && node scripts/prepare-web-deploy.mjs && npx vercel deploy dist --prod
 import fs from 'node:fs';
@@ -19,6 +20,9 @@ if (fs.existsSync(from)) {
   fs.cpSync(from, to, { recursive: true });
   fs.rmSync(from, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
+// 3. Skia's CanvasKit engine for the GPU cosmetics (src/components/fx/FxView.web.tsx loads /canvaskit.wasm).
+fs.copyFileSync(path.join(root, 'node_modules', 'canvaskit-wasm', 'bin', 'full', 'canvaskit.wasm'), path.join(dist, 'canvaskit.wasm'));
+
 let rewritten = 0;
 const walk = (dir) => {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
