@@ -1,7 +1,7 @@
 // Redesigned avatar decorations (v5). View box 120 x 120; the avatar is the circle at (60, 60), radius 35.
 // Style: one chunky object per item that breaks out of the avatar ring, bold dark outline, 3-tone cel shading
 // cut to the silhouette with `clip`, glossy specular highlights, a little motion. Original designs.
-import { Illo, lin, Node, rad, sparkle } from './kit';
+import { Illo, lin, Node, rad, sparkle, Tf } from './kit';
 
 const V: [number, number] = [120, 120];
 const OUT = '#24163A';
@@ -69,70 +69,154 @@ const ramen: Illo = {
   ] }],
 };
 
-// ---------------------------------------------------------------- debug duck (with a graduation cap)
-const DUCK_BODY = 'M70 32C70 22 80 17 92 18C104 19 113 25 113 33C113 41 104 46 90 46C78 46 70 41 70 32Z';
-const DUCK_HEAD = 'M84 18C84 9 90 3 98 3C106 3 111 9 111 16C111 23 105 27 98 27C90 27 84 24 84 18Z';
+// ---------------------------------------------------------------- debug duck (rubber duck in a bubble-bath ring, with a graduation cap)
+type Blob = [number, number, number];
+const hash = (i: number) => (((Math.sin(i * 12.9898) * 43758.5453) % 1) + 1) % 1;
+const FOAM_FILL = (x: number, y: number, r: number) => rad(x - r * 0.4, y - r * 0.45, r * 1.6, [0, '#FFFFFF'], [0.5, '#EEF4FF'], [1, '#B9C8EE']);
+// Foam: one dark outline round the whole cluster (all outlines first), then each bubble lit from the top-left,
+// drawn back to front with a thin light-blue line where it overlaps the one behind.
+const foam = (bs: Blob[], ink = 2.2, seed = 0): Node[] => {
+  const sorted = [...bs].sort((p, q) => p[1] - q[1]);
+  return [
+    ...sorted.map(([x, y, r]): Node => ({ c: [x, y, r], stroke: OUT, sw: ink })),
+    ...sorted.flatMap(([x, y, r], i): Node[] => {
+      const h = hash(i + seed);
+      const out: Node[] = [{ c: [x, y, r], fill: FOAM_FILL(x, y, r), ...(r > 1.6 ? { stroke: '#9FD3F0', sw: 0.6 } : {}) }];
+      if (r > 3 && i % 6 === 2) {
+        const tint = h > 0.5 ? '#F7A8E0' : '#8FEBD2';
+        out.push({ d: `M${x + r * 0.85} ${y - r * 0.2}A${r * 0.86} ${r * 0.86} 0 0 1 ${x - r * 0.2} ${y + r * 0.85}`, stroke: tint, sw: r * 0.24, cap: 'round', op: 0.5 });
+      }
+      if (r > 2.6) out.push({ e: [x - r * 0.36, y - r * 0.4, r * (0.22 + h * 0.18), r * (0.12 + h * 0.08)], fill: '#FFFFFF', tf: [{ r: -20 - h * 40, o: [x - r * 0.36, y - r * 0.4] }] });
+      return out;
+    }),
+  ];
+};
+// Six puffy clumps joined by thinner necks of small bubbles.
+const CLUMPS = [0.75, 1.9, 2.75, 3.6, 4.55, 5.5];
+const clumpy = (a: number) => Math.max(...CLUMPS.map((c) => Math.exp(-((Math.atan2(Math.sin(a - c), Math.cos(a - c)) / 0.28) ** 2))));
+const MIX = [1, 1.6, 2.3];
+const RING_FOAM: Blob[] = Array.from({ length: 60 }, (_, i): Blob[] => {
+  const a = (i / 60) * Math.PI * 2;
+  const k = clumpy(a);
+  const m = (j: number) => MIX[Math.floor(hash(i * 7 + j) * 3)];
+  const out: Blob[] = [
+    [60 + Math.cos(a) * (39.6 + hash(i) * 0.8), 60 + Math.sin(a) * (39.6 + hash(i) * 0.8), (1.9 + k * 1.3) * m(1)],
+    [60 + Math.cos(a + 0.05) * (42.6 + k * 3.2 + hash(i + 2)), 60 + Math.sin(a + 0.05) * (42.6 + k * 3.2 + hash(i + 2)), (1.7 + k * 1.8) * m(2)],
+  ];
+  if (k > 0.8 && i % 3 === 0) out.push([60 + Math.cos(a) * 49.5, 60 + Math.sin(a) * 49.5, 3.2 + hash(i + 3) * 1.6]);
+  return out;
+}).flat();
+// Front foam in three sizes, wrapping up over the belly and the front of the wing.
+const PILE: Blob[] = [[92, 108, 6], [105, 106, 5.6], [83, 104, 4.2], [114, 100, 4], [98, 101, 3.8], [101, 96, 3], [94.5, 98, 2.6], [88, 99.5, 2.2], [108, 99, 2.4], [78, 100, 2], [118, 95, 2]];
+const soap = (x: number, y: number, r: number, ph: number, p = 4): Node => ({
+  a: [{ k: 'drift', dx: 3, dy: -9, p, ph }, { k: 'twinkle', p, ph, min: 0.75 }],
+  g: [
+    { c: [x, y, r], fill: rad(x, y, r, [0, '#FFFFFF00'], [0.6, '#E6FAFF18'], [1, '#FFFFFF44']) },
+    { c: [x, y, r], stroke: lin(x - r, y - r, x + r, y + r, [0, '#FF9AD5'], [0.5, '#7FE8FF'], [1, '#FFE58A']), sw: Math.max(1.4, r * 0.33) },
+    { d: `M${x - r * 0.62} ${y - r * 0.12}A${r * 0.64} ${r * 0.64} 0 0 1 ${x - r * 0.12} ${y - r * 0.62}`, stroke: '#FFFFFF', sw: Math.max(0.9, r * 0.22), cap: 'round' },
+    { d: `M${x + r * 0.55} ${y + r * 0.12}A${r * 0.56} ${r * 0.56} 0 0 1 ${x + r * 0.15} ${y + r * 0.52}`, stroke: '#FFFFFFB0', sw: Math.max(0.6, r * 0.12), cap: 'round' },
+  ],
+});
+// A little bug bath toy: it's a debug duck after all.
+const bugToy: Node = {
+  a: [{ k: 'bob', a: 1, p: 3.2, ph: 0.3 }, { k: 'sway', a: 5, p: 3.2, o: [18, 88] }],
+  g: [
+    ...([[12, 97, 2], [27, 96, 1.7], [7, 92, 1.4]] as Blob[]).map(([x, y, r]): Node => ({ c: [x, y, r], fill: FOAM_FILL(x, y, r), stroke: OUT, sw: 1 })),
+    {
+      tf: [{ r: -20, o: [18, 88] }],
+      g: [
+        { d: 'M15 94L13.5 96.5M19.5 94.6L19.5 97.4M24 93.8L25.5 96.2', stroke: OUT, sw: 1.6, cap: 'round' },
+        { d: 'M9.5 85.5C8 82.5 7 81 5 80.5M10.5 84.2C10.5 81 10 79 8.6 77.6', stroke: OUT, sw: 1.1, cap: 'round' },
+        { c: [5, 80.5, 1.3], fill: '#FFE58A', stroke: OUT, sw: 0.7 },
+        { c: [8.6, 77.6, 1.3], fill: '#FFE58A', stroke: OUT, sw: 0.7 },
+        { c: [11, 88, 4], fill: '#2A1F55', stroke: OUT, sw: 1.4 },
+        { c: [9.6, 86.6, 1], fill: '#FFFFFF' },
+        { c: [9.8, 89.2, 0.9], fill: '#FFFFFF' },
+        { e: [20, 88, 9, 7.4], fill: rad(17, 84, 11, [0, '#B6FF9E'], [0.55, '#4CD26A'], [1, '#1B8A45']), stroke: OUT, sw: 1.6 },
+        { d: 'M12.5 88H28.6', stroke: OUT, sw: 1.2, cap: 'round' },
+        ...([[17, 84.4, 1.5], [23.5, 84, 1.3], [17.5, 91.6, 1.4], [24, 92, 1.3], [27, 88.6, 0.9]] as Blob[]).map(([x, y, r]): Node => ({ c: [x, y, r], fill: '#167A3A' })),
+        { e: [17, 82.6, 3.6, 1.4], fill: '#FFFFFFCC', tf: [{ r: -12, o: [17, 82.6] }] },
+      ],
+    },
+  ],
+};
+const DUCK_BODY = 'M66 34C66 22 78 15 92 16C107 17 116 25 116 35C116 45 105 51 90 51C75 51 66 45 66 34Z';
+const DUCK_HEAD = 'M81 17C81 7 88 0 98 0C108 0 114 7 114 15C114 24 107 29 98 29C88 29 81 25 81 17Z';
+const WING = 'M80 33C82 25 94 22 104 28C102 31 99 31 98 30C98 34 95 35 93 34C91 38 84 39 80 33Z';
+const DUCK_TF: Tf[] = [{ t: [3.7, 55.6] }, { s: [0.7, 0.7], o: [91, 51] }];
 const duck: Illo = {
   vb: V,
   nodes: [
+    // soft sky glow behind the foam
+    { c: [60, 60, 56], fill: rad(60, 60, 56, [0.62, '#7FDBFF00'], [0.78, '#7FDBFF55'], [1, '#7FDBFF00']) },
+    // the pile is part of the ring's foam, so it reads as one bath; the front half is redrawn over the duck
+    // the avatar sits sunk into the bath
+    { c: [60, 60, 36.2], stroke: '#2A2F6B', sw: 3, op: 0.4 },
+    { g: foam([...RING_FOAM, ...PILE]) },
+    bugToy,
+    // the duck
     {
-      a: [{ k: 'bob', a: 1.4, p: 2.8 }, { k: 'sway', a: 3, p: 5.6, o: [92, 44] }],
+      tf: DUCK_TF,
+      a: [{ k: 'bob', a: 1.3, p: 2.8 }, { k: 'sway', a: 3, p: 5.6, o: [91, 50] }],
       g: [
-        { e: [91, 46, 21, 3.2], fill: '#00000040' },
-        // body
+        { d: 'M70 36C63 35 59 30 59.5 23C63 25.5 67 26.5 72 27Z', fill: lin(59, 23, 72, 36, [0, '#FFE45C'], [1, '#F5B000']), stroke: OUT, sw: 3 },
         {
           clip: DUCK_BODY,
           g: [
-            { d: DUCK_BODY, fill: lin(70, 18, 113, 46, [0, '#FFE45C'], [1, '#FFB700']) },
-            { d: 'M70 36C80 46 100 48 113 38V48H70Z', fill: '#E08A00' },
-            { e: [84, 25, 9, 4], fill: '#FFFFFF90' },
+            { d: DUCK_BODY, fill: '#FFD43B' },
+            { d: 'M68 28C74 21 86 18 100 19C90 19 80 22 72 30Z', fill: '#FFF3B0' },
+            // shadow under the head on the chest
+            { d: 'M98 18C95 24 98 30 106 31C111 32 115 31 117 33V14Z', fill: '#E58A00', op: 0.75 },
+            { e: [80, 23, 8, 3.4], fill: '#FFFBE0' },
+            { d: 'M66 40C76 50 102 51 116 40V54H66Z', fill: '#E58A00' },
+            { d: 'M82 36C88 40 98 40 104 33L106 40C98 44 86 43 82 36Z', fill: '#E58A00' },
+            // cool rim light from the foam
+            { d: 'M68 40C72 47 81 50.5 92 50.5C102 50.5 110 47 114 41', stroke: '#F2FBFF', sw: 2.6, cap: 'round' },
           ],
         },
-        { d: DUCK_BODY, stroke: OUT, sw: 1.8 },
-        // tail flick
-        { d: 'M70 30C66 27 64 22 66 18C70 21 73 25 74 29Z', fill: '#FFC21A', stroke: OUT, sw: 1.6 },
-        // wing
-        { d: 'M86 34C90 28 100 28 104 33C100 39 92 40 86 34Z', fill: lin(86, 28, 104, 40, [0, '#FFC929'], [1, '#F29A00']), stroke: OUT, sw: 1.4 },
-        { d: 'M90 34C94 32 98 32 101 34', stroke: '#FFE58A', sw: 1, cap: 'round' },
-        // head
+        { d: DUCK_BODY, stroke: OUT, sw: 3.4 },
+        { d: WING, fill: '#F5A623', stroke: OUT, sw: 1.8 },
+        { d: 'M85 30C89 27 95 26 100 28', stroke: '#FFE08A', sw: 1.4, cap: 'round' },
         {
           clip: DUCK_HEAD,
           g: [
-            { d: DUCK_HEAD, fill: lin(84, 3, 111, 27, [0, '#FFE95E'], [1, '#FFBE0B']) },
-            { d: 'M84 20C90 28 104 28 111 18V30H84Z', fill: '#E8920099' },
-            { e: [93, 8, 5, 2.6], fill: '#FFFFFFA0' },
+            { d: DUCK_HEAD, fill: '#FFD43B' },
+            { d: 'M81 14C83 5 92 0 101 1C93 3 87 8 85 16Z', fill: '#FFF3B0' },
+            { e: [106, 25, 5, 2.4], fill: '#FF8A2A66' },
+            { e: [92, 6, 6, 3.4], fill: '#FFFFFF' },
+            { d: 'M81 20C88 31 106 31 114 20V32H81Z', fill: '#E58A00' },
           ],
         },
-        { d: DUCK_HEAD, stroke: OUT, sw: 1.8 },
-        // beak
-        { d: 'M108 15C113 13 119 14 119 17C119 20 113 21 108 19Z', fill: lin(108, 13, 119, 21, [0, '#FF9A3D'], [1, '#E2560A']), stroke: OUT, sw: 1.5 },
-        { d: 'M109 17H117', stroke: '#9C3A05', sw: 0.9, cap: 'round' },
-        // eye
-        { c: [101, 13, 2.9], fill: OUT },
-        { c: [102, 12, 1.1], fill: '#FFFFFF' },
-        { e: [97, 18.5, 2.6, 1.5], fill: '#FF8FA380' },
-        // mortarboard
+        { d: DUCK_HEAD, stroke: OUT, sw: 3.4 },
+        { d: 'M110 13C115 10 121 12 121 16C121 20 115 21 110 19Z', fill: lin(110, 10, 121, 21, [0, '#FFB05C'], [1, '#E25A0A']), stroke: OUT, sw: 1.8 },
+        { d: 'M111 16.3H119', stroke: '#8E3304', sw: 1.1, cap: 'round' },
+        { e: [114.5, 13.2, 2.6, 1.1], fill: '#FFE6C7' },
+        { c: [102, 11, 4], fill: OUT },
+        { c: [103.4, 9.6, 1.5], fill: '#FFFFFF' },
+        { c: [100.9, 12.9, 0.7], fill: '#FFFFFF' },
+        { e: [99, 19, 3.6, 2.1], fill: '#FF6F8EAA' },
         {
-          a: [{ k: 'sway', a: 4, p: 3.4, o: [97, 4] }],
+          tf: [{ r: -10, o: [97, 2] }],
           g: [
-            { d: 'M89 4L97 -1L106 4L97 8Z', fill: lin(89, -1, 106, 8, [0, '#3A2D6B'], [1, '#18113A']), stroke: OUT, sw: 1.2 },
-            { d: 'M91 4.5V7.5C94 9.5 100 9.5 103 7.5V4.5L97 8Z', fill: '#241A4D', stroke: OUT, sw: 1 },
-            { c: [97, 3.5, 1.1], fill: '#FFD447' },
-            { d: 'M97 3.5L105.5 4.5L106 11', stroke: '#FFD447', sw: 1, cap: 'round' },
-            { d: 'M104.6 10.5L107.4 10.5L107 14.5L105 14.5Z', fill: '#FFD447' },
+            { d: 'M89 3V7C92 10 102 10 105 7V3Z', fill: lin(89, 3, 105, 9, [0, '#3A2D6B'], [1, '#160F33']), stroke: OUT, sw: 1.4 },
+            { d: 'M85 1L97 -5L109 1L97 7Z', fill: '#2A1F55', stroke: OUT, sw: 1.5 },
+            { d: 'M85 1L97 7L109 1V3L97 9L85 3Z', fill: '#140C30', stroke: OUT, sw: 1 },
+            { d: 'M89 0.8L97 -3.4L104 0.1L96 4Z', fill: '#4B3C93', op: 0.8 },
+            { d: 'M88 0.6L97 -3.8L101 -1.8', stroke: '#9C8CF0', sw: 1.2, cap: 'round' },
+            { c: [97, 1, 1.7], fill: '#FFD447', stroke: OUT, sw: 0.8 },
           ],
         },
       ],
     },
-    // bubbles drifting off the left
-    ...[[34, 30, 3.2, 0], [26, 44, 2.2, 0.4], [40, 18, 1.8, 0.7]].map(([x, y, r, ph]): Node => ({
-      a: [{ k: 'drift', dx: -4, dy: -12, p: 3.2, ph }, { k: 'twinkle', p: 3.2, ph, min: 0 }],
-      g: [
-        { c: [x, y, r], fill: '#8FD8FF33', stroke: '#BDEBFF', sw: 0.9 },
-        { c: [x - r * 0.35, y - r * 0.35, r * 0.3], fill: '#FFFFFF' },
-      ],
-    })),
-    glint(64, 12, 3.6, 0.3, '#FFE58A'),
+    // foam pile in front of the duck's belly
+    { a: [{ k: 'pulse', a: 0.03, p: 2.8, o: [98, 107] }], g: foam(PILE, 2.2, 3) },
+    glint(102, 16, 2.8, 0, '#E6FCFF'),
+    glint(10, 62, 2.4, 0.5, '#BFF4FF'),
+    glint(66, 114, 2.2, 0.25, '#E6FCFF'),
+    soap(22, 20, 6.5, 0),
+    soap(40, 8, 4, 0.4),
+    soap(116, 54, 3.4, 0.2, 3.6),
+    soap(80, 94, 1.8, 0.6, 3),
   ],
 };
 
@@ -179,4 +263,4 @@ const phones: Illo = {
   ],
 };
 
-export const HD_DECOS: Record<string, Illo> = { ramen, duck, phones };
+export const HD_DECOS: Record<string, Illo> = { ramen, debug_duck: duck, phones };
