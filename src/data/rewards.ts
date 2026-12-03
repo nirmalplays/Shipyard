@@ -66,7 +66,7 @@ export interface BadgeItem {
   earnedAt: number | null;
   holders: number;
 }
-export type CosmeticType = 'name_banner' | 'avatar_frame' | 'profile_cover' | 'name_colour' | 'title' | 'name_font' | 'profile_effect';
+export type CosmeticType = 'name_banner' | 'avatar_frame' | 'profile_cover' | 'name_colour' | 'title' | 'name_font' | 'profile_effect' | 'card_frame';
 export interface CosmeticArt {
   color?: string;
   /** Exact colour (#RRGGBB) instead of a palette key. */
@@ -327,13 +327,18 @@ export interface Flair {
   colour: CatalogItem | null;
   font: CatalogItem | null;
   effect: CatalogItem | null;
+  /** Card frame: art over the top of the profile card. */
+  card: CatalogItem | null;
+  /** Verified mark from roles (team, ambassador, verified...) and its label, e.g. "Campus Ambassador · RIT Chennai". */
+  verifiedKind: string | null;
+  verifiedLabel: string | null;
   /** Free banner colour (#RRGGBB) shown when no cover is equipped. */
   bannerColor: string | null;
   title: string;
   rank: Rank;
   pro: boolean;
 }
-export const EMPTY_FLAIR: Flair = { banner: null, frame: null, cover: null, colour: null, font: null, effect: null, bannerColor: null, title: '', rank: 'Rookie', pro: false };
+export const EMPTY_FLAIR: Flair = { banner: null, frame: null, cover: null, colour: null, font: null, effect: null, card: null, verifiedKind: null, verifiedLabel: null, bannerColor: null, title: '', rank: 'Rookie', pro: false };
 
 let catalog: Promise<Record<string, CatalogItem>> | null = null;
 function loadCatalog() {
@@ -360,7 +365,7 @@ async function flush() {
   try {
     const [cat, prof, contrib] = await Promise.all([
       loadCatalog(),
-      supabase.from('profiles').select('id, rep, title, equipped_banner, equipped_frame, equipped_cover, equipped_colour, equipped_font, equipped_effect, banner_color, pro_until').in('id', ids),
+      supabase.from('profiles').select('id, rep, title, equipped_banner, equipped_frame, equipped_cover, equipped_colour, equipped_font, equipped_effect, equipped_card, verified_kind, verified_label, banner_color, pro_until').in('id', ids),
       supabase.from('project_contributors').select('user_id').in('user_id', ids),
     ]);
     if (prof.error) throw prof.error;
@@ -376,6 +381,9 @@ async function flush() {
         colour: pick(p.equipped_colour),
         font: pick(p.equipped_font),
         effect: pick(p.equipped_effect),
+        card: pick(p.equipped_card),
+        verifiedKind: p.verified_kind ?? null,
+        verifiedLabel: p.verified_label ?? null,
         bannerColor: p.banner_color ?? null,
         title: p.title ?? '',
         rank: rankFor(p.rep ?? 0, shipped[p.id] ?? 0),
@@ -413,3 +421,14 @@ export function useFlair(userId: string | undefined): Flair | undefined {
   }, [userId]);
   return userId ? flairs.get(userId) : undefined;
 }
+
+// ---------------------------------------------------------------- referral links + roles
+export interface MyReferral {
+  code: string;
+  count: number;
+  goal: number;
+  ambassador: boolean;
+}
+export const loadMyReferral = () => rpc<MyReferral>('my_referral');
+export const adminSetRole = (userId: string, role: string, on: boolean, label?: string) =>
+  rpc<{ verified_kind: string | null; verified_label: string | null }>('admin_set_role', { p_user: userId, p_role: role, p_on: on, p_label: label ?? null, p_note: null });

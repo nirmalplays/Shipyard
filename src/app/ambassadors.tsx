@@ -6,6 +6,7 @@ import { ChevronLeft, Share2, Trophy } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ReferralCard } from '../components/ReferralCard';
 import { RightRail } from '../components/RightRail';
 import { AccentTitle, Avatar, Button, Chip, Empty, Icon, Input, MonoLabel, Tag, useWide } from '../components/ui';
 import {
@@ -94,6 +95,7 @@ export default function Ambassadors() {
       ) : (
         <View style={wide ? { flexDirection: 'row', gap: 28, alignItems: 'flex-start', marginTop: 16 } : { marginTop: 16 }}>
           <View style={{ flex: 1, minWidth: 0, gap: 22 }}>
+            <ReferralCard />
             {st.status === 'active' ? <Dashboard st={st} busy={busy} run={run} /> : <ApplyCard st={st} busy={busy} run={run} college={me.college} />}
             {st.can_redeem ? <Redeem busy={busy} run={run} /> : st.referred_by ? (
               <Text style={[type.caption, { color: c.sub }]}>You joined with @{st.referred_by.username}&apos;s invite code.</Text>

@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 // Onboarding (docs/design/screens/Onboarding.dc.html) then "Found your pod" (Matching.dc.html).
 // Desktop: form on the left, your builder card assembling live on the right.
@@ -21,7 +22,7 @@ import Svg, { Circle, Defs, Line, Pattern, Rect } from 'react-native-svg';
 import { Avatar, Icon, Input, MonoLabel, PressableScale, useWide } from '../components/ui';
 import { goalLabel } from '../data/placement';
 import { CITIES, STACKS } from '../data/seed';
-import { OnboardingProfile, useStore } from '../data/store';
+import { INVITE_KEY, OnboardingProfile, useStore } from '../data/store';
 import type { Experience, Goal } from '../data/types';
 import { haptic } from '../theme/haptics';
 import { useReducedMotion } from '../theme/motion';
@@ -90,6 +91,10 @@ export default function Onboarding() {
   const [matching, setMatching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [agreed, setAgreed] = useState(false);
+  const [invite, setInvite] = useState('');
+  useEffect(() => {
+    AsyncStorage.getItem(INVITE_KEY).then((v) => v && setInvite(v)).catch(() => {});
+  }, []);
   const [p, setP] = useState<OnboardingProfile>({ name: '', username: '', role: '', stack: [], experience: 'beginner', goal: 'job', city: 'Chennai', college: '' });
   const set = (patch: Partial<OnboardingProfile>) => setP((x) => ({ ...x, ...patch }));
 
@@ -172,7 +177,27 @@ export default function Onboarding() {
               <Pill key={ct} label={ct} on={p.city === ct} onPress={() => set({ city: ct })} />
             ))}
           </View>
-          <Input label="College (optional)" value={p.college} onChangeText={(college) => set({ college })} placeholder="e.g. RIT Chennai" />
+          <Input
+            label="Not listed? Type your city"
+            value={CITIES.includes(p.city) ? '' : p.city}
+            onChangeText={(t) => set({ city: t.slice(0, 40) })}
+            placeholder="e.g. Madurai"
+            autoCapitalize="words"
+          />
+          <Input label="College" value={p.college} onChangeText={(college) => set({ college })} placeholder="e.g. RIT Chennai" />
+          <Text style={[type.caption, { color: c.sub, marginTop: -6 }]}>Find classmates, your college&apos;s Pods and its campus ambassador. Skip it if you&apos;re not in college.</Text>
+          <Input
+            label="Invite code (optional)"
+            value={invite}
+            onChangeText={(t) => {
+              const v = t.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20);
+              setInvite(v);
+              if (v.length >= 5) AsyncStorage.setItem(INVITE_KEY, v).catch(() => {});
+              else AsyncStorage.removeItem(INVITE_KEY).catch(() => {});
+            }}
+            placeholder="e.g. SYB3D9E7"
+            autoCapitalize="characters"
+          />
           <MonoLabel style={{ marginTop: 10 }}>House rules</MonoLabel>
           {GUIDELINES.map((g, i) => (
             <View key={g} style={{ flexDirection: 'row', gap: 12 }}>

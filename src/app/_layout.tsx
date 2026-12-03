@@ -10,6 +10,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { KeyboardRoot } from '../components/KAV';
 import { IncomingCalls } from '../components/call/IncomingCalls';
 import { Confetti } from '../components/Confetti';
 import { ConsentGate } from '../components/ConsentGate';
@@ -22,6 +23,7 @@ import { loadHapticLevel } from '../theme/haptics';
 import { c, scheme } from '../theme/tokens';
 import '../lib/livekitSetup';
 import { ADMIN_SITE } from '../lib/site';
+import { NewPasswordSheet } from '../components/ForgotPassword';
 
 const APP_SCREENS = [
   '(tabs)',
@@ -33,8 +35,12 @@ const APP_SCREENS = [
   'game/[type]',
   'skill-check',
   'learning/[id]',
+  'pods',
+  'study-buddy',
+  'clips',
   'profile/[id]',
   'edit-profile',
+  'follows/[id]',
   'squad/[id]',
   'squad/new',
   'project/[id]',
@@ -159,6 +165,7 @@ function Gate() {
       {state ? <Confetti trigger={state.celebrate} /> : null}
       {mode === 'cloud' && onboarded && !ADMIN_SITE ? <IncomingCalls /> : null}
       {ADMIN_SITE ? null : <ConsentGate />}
+      <NewPasswordSheet />
       <Toast />
     </View>
   );
@@ -177,10 +184,12 @@ export default function RootLayout() {
   });
   return (
     <SafeAreaProvider>
+      <KeyboardRoot>
       <StoreProvider>
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         {loaded || failed ? <Gate /> : <View style={{ flex: 1, backgroundColor: c.bg }} />}
       </StoreProvider>
+      </KeyboardRoot>
     </SafeAreaProvider>
   );
 }

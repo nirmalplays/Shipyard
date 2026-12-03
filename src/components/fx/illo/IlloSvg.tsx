@@ -1,6 +1,6 @@
 // Still frame of an illustration with react-native-svg (lists, feeds, Customize tiles). No GPU canvas.
 import React, { useId } from 'react';
-import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { animAt, Fill, fitBox, Illo, Node, Op, staticOps, tint } from './kit';
 
 /** Time of the still frame: mid-animation looks better than t = 0. */
@@ -84,7 +84,19 @@ function draw(n: Node, key: string, ctx: Ctx): React.ReactNode {
     }
     kids.push(shape(n, `${key}s`, base));
   }
-  n.g?.forEach((c, i) => kids.push(draw(c, `${key}.${i}`, ctx)));
+  if (n.clip && n.g?.length) {
+    const cid = `${ctx.id}c${ctx.n++}`;
+    ctx.defs.push(
+      <ClipPath key={cid} id={cid}>
+        <Path d={n.clip} />
+      </ClipPath>,
+    );
+    kids.push(
+      <G key={`${key}c`} clipPath={`url(#${cid})`}>
+        {n.g.map((c, i) => draw(c, `${key}.${i}`, ctx))}
+      </G>,
+    );
+  } else n.g?.forEach((c, i) => kids.push(draw(c, `${key}.${i}`, ctx)));
   if (!ops.length && opacity === 1) return <G key={key}>{kids}</G>;
   return (
     <G key={key} transform={ops.length ? opsToSvg(ops) : undefined} opacity={opacity}>

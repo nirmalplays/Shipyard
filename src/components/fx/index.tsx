@@ -5,7 +5,7 @@ import { LayoutChangeEvent, StyleProp, Text, TextStyle, View, ViewStyle } from '
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useReducedMotion } from '../../theme/motion';
 import { FxView } from './FxView';
-import { DECO_SCALE, illoFor, IlloSlot } from './illo';
+import { CARD_EDGE, CARD_VB, DECO_SCALE, illoFor, IlloSlot } from './illo';
 import { IlloSvg } from './illo/IlloSvg';
 import type { FxKind } from './shaders';
 
@@ -172,6 +172,28 @@ export function IlloLayer({ slot, illo, colors, live, style }: { slot: Exclude<I
     </View>
   );
 }
+
+/**
+ * Card frame: art hanging over the top of a card 'width' px wide. Place it inside a non-clipping wrapper whose
+ * top-left is the card's top-left; it extends above and beside the card.
+ */
+export function IlloCard({ illo, colors, width, live }: { illo: string; colors?: string[]; width: number; live?: boolean }) {
+  const reduced = useReducedMotion();
+  const art = illoFor('card', illo);
+  if (!art || width <= 0) return null;
+  const k = width / (CARD_EDGE.right - CARD_EDGE.left);
+  const w = Math.round(CARD_VB[0] * k);
+  const h = Math.round(CARD_VB[1] * k);
+  const cols = colors ?? [];
+  const still = <IlloSvg illo={art} width={w} height={h} colors={cols} />;
+  return (
+    <View style={{ position: 'absolute', left: -CARD_EDGE.left * k, top: -CARD_EDGE.top * k, width: w, height: h }} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {live ? <FxView kind="bg" fx="" illo={art} colors={cols} width={w} height={h} live={!reduced} fallback={still} /> : still}
+    </View>
+  );
+}
+/** How far (px) a card frame rises above a card of 'width' px. */
+export const cardFrameOverhang = (width: number) => (CARD_EDGE.top * width) / (CARD_EDGE.right - CARD_EDGE.left);
 
 /** Illustrated avatar decoration (crown, ears, wings...) centred on an avatar of `avatar` px inside a `box` px footprint. */
 export function IlloDeco({ illo, colors, avatar, box, live }: { illo: string; colors?: string[]; avatar: number; box: number; live?: boolean }) {

@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Send } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { KAV } from '../../components/KAV';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PostCard, RankDot } from '../../components/PostCard';
 import { RightRail } from '../../components/RightRail';
@@ -35,7 +36,7 @@ export default function PostDetail() {
   };
 
   const body = (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
+    <KAV style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 16 }}>
         <Header title="Post" back />
       </View>
@@ -84,7 +85,7 @@ export default function PostDetail() {
           <Icon as={Send} size={18} color={text.trim() ? c.bg : c.sub} />
         </Pressable>
       </View>
-    </KeyboardAvoidingView>
+    </KAV>
   );
 
   return (

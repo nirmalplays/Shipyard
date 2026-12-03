@@ -8,7 +8,7 @@ import Animated, { useAnimatedStyle, withSpring, withTiming } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { InstallApp } from '../components/InstallApp';
 import { Sheet } from '../components/Sheet';
-import { Avatar, Button, Icon, MonoLabel, useWide, Wordmark } from '../components/ui';
+import { Avatar, Button, Icon, Input, MonoLabel, useWide, Wordmark } from '../components/ui';
 import { builderId, rankFor } from '../data/rep';
 import { useMe, useStore } from '../data/store';
 import type { User } from '../data/types';
@@ -90,7 +90,8 @@ export default function Settings() {
   const [q, setQ] = useState('');
   const [hap, setHap] = useState<HapticLevel>(getHapticLevel());
   const [notif, setNotif] = useState<Record<string, boolean>>({ push: true, n_pod: true, n_pool: true, n_votes: false, n_fr: true, n_games: true });
-  const [sheet, setSheet] = useState<null | 'dm' | 'friend' | 'blocked' | 'reports' | 'delete' | 'guidelines'>(null);
+  const [sheet, setSheet] = useState<null | 'dm' | 'friend' | 'blocked' | 'reports' | 'delete' | 'guidelines' | 'password'>(null);
+  const [pw, setPw] = useState({ a: '', b: '', msg: '', ok: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [theme, setTheme] = useState<'system' | 'dark' | 'light'>(() => {
@@ -240,6 +241,7 @@ export default function Settings() {
       [
         'YOUR DATA',
         [
+          ...(mode === 'cloud' ? [{ kind: 'nav' as const, label: 'Change password', onPress: () => { setPw({ a: '', b: '', msg: '', ok: false }); setSheet('password'); } }] : []),
           { kind: 'danger', label: mode === 'cloud' ? 'Log out' : 'Exit demo', onPress: () => auth.signOut() },
           { kind: 'danger', label: 'Delete account', onPress: () => setSheet('delete') },
         ],
@@ -401,6 +403,31 @@ export default function Settings() {
         <Pressable onPress={() => Linking.openURL('mailto:privacy@shipyard.app')} style={{ paddingVertical: 10 }}>
           <Text style={[type.footnote, { color: c.ac }]}>Privacy and data requests (DPDP Act)</Text>
         </Pressable>
+      </Sheet>
+      <Sheet visible={sheet === 'password'} onClose={() => setSheet(null)} title="Change password">
+        <View style={{ gap: 12 }}>
+          <Input label="New password" value={pw.a} onChangeText={(a: string) => setPw({ ...pw, a, msg: '' })} placeholder="At least 6 characters" secureTextEntry autoComplete="new-password" />
+          <Input label="Confirm new password" value={pw.b} onChangeText={(b: string) => setPw({ ...pw, b, msg: '' })} placeholder="Same again" secureTextEntry autoComplete="new-password" />
+          {pw.msg ? <Text style={[type.footnote, { color: pw.ok ? c.ac : c.danger }]}>{pw.msg}</Text> : null}
+          <Button
+            title="Save password"
+            loading={busy}
+            onPress={async () => {
+              if (pw.a.length < 6) return setPw({ ...pw, msg: 'Password needs at least 6 characters.', ok: false });
+              if (pw.a !== pw.b) return setPw({ ...pw, msg: 'The two passwords do not match.', ok: false });
+              setBusy(true);
+              try {
+                await auth.changePassword(pw.a);
+                setPw({ a: '', b: '', msg: 'Saved. Use it next time you sign in.', ok: true });
+              } catch (e) {
+                setPw({ ...pw, msg: e instanceof Error ? e.message : String(e), ok: false });
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
+          <Text style={[type.caption, { color: c.sub }]}>Signed up with Google? This adds a password, so you can also sign in with email.</Text>
+        </View>
       </Sheet>
       <Sheet visible={sheet === 'delete'} onClose={() => setSheet(null)} title="Delete your account?">
         <View style={{ gap: 10 }}>

@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
 import React from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KAV } from './KAV';
 import { haptic } from '../theme/haptics';
 import { c, iconStroke, radius, type, weight } from '../theme/tokens';
 
@@ -29,7 +30,7 @@ export function Sheet({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close">
-        <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={styles.wrap}>
+        <KAV style={styles.wrap}>
           <Pressable style={styles.sheet} onPress={() => {}}>
             <View style={styles.grip} />
             {title ? <Text style={styles.title}>{title}</Text> : null}
@@ -56,7 +57,7 @@ export function Sheet({
               })}
             </ScrollView>
           </Pressable>
-        </KeyboardAvoidingView>
+        </KAV>
       </Pressable>
     </Modal>
   );

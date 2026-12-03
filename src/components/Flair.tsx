@@ -8,8 +8,9 @@ import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { CosmeticArt, Flair, Rank, useFlair } from '../data/rewards';
 import { useReducedMotion } from '../theme/motion';
 import { c, mono, scheme, serifItalic, sig, swatches, type, weight } from '../theme/tokens';
-import { FxDeco, FxLayer, FxName, fxColors, IlloDeco, IlloLayer } from './fx';
+import { cardFrameOverhang, FxDeco, FxLayer, FxName, fxColors, IlloCard, IlloDeco, IlloLayer } from './fx';
 import { Avatar } from './ui';
+import { VerifiedMark } from './VerifiedMark';
 
 // ---------------------------------------------------------------- palette (token colours only)
 /** Palette keys used by cosmetics.art.color in the database. */
@@ -210,6 +211,27 @@ export function BannerStrip({ art, children, style, live }: { art: CosmeticArt; 
   );
 }
 
+/** A nameplate's art as a full-bleed background (member-list rows, the Studio preview). Fills its parent. */
+export function PlateFill({ art, live }: { art: CosmeticArt; live?: boolean }) {
+  if (art.illo) {
+    return (
+      <>
+        <IlloLayer slot="plate" illo={art.illo} colors={art.colors} live={live} />
+        <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.12)' }} pointerEvents="none" />
+      </>
+    );
+  }
+  if (art.fx) return <FxLayer kind="bg" fx={art.fx} colors={art.colors} live={live} />;
+  const col = art.hex ?? art.color;
+  return (
+    <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: palette(col), overflow: 'hidden' }} pointerEvents="none">
+      <Drift on={!!art.animated && !!live} distance={55}>
+        <PatternArt pattern={art.pattern} width={900} height={80} ink={patternInk(col)} density={1.6} />
+      </Drift>
+    </View>
+  );
+}
+
 // ---------------------------------------------------------------- avatar frame
 function Spin({ on, children, size }: { on: boolean; children: React.ReactNode; size: number }) {
   const r = useSharedValue(0);
@@ -405,6 +427,7 @@ export function DisplayName({
   textStyle,
   live,
   numberOfLines = 1,
+  baseColor,
 }: {
   name: string;
   colour?: CosmeticArt | null;
@@ -413,9 +436,11 @@ export function DisplayName({
   textStyle?: StyleProp<TextStyle>;
   live?: boolean;
   numberOfLines?: number;
+  /** Name colour when no colour cosmetic is set (dark surfaces like the Studio pass white). */
+  baseColor?: string;
 }) {
   const styled = styledName(name, font);
-  const solid = banner && !colour?.fx ? plateInk(banner) : colour?.hex ?? nameColour(colour?.color);
+  const solid = banner && !colour?.fx ? plateInk(banner) : colour?.hex ?? (colour ? nameColour(colour.color) : (baseColor ?? nameColour(undefined)));
   const baseStyle = [type.bodyMedium, textStyle, styled.style, { color: solid }, banner?.illo ? { textShadowColor: 'rgba(0,0,0,0.65)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } } : null];
   const fontSize = StyleSheet.flatten(baseStyle)?.fontSize ?? 15;
   const label = colour?.fx ? (
@@ -469,6 +494,7 @@ export function NameWithFlair({
     <View style={{ minWidth: 0 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}>
         <DisplayName name={name} colour={f?.colour?.art} font={f?.font?.art} banner={showBanner ? f?.banner?.art : null} textStyle={textStyle} live={live} numberOfLines={numberOfLines} />
+        {f?.verifiedKind ? <VerifiedMark kind={f.verifiedKind} size={15} /> : null}
         {showRank && f ? <RankPill rank={f.rank} small /> : null}
         {showRank && f?.pro ? <ProTag /> : null}
       </View>
@@ -521,6 +547,17 @@ function Particle({ i, art, width, height }: { i: number; art: CosmeticArt; widt
       )}
     </Animated.View>
   );
+}
+
+export { cardFrameOverhang };
+
+/**
+ * Card frame (skull crown, sleeping fox...) hanging over the top of a profile card `width` px wide. Render it as a sibling
+ * after the card, inside a wrapper whose top-left is the card's top-left, and leave cardFrameOverhang(width) of room above.
+ */
+export function CardFrame({ art, width, live = true }: { art?: CosmeticArt | null; width: number; live?: boolean }) {
+  if (!art?.illo || width <= 0) return null;
+  return <IlloCard illo={art.illo} colors={art.colors} width={width} live={live} />;
 }
 
 /** Animated overlay for a profile header (Discord "profile effect"). Hidden when reduce-motion is on. */

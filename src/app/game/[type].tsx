@@ -2,6 +2,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { HowToPlay } from '../../components/GameRules';
 import { AccentTitle, Button, Header, MonoLabel, Screen } from '../../components/ui';
 import { GameResult, GameSession, GameType, useStore } from '../../data/store';
 import { haptic, winPattern } from '../../theme/haptics';
@@ -28,7 +29,12 @@ export default function Game() {
       .then((s) => {
         setSession(s);
         setGuesses(s.play.guesses.filter((g) => g.word).map((g) => ({ word: g.word!, marks: g.marks ?? '' })));
-        if (s.play.finished) setResult({ solved: s.play.solved, points: s.play.points, seconds: s.play.seconds ?? 0 });
+        if (s.play.finished) {
+          setResult({ solved: s.play.solved, points: s.play.points, seconds: s.play.seconds ?? 0, answer: s.answer });
+          // Show the line / option they picked when they come back to a finished game.
+          const mine = s.play.guesses.find((g) => g.answer != null)?.answer;
+          if (mine != null) setPicked(String(mine));
+        }
       })
       .catch((e) => setErr(e instanceof Error ? e.message : String(e)));
   }, [actions, kind]);
@@ -89,6 +95,7 @@ export default function Game() {
             ? 'One attempt. Faster correct answers score more.'
             : `${p?.hint ?? ''} Tap the broken line. One attempt.`}
       </Text>
+      {!result ? <HowToPlay game={kind} /> : null}
       {err ? <Text style={[type.footnote, { color: c.danger }]}>{err}</Text> : null}
 
       {kind === 'stackle' ? (
@@ -188,7 +195,7 @@ export default function Game() {
         <View style={{ borderRadius: 22, padding: 18, backgroundColor: result.solved ? sig.violet : c.s1, borderWidth: result.solved ? 0 : 0.5, borderColor: c.bd, gap: 6 }}>
           <MonoLabel color={result.solved ? 'rgba(255,255,255,0.75)' : c.sub}>{result.solved ? 'Solved' : 'Not this time'}</MonoLabel>
           <Text style={{ fontSize: 26, letterSpacing: -0.8, color: result.solved ? '#FFFFFF' : c.tx, ...weight(400) }}>
-            {result.solved ? `+${result.points} points in ${result.seconds}s` : kind === 'stackle' && result.answer ? `It was ${result.answer}` : 'Come back tomorrow'}
+            {result.solved ? (result.points > 0 ? `+${result.points} points in ${result.seconds}s` : 'Solved, no points this time') : kind === 'stackle' && result.answer ? `It was ${result.answer}` : 'Come back tomorrow'}
           </Text>
           {result.beatPct != null ? (
             <Text style={[type.footnote, { color: result.solved ? sig.onVioletSub : c.sub }]}>Faster than {result.beatPct}% of players today.</Text>

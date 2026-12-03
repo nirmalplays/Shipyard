@@ -8,14 +8,17 @@ import { Linking, Platform, Pressable, ScrollView, Share, Text, View } from 'rea
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { BadgeChip, BadgeGrid } from '../../components/Badges';
-import { AvatarWithFrame, DisplayName, ProfileCover, ProfileEffect, ProTag, RANK_COLOUR, RankPill } from '../../components/Flair';
+import { VerifiedLine, VerifiedMark } from '../../components/VerifiedMark';
+import { AvatarWithFrame, CardFrame, cardFrameOverhang, DisplayName, ProfileCover, ProfileEffect, ProTag, RANK_COLOUR, RankPill } from '../../components/Flair';
 import { PostCard } from '../../components/PostCard';
 import { RightRail } from '../../components/RightRail';
-import { REPORT_REASONS, Sheet } from '../../components/Sheet';
+import { ReportSheet } from '../../components/ReportSheet';
+import { Sheet } from '../../components/Sheet';
 import { Button, Empty, Icon, MonoLabel, Tile, useWide } from '../../components/ui';
 import { WinComposer } from '../../components/WinComposer';
 import { builderId } from '../../data/rep';
 import { BadgeItem, loadActivityDays, loadBadgeBoard, loadRewardProfile, nextStreakMilestone, rankPath, RewardProfile, useFlair } from '../../data/rewards';
+import { followCounts } from '../../data/social';
 import { useStore } from '../../data/store';
 import type { StatusTag } from '../../data/types';
 import { haptic } from '../../theme/haptics';
@@ -44,6 +47,11 @@ export default function Profile() {
   const [badges, setBadges] = useState<BadgeItem[] | null>(null);
   const [days, setDays] = useState<Record<string, number> | null>(null);
   const [cardW, setCardW] = useState(0);
+  const [fc, setFc] = useState<{ followers: number; following: number } | null>(null);
+  const myFollowing = state.users[state.meId!]?.following.length ?? 0;
+  useEffect(() => {
+    if (cloud && id) followCounts(id).then(setFc).catch(() => {});
+  }, [cloud, id, myFollowing]);
   const flair = useFlair(cloud ? id : undefined);
 
   useEffect(() => {
@@ -142,7 +150,8 @@ export default function Profile() {
   );
 
   const card = (
-    <View onLayout={(e) => setCardW(e.nativeEvent.layout.width)} style={{ marginTop: 4, marginHorizontal: 16, borderRadius: 22, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd, overflow: 'hidden' }}>
+    <View style={{ marginTop: 4 + (flair?.card?.art?.illo && cardW ? cardFrameOverhang(cardW) : 0), marginHorizontal: 16 }}>
+    <View onLayout={(e) => setCardW(e.nativeEvent.layout.width)} style={{ borderRadius: 22, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd, overflow: 'hidden' }}>
       <ProfileCover art={flair?.cover?.art} height={96} bannerColor={flair?.bannerColor} live />
       <ProfileEffect art={flair?.effect?.art} width={cardW} height={260} />
       <View style={{ paddingHorizontal: 16, paddingBottom: 16, marginTop: -40 }}>
@@ -155,8 +164,16 @@ export default function Profile() {
             {flair?.pro || rp?.pro ? <ProTag /> : null}
           </View>
         </View>
-        <View style={{ marginTop: 10, alignSelf: 'flex-start', maxWidth: '100%' }}>{nameText}</View>
+        <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
+          <View style={{ flexShrink: 1 }}>{nameText}</View>
+          <VerifiedMark kind={flair?.verifiedKind} size={20} />
+        </View>
         <Text style={{ fontFamily: mono, fontSize: 12, color: c.sub, marginTop: 2 }}>@{u.username}</Text>
+        {flair?.verifiedKind ? (
+          <View style={{ marginTop: 8 }}>
+            <VerifiedLine kind={flair.verifiedKind} label={flair.verifiedLabel} color={c.tx} />
+          </View>
+        ) : null}
         {title ? <Text style={[type.footnote, weight(500), { color: c.tx, marginTop: 6 }]}>{title}</Text> : null}
         <Text style={[type.footnote, { color: c.sub, marginTop: title ? 2 : 6 }]} numberOfLines={2}>
           {[u.role, u.skillLevel ? `${u.skillLevel} level` : '', u.city, u.showCollege === false ? '' : u.college].filter(Boolean).join(' · ')}
@@ -183,6 +200,18 @@ export default function Profile() {
             <Text style={[type.caption, { color: sig.openToWork }]}>Ready to hire · resume on Shipyard</Text>
           </View>
         ) : null}
+        <View style={{ flexDirection: 'row', gap: 16, marginTop: 12 }}>
+          {(['followers', 'following'] as const).map((k) => {
+            const n = fc ? fc[k] : k === 'following' ? u.following.length : Object.values(state.users).filter((x) => x.following.includes(u.id)).length;
+            return (
+              <Pressable key={k} onPress={() => router.push({ pathname: '/follows/[id]', params: { id: u.id, tab: k } })} accessibilityRole="button" hitSlop={6}>
+                <Text style={[type.footnote, { color: c.sub }]}>
+                  <Text style={[type.footnote, weight(600), { color: c.tx }]}>{n}</Text> {k === 'followers' ? (n === 1 ? 'follower' : 'followers') : 'following'}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
         {Object.values(u.links).some(Boolean) ? (
           <View style={{ flexDirection: 'row', gap: 14, marginTop: 12, flexWrap: 'wrap' }}>
             {(Object.entries(u.links) as [string, string | undefined][]).filter(([, v]) => v).map(([k, v]) => (
@@ -196,6 +225,8 @@ export default function Profile() {
           </View>
         ) : null}
       </View>
+    </View>
+    <CardFrame art={flair?.card?.art} width={cardW} />
     </View>
   );
 
@@ -422,7 +453,7 @@ export default function Profile() {
           { label: blocked ? `Unblock ${u.username}` : `Block ${u.username}`, destructive: !blocked, onPress: () => actions.toggleBlock(u.id) },
         ]}
       />
-      <Sheet visible={sheet === 'report'} onClose={() => setSheet(null)} title={`Report ${u.username}`} options={REPORT_REASONS.map((r) => ({ label: r, onPress: () => actions.report('user', u.id, r) }))} />
+      <ReportSheet visible={sheet === 'report'} onClose={() => setSheet(null)} what={`@${u.username}`} onSend={(r) => actions.report('user', u.id, r)} />
       <WinComposer visible={sheet === 'win'} onClose={() => setSheet(null)} onSend={(t, b) => actions.postWin(t, b)} />
     </ScrollView>
   );

@@ -6,8 +6,6 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import React from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   PressableProps,
   ScrollView,
@@ -21,6 +19,7 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
+import { KAV } from './KAV';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { levelFor } from '../data/rep';
@@ -30,6 +29,7 @@ import { Image } from 'expo-image';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { useAvatarSource } from '../data/avatars';
 import { c, iconStroke, mono, radius, scheme, serifItalic, sig, size, space, swatchFor, type, weight } from '../theme/tokens';
+import { effectiveLang, highlightCode, langLabel } from '../lib/code';
 
 /** Desktop layout (sidebar, columns) kicks in at this width. */
 export const WIDE = 1000;
@@ -107,7 +107,7 @@ export function Screen({
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: bg }} edges={edges}>
       {/* Edge-to-edge Android needs explicit keyboard padding so focused inputs stay visible. */}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
+      <KAV style={{ flex: 1 }}>
         {scroll ? (
           <ScrollView
             contentContainerStyle={[inner, max]}
@@ -120,7 +120,7 @@ export function Screen({
         ) : (
           <View style={[{ flex: 1 }, inner, max]}>{children}</View>
         )}
-      </KeyboardAvoidingView>
+      </KAV>
     </SafeAreaView>
   );
 }
@@ -633,32 +633,17 @@ export function Input(props: TextInputProps & { label?: string }) {
 }
 
 export function CodeBlock({ code, lang }: { code: string; lang?: string }) {
+  const l = effectiveLang(code, lang);
   return (
     <View style={styles.code}>
-      {lang ? <Text style={[type.caption, { color: '#98989D', marginBottom: 4 }]}>{lang}</Text> : null}
+      {l !== 'text' ? <Text style={[type.caption, { color: '#98989D', marginBottom: 4 }]}>{langLabel(l)}</Text> : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <Text style={{ fontFamily: mono, color: c.codeText, fontSize: 13, lineHeight: 19 }}>{highlight(code)}</Text>
+        <Text style={{ fontFamily: mono, color: c.codeText, fontSize: 13, lineHeight: 19 }} selectable>
+          {highlightCode(code, l)}
+        </Text>
       </ScrollView>
     </View>
   );
-}
-
-const KEYWORDS = /\b(const|let|var|function|return|if|else|for|while|import|from|export|class|new|async|await|def|in|of|true|false|null|undefined|type|interface|print)\b/;
-function highlight(code: string): React.ReactNode[] {
-  const tokens = code.split(/(\/\/.*|#.*|"[^"]*"|'[^']*'|`[^`]*`|\b\w+\b)/g);
-  return tokens.map((tok, i) => {
-    if (!tok) return null;
-    let color: string | undefined;
-    if (/^(\/\/|#)/.test(tok)) color = '#8E8E93';
-    else if (/^["'`]/.test(tok)) color = '#FF9F7A';
-    else if (KEYWORDS.test(tok) && /^\w+$/.test(tok)) color = '#FF7AB2';
-    else if (/^\d+$/.test(tok)) color = '#D9C97C';
-    return (
-      <Text key={i} style={color ? { color } : undefined}>
-        {tok}
-      </Text>
-    );
-  });
 }
 
 /** A titled section: header label above a white card (inset grouped style). */

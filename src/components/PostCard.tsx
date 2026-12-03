@@ -12,7 +12,8 @@ import { haptic } from '../theme/haptics';
 import { c, type, weight } from '../theme/tokens';
 import { EditPostSheet } from './EditPostSheet';
 import { PostMediaView } from './PostMedia';
-import { REPORT_REASONS, Sheet } from './Sheet';
+import { ReportSheet } from './ReportSheet';
+import { Sheet } from './Sheet';
 import { AvatarWithFrame, NameWithFlair } from './Flair';
 import { Avatar, CodeBlock, Icon, MonoLabel, PressableScale, Tag, Tile, timeAgo } from './ui';
 
@@ -189,12 +190,7 @@ export function PostCard({ post, full, column, reason }: { post: Post; full?: bo
             : []),
         ]}
       />
-      <Sheet
-        visible={menu === 'report'}
-        onClose={() => setMenu(null)}
-        title="Why are you reporting this post?"
-        options={REPORT_REASONS.map((r) => ({ label: r, onPress: () => actions.report('post', post.id, r) }))}
-      />
+      <ReportSheet visible={menu === 'report'} onClose={() => setMenu(null)} what="this post" onSend={(r) => actions.report('post', post.id, r)} />
       <Sheet
         visible={menu === 'delete'}
         onClose={() => setMenu(null)}

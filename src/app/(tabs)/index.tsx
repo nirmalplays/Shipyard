@@ -1,9 +1,9 @@
 // Home feed (docs/design/screens/Main.dc.html): wordmark, search, inbox, stories with notes,
 // Hot / New / Top / Following, Reddit-style posts.
 import { router } from 'expo-router';
-import { Search } from 'lucide-react-native';
-import React, { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { Clapperboard, Search } from 'lucide-react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { Badge, useBadges } from '../../components/NavBar';
@@ -15,6 +15,7 @@ import { StoriesRow } from '../../components/Stories';
 import { Avatar, Chip, Empty, Icon, T, useDesktop, useWide, Wordmark } from '../../components/ui';
 import { useMe, useStore } from '../../data/store';
 import { Ranked, Sort, SORTS, sortPosts } from '../../data/feed';
+import { haptic } from '../../theme/haptics';
 import { c } from '../../theme/tokens';
 
 function InboxIcon() {
@@ -36,6 +37,24 @@ export default function Home() {
   const [now] = useState(() => Date.now());
   const [ranks, setRanks] = useState<Ranked[] | null>(null);
   const { actions } = useStore();
+  // Tap the logo (or pull down) to jump to the top and reload the feed, stories and ranking from the server.
+  const listRef = useRef<{ scrollToOffset: (o: { offset: number; animated?: boolean }) => void } | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [round, setRound] = useState(0);
+  const refresh = async () => {
+    if (refreshing) return;
+    haptic('tick');
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    setRefreshing(true);
+    try {
+      await actions.reloadCloud();
+    } catch {
+      // keep what we have; the next refresh will try again
+    } finally {
+      setRound((r) => r + 1);
+      setRefreshing(false);
+    }
+  };
   // "Hot" on Home is the personalised For you ranking (server-side when signed in).
   useEffect(() => {
     if (sort !== 'Hot') return;
@@ -44,7 +63,7 @@ export default function Home() {
     return () => {
       live = false;
     };
-  }, [actions, sort, state.posts.length, state.feedFeedback?.length, state.threads, state.blocked.length]);
+  }, [actions, sort, state.posts.length, state.feedFeedback?.length, state.threads, state.blocked.length, round]);
   // Official announcements and ads (admin_announce) stay pinned at the top of Home until unpinned.
   const pinned = useMemo(() => state.posts.filter((p) => p.pinned && p.id.startsWith('ann_')).sort((a, b) => b.createdAt - a.createdAt), [state.posts]);
   const sorted = useMemo(() => {
@@ -84,8 +103,13 @@ export default function Home() {
     <View>
       {!wide ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, paddingRight: 10, paddingBottom: 2, paddingLeft: 16 }}>
-          <Wordmark />
+          <Pressable onPress={refresh} accessibilityRole="button" accessibilityLabel="Shipyard. Tap to refresh the feed" hitSlop={8}>
+            <Wordmark />
+          </Pressable>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Pressable onPress={() => router.push('/clips')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Clips">
+              <Icon as={Clapperboard} size={24} color={c.tx} />
+            </Pressable>
             <Pressable onPress={() => router.push('/search')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Search">
               <Icon as={Search} size={24} color={c.tx} />
             </Pressable>
@@ -115,7 +139,7 @@ export default function Home() {
           </Pressable>
         </View>
       )}
-      <StoriesRow />
+      <StoriesRow key={round} />
       {cols > 1 ? (
         <View style={{ paddingHorizontal: 24, gap: 24, marginBottom: 16 }}>
           <LiveClassesRow cols={2} />
@@ -131,6 +155,10 @@ export default function Home() {
 
   const list = (
     <FlatList
+      ref={(r) => {
+        listRef.current = r;
+      }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.sub} colors={[c.ac]} />}
       data={feed}
       keyExtractor={(x) => x.id}
       ListHeaderComponent={header}

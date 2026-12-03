@@ -1,28 +1,23 @@
 // Stories (Instagram-style): photos and videos that disappear after 24 hours (0018 stories table).
-// Ring = unseen, hairline = seen. People you follow and your Pod first. Tap right / left to move; your own stories
-// show who viewed them and can be deleted.
+// Ring = unseen, hairline = seen. People you follow and your Pod first. The viewer (tap, hold to pause, double-tap to
+// like, pinch to zoom) lives in StoryViewer.tsx.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from 'expo-router';
 import { Image } from 'expo-image';
-import { useVideoPlayer, VideoView } from 'expo-video';
-import { Eye, Plus, Trash2, X } from 'lucide-react-native';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Plus, X } from 'lucide-react-native';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { deleteStory, loadStories, Picked, pickMedia, postStory, publicUrl, Story, storyViewers, viewStory } from '../data/social';
+import { loadStories, Picked, pickMedia, postStory, Story, viewStory } from '../data/social';
 import { useMe, useStore } from '../data/store';
 import { haptic } from '../theme/haptics';
-import { c, sig, type, weight } from '../theme/tokens';
+import { c, sig, type } from '../theme/tokens';
+import { KAV } from './KAV';
 import { Sheet } from './Sheet';
-import { Avatar, Button, Icon, timeAgo } from './ui';
+import { StoryGroup as Group, StoryVideo, StoryViewer } from './StoryViewer';
+import { Avatar, Button, Icon } from './ui';
 
-const IMAGE_MS = 5000;
 const SEEN_KEY = (uid: string) => `shipyard-stories-seen-v2:${uid}`;
-
-interface Group {
-  userId: string;
-  stories: Story[];
-}
 
 export function StoriesRow() {
   const { state, mode, showToast } = useStore();
@@ -172,7 +167,8 @@ function StoryComposer({ file, busy, onCancel, onPost }: { file: Picked; busy: b
     <Modal visible animationType="slide" onRequestClose={onCancel}>
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         {file.kind === 'image' ? <Image source={{ uri: file.uri }} style={{ flex: 1 }} contentFit="contain" /> : <StoryVideo uri={file.uri} paused={false} onEnd={() => {}} />}
-        <SafeAreaView style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'space-between' }}>
+        <SafeAreaView style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>
+          <KAV style={{ flex: 1, justifyContent: 'space-between' }}>
           <Pressable onPress={onCancel} accessibilityLabel="Cancel" style={{ margin: 12, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' }}>
             <Icon as={X} size={22} color="#FFFFFF" />
           </Pressable>
@@ -188,176 +184,8 @@ function StoryComposer({ file, busy, onCancel, onPost }: { file: Picked; busy: b
             <Button title="Share to your story" loading={busy} onPress={() => onPost(file, caption.trim())} />
             <Text style={[type.caption, { color: 'rgba(255,255,255,0.7)', textAlign: 'center' }]}>Visible to members for 24 hours.</Text>
           </View>
+          </KAV>
         </SafeAreaView>
-      </View>
-    </Modal>
-  );
-}
-
-function StoryVideo({ uri, paused, onEnd }: { uri: string; paused: boolean; onEnd: () => void }) {
-  const player = useVideoPlayer(uri, (p) => {
-    p.loop = false;
-    p.play();
-  });
-  const endRef = useRef(onEnd);
-  useEffect(() => {
-    endRef.current = onEnd;
-  });
-  useEffect(() => {
-    const sub = player.addListener('playToEnd', () => endRef.current());
-    return () => sub.remove();
-  }, [player]);
-  useEffect(() => {
-    if (paused) player.pause();
-    else player.play();
-  }, [paused, player]);
-  return <VideoView player={player} style={{ flex: 1 }} contentFit="contain" nativeControls={false} />;
-}
-
-function StoryViewer({ groups, start, meId, onSeen, onClose, onDeleted }: { groups: Group[]; start: number; meId: string; onSeen: (id: string) => void; onClose: () => void; onDeleted: (id: string) => void }) {
-  const { state, showToast } = useStore();
-  const [g, setG] = useState(start);
-  const [i, setI] = useState(0);
-  const [startedAt, setStartedAt] = useState(() => Date.now());
-  const [tick, setTick] = useState(() => Date.now());
-  const [viewers, setViewers] = useState<{ user_id: string; name: string; username: string; viewed_at: string }[] | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const group = groups[g];
-  const story = group?.stories[i];
-  const paused = viewers !== null || confirmDelete;
-  const mine = group?.userId === meId;
-
-  const next = useCallback(() => {
-    if (!group) return onClose();
-    if (i + 1 < group.stories.length) setI(i + 1);
-    else if (g + 1 < groups.length) {
-      setG(g + 1);
-      setI(0);
-    } else return onClose();
-    setStartedAt(Date.now());
-  }, [g, i, group, groups.length, onClose]);
-  const prev = () => {
-    if (i > 0) setI(i - 1);
-    else if (g > 0) {
-      setG(g - 1);
-      setI(0);
-    }
-    setStartedAt(Date.now());
-  };
-
-  useEffect(() => {
-    if (story && !mine) onSeen(story.id);
-  }, [story, mine, onSeen]);
-  // Photos advance after 5 s (paused while a sheet is open); videos advance when they end.
-  const startRef = useRef(startedAt);
-  const nextRef = useRef(next);
-  useEffect(() => {
-    startRef.current = startedAt;
-    nextRef.current = next;
-  });
-  useEffect(() => {
-    if (!story || story.kind !== 'image' || paused) return;
-    const t = setInterval(() => {
-      const now = Date.now();
-      setTick(now);
-      if (now - startRef.current >= IMAGE_MS) nextRef.current();
-    }, 100);
-    return () => clearInterval(t);
-  }, [story, paused]);
-  const progress = story?.kind === 'image' ? Math.min(1, (tick - startedAt) / IMAGE_MS) : 0;
-
-  if (!group || !story) return null;
-  const u = state.users[group.userId];
-  const uri = publicUrl(story.path) ?? '';
-  return (
-    <Modal visible animationType="fade" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: '#000' }}>
-        {story.kind === 'image' ? (
-          <Image source={{ uri }} style={{ flex: 1 }} contentFit="contain" />
-        ) : (
-          <StoryVideo key={story.id} uri={uri} paused={paused} onEnd={next} />
-        )}
-        <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '35%' }}>
-          <Pressable style={{ flex: 1 }} onPress={prev} accessibilityLabel="Previous story" />
-        </View>
-        <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '65%' }}>
-          <Pressable style={{ flex: 1 }} onPress={next} accessibilityLabel="Next story" />
-        </View>
-        <SafeAreaView style={{ position: 'absolute', left: 0, right: 0, top: 0 }} pointerEvents="box-none">
-          <View style={{ flexDirection: 'row', gap: 4, paddingHorizontal: 8, paddingTop: 8 }}>
-            {group.stories.map((s, k) => (
-              <View key={s.id} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' }}>
-                <View style={{ height: 3, backgroundColor: '#FFFFFF', width: k < i ? '100%' : k === i ? `${Math.round((story.kind === 'image' ? progress : 0.5) * 100)}%` : '0%' }} />
-              </View>
-            ))}
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 }} pointerEvents="box-none">
-            <Avatar name={u?.name ?? '?'} userId={group.userId} size={34} />
-            <Text style={[type.callout, weight(500), { color: '#FFFFFF' }]}>{mine ? 'Your story' : u?.username ?? 'member'}</Text>
-            <Text style={[type.footnote, { color: 'rgba(255,255,255,0.7)' }]}>{timeAgo(story.createdAt)}</Text>
-            <View style={{ flex: 1 }} />
-            <Pressable onPress={onClose} accessibilityLabel="Close stories" hitSlop={10}>
-              <Icon as={X} size={26} color="#FFFFFF" />
-            </Pressable>
-          </View>
-        </SafeAreaView>
-        <SafeAreaView style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }} pointerEvents="box-none">
-          {story.caption ? (
-            <Text style={[type.body, { color: '#FFFFFF', textAlign: 'center', paddingHorizontal: 20, paddingBottom: 12, textShadowColor: '#000', textShadowRadius: 6 }]}>{story.caption}</Text>
-          ) : null}
-          {mine ? (
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 16 }}>
-              <Pressable
-                onPress={() => {
-                  setViewers([]);
-                  storyViewers(story.id).then(setViewers).catch((e) => showToast(e instanceof Error ? e.message : String(e)));
-                }}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
-                accessibilityLabel="Who viewed this story"
-              >
-                <Icon as={Eye} size={20} color="#FFFFFF" />
-                <Text style={[type.callout, { color: '#FFFFFF' }]}>Viewers</Text>
-              </Pressable>
-              <Pressable onPress={() => setConfirmDelete(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessibilityLabel="Delete this story">
-                <Icon as={Trash2} size={20} color="#FFFFFF" />
-                <Text style={[type.callout, { color: '#FFFFFF' }]}>Delete</Text>
-              </Pressable>
-            </View>
-          ) : null}
-        </SafeAreaView>
-        <Sheet visible={viewers !== null} onClose={() => setViewers(null)} title={viewers ? `Seen by ${viewers.length}` : 'Viewers'}>
-          {viewers === null ? null : viewers.length ? (
-            viewers.map((v) => (
-              <View key={v.user_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
-                <Avatar name={v.name} userId={v.user_id} size={32} />
-                <Text style={[type.callout, { color: c.tx, flex: 1 }]}>{v.name}</Text>
-                <Text style={[type.caption, { color: c.sub }]}>{timeAgo(new Date(v.viewed_at).getTime())}</Text>
-              </View>
-            ))
-          ) : (
-            <View style={{ paddingVertical: 12, alignItems: 'center' }}>
-              <Text style={[type.callout, { color: c.sub }]}>No views yet.</Text>
-            </View>
-          )}
-        </Sheet>
-        <Sheet
-          visible={confirmDelete}
-          onClose={() => setConfirmDelete(false)}
-          title="Delete this story?"
-          options={[
-            {
-              label: 'Delete story',
-              destructive: true,
-              onPress: () =>
-                deleteStory(story.id)
-                  .then(() => {
-                    onDeleted(story.id);
-                    onClose();
-                  })
-                  .catch((e) => showToast(e instanceof Error ? e.message : String(e))),
-            },
-          ]}
-        />
       </View>
     </Modal>
   );

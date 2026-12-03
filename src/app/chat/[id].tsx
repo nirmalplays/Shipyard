@@ -2,11 +2,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { BarChart3, ChevronLeft, Code2, Ellipsis, FileText, Phone, Trophy, Video } from 'lucide-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
+import { KAV } from '../../components/KAV';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Composer, dayLabel, MessageItem, pickFile, REACTIONS, TAGS } from '../../components/chat';
 import { RightRail } from '../../components/RightRail';
-import { REPORT_REASONS, Sheet } from '../../components/Sheet';
+import { ReportSheet } from '../../components/ReportSheet';
+import { Sheet } from '../../components/Sheet';
 import { Avatar, Button, Chip, Empty, Icon, Input, MonoLabel, Tile, useWide, Wrap } from '../../components/ui';
 import { WinComposer } from '../../components/WinComposer';
 import { cloud } from '../../data/cloud';
@@ -28,7 +30,7 @@ const KIND_LABEL: Record<string, string> = {
   pool: 'everyone',
 };
 
-type Row = { kind: 'day'; id: string; label: string } | { kind: 'msg'; id: string; m: Message; prev?: Message };
+type Row = { kind: 'day'; id: string; label: string } | { kind: 'unread'; id: string; label: string } | { kind: 'msg'; id: string; m: Message; prev?: Message };
 
 export default function Chat() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -49,6 +51,9 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
   const [online, setOnline] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [openedAt] = useState(() => Date.now());
+  // Where the member stopped reading when they opened the chat (the "New messages" divider goes there).
+  const [readAt] = useState(() => state.conversations.find((cv) => cv.id === id)?.lastReadAt ?? 0);
+  const jumped = useRef(false);
   const list = useRef<FlatList<Row>>(null);
   const isMember = conv?.memberIds.includes(meId) ?? false;
   const isPool = conv?.kind === 'pool';
@@ -64,16 +69,30 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
   const rows = useMemo(() => {
     const out: Row[] = [];
     let lastDay = '';
+    let divided = false;
     messages.forEach((m, i) => {
       const day = new Date(m.createdAt).toDateString();
       if (day !== lastDay) {
         out.push({ kind: 'day', id: `d-${m.id}`, label: dayLabel(m.createdAt) });
         lastDay = day;
       }
+      if (!divided && readAt > 0 && m.createdAt > readAt && m.senderId !== meId && i > 0) {
+        out.push({ kind: 'unread', id: 'unread', label: 'New messages' });
+        divided = true;
+      }
       out.push({ kind: 'msg', id: m.id, m, prev: messages[i - 1] });
     });
-    return out;
-  }, [messages]);
+    // Newest first: the list is inverted, so it opens at the latest message like every messenger.
+    return out.reverse();
+  }, [messages, readAt, meId]);
+  const unreadIndex = rows.findIndex((r) => r.kind === 'unread');
+  useEffect(() => {
+    // Jump once to where the member left off, if that is above the first screen.
+    if (jumped.current || unreadIndex < 12) return;
+    jumped.current = true;
+    const t = setTimeout(() => list.current?.scrollToIndex({ index: unreadIndex, viewPosition: 0.8, animated: false }), 250);
+    return () => clearTimeout(t);
+  }, [unreadIndex]);
 
   useEffect(() => {
     if (conv && isMember) actions.markRead(conv.id);
@@ -200,7 +219,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
 
   const body = (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
+      <KAV style={{ flex: 1 }}>
         {header}
         {hasTags ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 14, paddingVertical: 10 }}>
@@ -222,14 +241,27 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
           ref={list}
           data={rows}
           keyExtractor={(r) => r.id}
-          contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 6, paddingBottom: 10, width: '100%', maxWidth: 760, alignSelf: 'center' }}
-          onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
+          inverted={rows.length > 0}
+          initialNumToRender={24}
+          maxToRenderPerBatch={24}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 6, width: '100%', maxWidth: 760, alignSelf: 'center' }}
+          onScrollToIndexFailed={(info) => {
+            list.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
+            setTimeout(() => list.current?.scrollToIndex({ index: info.index, viewPosition: 0.8, animated: false }), 300);
+          }}
           ListEmptyComponent={
             <Empty title={filter === 'all' ? 'Say hi' : `No ${TAGS.find((t) => t.key === filter)?.label.toLowerCase()} yet`} body="Be the first to start the conversation." />
           }
           renderItem={({ item }) =>
             item.kind === 'day' ? (
               <MonoLabel style={{ alignSelf: 'center', marginTop: 4, marginBottom: 8 }}>{item.label}</MonoLabel>
+            ) : item.kind === 'unread' ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 8 }}>
+                <View style={{ flex: 1, height: 0.5, backgroundColor: c.ac }} />
+                <MonoLabel color={c.ac}>New messages</MonoLabel>
+                <View style={{ flex: 1, height: 0.5, backgroundColor: c.ac }} />
+              </View>
             ) : (
               <MessageItem m={item.m} prev={item.prev} onLongPress={setSelected} onOpenThread={setThread} onReply={(msg) => setReplyTo(msg)} />
             )
@@ -283,7 +315,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
             <Button title="Join group" onPress={() => { haptic('success'); actions.joinGroup(conv.id); }} />
           </View>
         )}
-      </KeyboardAvoidingView>
+      </KAV>
 
       {/* message actions */}
       <Sheet
@@ -423,23 +455,19 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
 
       <ThreadSheet parent={thread} onClose={() => setThread(null)} />
 
-      <Sheet
+      <ReportSheet
         visible={sheet === 'report' || sheet === 'reportGroup'}
         onClose={() => {
           setSheet(null);
           setSelected(null);
         }}
-        title="Why are you reporting this?"
-        options={REPORT_REASONS.map((r) => ({
-          label: r,
-          onPress: () => {
-            if (sheet === 'report' && selected) actions.report('message', selected.id, r);
-            else if (other) actions.report('user', other.id, r);
-            else actions.report('group', conv.id, r);
-            setSelected(null);
-            flash('Thanks. Moderators review every report within 24 hours.');
-          },
-        }))}
+        what={sheet === 'report' && selected ? 'this message' : other ? `@${other.username}` : 'this group'}
+        onSend={(r) => {
+          if (sheet === 'report' && selected) actions.report('message', selected.id, r);
+          else if (other) actions.report('user', other.id, r);
+          else actions.report('group', conv.id, r);
+          flash('Thanks. Moderators review every report within 24 hours.');
+        }}
       />
     </SafeAreaView>
   );

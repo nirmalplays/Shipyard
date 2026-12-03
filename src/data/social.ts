@@ -126,8 +126,44 @@ export async function postStory(uid: string, f: Picked, caption: string) {
   return rpc<string>('post_story', { p_path: path, p_kind: f.kind, p_caption: caption, p_duration_ms: f.durationMs ?? null });
 }
 export const viewStory = (id: string) => rpc<void>('view_story', { p_id: id });
-export const storyViewers = (id: string) => rpc<{ user_id: string; name: string; username: string; viewed_at: string }[]>('story_viewers', { p_id: id });
+export const storyViewers = (id: string) => rpc<{ user_id: string; name: string; username: string; viewed_at: string; liked?: boolean }[]>('story_viewers', { p_id: id });
+export const likeStory = (id: string, on = true) => rpc<void>('like_story', { p_id: id, p_on: on });
+/** Which of these stories the signed-in member has liked (RLS: members read their own story_views rows). */
+export async function myStoryLikes(uid: string, ids: string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const { data, error } = await supabase.from('story_views').select('story_id').eq('viewer_id', uid).in('story_id', ids).not('liked_at', 'is', null);
+  if (error) return new Set();
+  return new Set((data ?? []).map((r: { story_id: string }) => r.story_id));
+}
 export async function deleteStory(id: string) {
   const { error } = await supabase.from('stories').delete().eq('id', id);
   if (error) throw new Error(error.message);
+}
+
+// ---------------------------------------------------------------- followers / following
+export interface FollowPerson {
+  id: string;
+  name: string;
+  username: string;
+  role?: string;
+}
+/** People who follow `uid` (followers) or whom `uid` follows (following), newest first. */
+export async function followList(uid: string, kind: 'followers' | 'following'): Promise<FollowPerson[]> {
+  const mineCol = kind === 'followers' ? 'following_id' : 'follower_id';
+  const otherCol = kind === 'followers' ? 'follower_id' : 'following_id';
+  const { data, error } = await supabase.from('follows').select(otherCol).eq(mineCol, uid).order('created_at', { ascending: false }).limit(500);
+  if (error) throw new Error(error.message);
+  const ids = (data ?? []).map((r) => (r as Record<string, string>)[otherCol]);
+  if (!ids.length) return [];
+  const { data: ps, error: e2 } = await supabase.from('profiles').select('id, name, username, role').in('id', ids);
+  if (e2) throw new Error(e2.message);
+  const byId = new Map((ps ?? []).map((p) => [p.id as string, p as FollowPerson]));
+  return ids.map((x) => byId.get(x)).filter((x): x is FollowPerson => !!x);
+}
+export async function followCounts(uid: string): Promise<{ followers: number; following: number }> {
+  const [a, b] = await Promise.all([
+    supabase.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', uid),
+    supabase.from('follows').select('following_id', { count: 'exact', head: true }).eq('follower_id', uid),
+  ]);
+  return { followers: a.count ?? 0, following: b.count ?? 0 };
 }

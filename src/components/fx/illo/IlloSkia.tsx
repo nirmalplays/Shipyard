@@ -98,7 +98,17 @@ function Body({ n, colors, clock }: { n: Node; colors: string[]; clock: SharedVa
       ) : null}
       {hasShape && n.fill ? <Shape n={n} style="fill" f={n.fill} colors={colors} /> : null}
       {hasShape && n.stroke ? <Shape n={n} style="stroke" f={n.stroke} colors={colors} /> : null}
-      {n.g?.map((c, i) => <Item key={i} n={c} colors={colors} clock={clock} />)}
+      {n.g?.length ? (
+        n.clip && pathOf(n.clip) ? (
+          <Group clip={pathOf(n.clip)!}>
+            {n.g.map((c, i) => (
+              <Item key={i} n={c} colors={colors} clock={clock} />
+            ))}
+          </Group>
+        ) : (
+          n.g.map((c, i) => <Item key={i} n={c} colors={colors} clock={clock} />)
+        )
+      ) : null}
     </>
   );
 }

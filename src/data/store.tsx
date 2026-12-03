@@ -88,6 +88,8 @@ export interface NewMessage {
 
 export type GameType = GamePlay['type'];
 export interface GameSession {
+  /** The right answer, sent by the server only after the game is finished. */
+  answer?: string;
   gameId: string;
   type: GameType;
   puzzle: { lang?: string; code?: string; options?: string[]; lines?: string[]; hint?: string; length?: number };
@@ -137,6 +139,8 @@ function useStoreValue() {
   const [state, setState] = useState<AppState | null>(null);
   const [mode, setMode] = useState<Mode>('loading');
   const [error, setError] = useState<string | null>(null);
+  /** Signed in from a password-reset link: ask for a new password. */
+  const [recovery, setRecovery] = useState(false);
   const modeRef = useRef<Mode>('loading');
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const channel = useRef<RealtimeChannel | null>(null);
@@ -305,7 +309,8 @@ function useStoreValue() {
       else go('signedOut');
     })();
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_IN' && session && modeRef.current !== 'cloud') startCloud(session.user.id);
+      if ((event === 'SIGNED_IN' || event === 'PASSWORD_RECOVERY') && session && modeRef.current !== 'cloud') startCloud(session.user.id);
+      if (event === 'PASSWORD_RECOVERY') setRecovery(true);
       if (event === 'SIGNED_OUT' && modeRef.current === 'cloud') {
         channel.current?.unsubscribe();
         clearInterval(heartbeatTimer.current);
@@ -320,6 +325,7 @@ function useStoreValue() {
       const access = params.get('access_token');
       const refresh = params.get('refresh_token');
       const code = params.get('code');
+      if (params.get('type') === 'recovery') setRecovery(true);
       if (access && refresh) await supabase.auth.setSession({ access_token: access, refresh_token: refresh });
       else if (code) await supabase.auth.exchangeCodeForSession(code);
       else if (params.get('error_description')) setError(params.get('error_description'));
@@ -381,6 +387,26 @@ function useStoreValue() {
         const { error: e } = await supabase.auth.signInWithPassword({ email, password });
         if (e) throw e;
         await AsyncStorage.setItem(MODE_KEY, 'cloud');
+      },
+      /** Forgot password, step 1: email a 6-digit reset code. */
+      async sendPasswordReset(email: string) {
+        const redirectTo = Platform.OS === 'web' ? (typeof window !== 'undefined' ? window.location.origin : undefined) : Linking.createURL('auth-callback');
+        const { error: e } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+        if (e) throw e;
+      },
+      /** Forgot password, step 2: the code signs the member in, then the new password is saved. */
+      async resetPassword(email: string, code: string, password: string) {
+        setError(null);
+        const { error: e } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'recovery' });
+        if (e) throw e;
+        await AsyncStorage.setItem(MODE_KEY, 'cloud');
+        const { error: u } = await supabase.auth.updateUser({ password });
+        if (u) throw u;
+      },
+      /** Signed in: change the password. */
+      async changePassword(password: string) {
+        const { error: e } = await supabase.auth.updateUser({ password });
+        if (e) throw e;
       },
       /** Google sign-in. Web: full-page redirect back to this site. Phone: system browser, then back via shipyard://auth-callback. */
       async signInWithGoogle() {
@@ -1050,6 +1076,7 @@ function useStoreValue() {
           return {
             gameId: d.game_id,
             type,
+            answer: d.answer ?? undefined,
             puzzle: d.puzzle ?? {},
             play: {
               key: d.game_id,
@@ -1428,7 +1455,7 @@ function useStoreValue() {
     }
   }, [update, meId, startCloud, auth, showToast]);
 
-  return { state, mode, error, auth, actions, toast, showToast, dismissToast: () => setToast(null) };
+  return { state, mode, error, auth, actions, toast, showToast, dismissToast: () => setToast(null), recovery, endRecovery: () => setRecovery(false) };
 }
 
 /** Same two people, either direction. */

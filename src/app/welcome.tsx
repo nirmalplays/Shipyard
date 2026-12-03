@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import { ForgotPassword } from '../components/ForgotPassword';
 import { Input, MonoLabel, PressableScale, useWide, Wordmark } from '../components/ui';
 import { INVITE_KEY, useStore } from '../data/store';
 import { ADMIN_SITE } from '../lib/site';
@@ -25,6 +26,7 @@ export default function Welcome() {
     loadError ? { kind: 'error', text: `Couldn't load your data: ${loadError}` } : null,
   );
   const [agreed, setAgreed] = useState(false);
+  const [forgot, setForgot] = useState(false);
   // Ambassador invite links (/welcome?invite=SY-XXXXXX): keep the code until the profile exists, then redeem it.
   const { invite } = useLocalSearchParams<{ invite?: string }>();
   useEffect(() => {
@@ -132,6 +134,17 @@ export default function Welcome() {
               </View>
             </View>
           ) : null}
+          {forgot ? (
+            <ForgotPassword
+              initialEmail={email}
+              onBack={() => setForgot(false)}
+              onDone={() => {
+                setForgot(false);
+                setMsg({ kind: 'info', text: 'Password changed. Signing you in...' });
+              }}
+            />
+          ) : (
+          <>
           {cloudConfigured ? (
             <View style={{ gap: 14 }}>
               <Input label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
@@ -145,6 +158,11 @@ export default function Welcome() {
                 onSubmitEditing={submit}
               />
               {msg ? <Text style={[type.footnote, { color: msg.kind === 'error' ? c.danger : sig.openToWork }]}>{msg.text}</Text> : null}
+              {!signup ? (
+                <Pressable onPress={() => { setMsg(null); setForgot(true); }} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'flex-end' }}>
+                  <Text style={[type.footnote, { color: c.sub, textDecorationLine: 'underline' }]}>Forgot password?</Text>
+                </Pressable>
+              ) : null}
             </View>
           ) : (
             <Text style={[type.callout, { color: c.sub }]}>Accounts are not configured on this build.</Text>
@@ -196,6 +214,8 @@ export default function Welcome() {
               <Text style={{ textDecorationLine: 'underline' }} onPress={() => router.push('/privacy')}>Privacy</Text> ·{' '}
               <Text style={{ textDecorationLine: 'underline' }} onPress={() => router.push('/guidelines')}>Guidelines</Text>
             </Text>
+          )}
+          </>
           )}
         </View>
       </ScrollView>

@@ -12,6 +12,7 @@ import { Button, Icon } from '../ui';
 export type Tab =
   | 'overview'
   | 'members'
+  | 'roles'
   | 'reports'
   | 'appeals'
   | 'posts'

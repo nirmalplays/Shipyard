@@ -7,13 +7,15 @@ import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { AlertCircle, Camera, FileText, Image as ImageIcon, Mic, Play, Pause, Plus, RotateCw, Send, Square, X } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
-import { Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { BOT } from '../data/seed';
+import { effectiveLang, highlightCode, langLabel } from '../lib/code';
 import { NewMessage, useStore } from '../data/store';
 import type { MediaInfo, Message, MessageTag } from '../data/types';
 import { haptic } from '../theme/haptics';
 import { c, mono, serifItalic, sig, type, weight } from '../theme/tokens';
 import { AvatarWithFrame } from './Flair';
+import { MediaViewer, openFile } from './MediaViewer';
 import { SwipeToReply } from './SwipeToReply';
 import { Icon, MonoLabel, timeAgo } from './ui';
 
@@ -46,32 +48,20 @@ function nameOf(state: ReturnType<typeof useStore>['state'], id: string) {
 
 // ---------------------------------------------------------------- pieces
 export function CodeCard({ code, lang }: { code: string; lang?: string }) {
+  const l = effectiveLang(code, lang);
   return (
     <View style={{ width: 240, maxWidth: '100%', borderRadius: 14, backgroundColor: '#0D0D10', borderWidth: 0.5, borderColor: 'rgba(255,255,255,0.14)', paddingTop: 10, paddingHorizontal: 12, paddingBottom: 12 }}>
       <View style={{ flexDirection: 'row', gap: 5, marginBottom: 8, alignItems: 'center' }}>
         {[0, 1, 2].map((i) => (
           <View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#3F3F46' }} />
         ))}
-        {lang ? <Text style={{ fontFamily: mono, fontSize: 9, letterSpacing: 1, color: '#71717A', marginLeft: 'auto' }}>{lang.toUpperCase()}</Text> : null}
+        {l !== 'text' ? <Text style={{ fontFamily: mono, fontSize: 9, letterSpacing: 1, color: '#71717A', marginLeft: 'auto' }}>{langLabel(l).toUpperCase()}</Text> : null}
       </View>
       <Text style={{ fontFamily: mono, fontSize: 11, lineHeight: 18, color: '#E4E4E7' }} selectable>
-        {highlight(code)}
+        {highlightCode(code, l)}
       </Text>
     </View>
   );
-}
-
-const KW = /^(const|let|var|function|return|if|else|for|while|import|from|export|class|new|async|await|def|in|of|true|false|null|undefined|print|useMemo|useEffect|useState)$/;
-function highlight(code: string) {
-  return code.split(/(\/\/.*|#.*|"[^"]*"|'[^']*'|\b\w+\b)/g).map((tok, i) => {
-    if (!tok) return null;
-    const color = /^(\/\/|#)/.test(tok) ? '#71717A' : KW.test(tok) ? '#A78BFA' : /^["']/.test(tok) ? '#FDBA74' : undefined;
-    return (
-      <Text key={i} style={color ? { color } : undefined}>
-        {tok}
-      </Text>
-    );
-  });
 }
 
 /** GOT HIRED / win: the screen's one solid violet card. */
@@ -168,31 +158,51 @@ function VoiceNote({ m, mine }: { m: Message; mine: boolean }) {
   );
 }
 
-function MediaView({ m }: { m: Message }) {
+function MediaView({ m, onLongPress }: { m: Message; onLongPress?: () => void }) {
   const url = useMediaUrl(m.media);
   const media = m.media!;
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const viewer = open && url && (media.kind === 'image' || media.kind === 'video') ? (
+    <MediaViewer media={{ kind: media.kind, url, name: media.name, mime: media.mime }} onClose={() => setOpen(false)} />
+  ) : null;
   if (media.kind === 'image') {
     const ratio = media.width && media.height ? media.width / media.height : 0.83;
     return (
-      <Pressable onPress={() => url && Linking.openURL(url)} accessibilityLabel="Open photo">
+      <Pressable onPress={() => url && setOpen(true)} onLongPress={onLongPress} delayLongPress={350} accessibilityLabel="Open photo">
         <Image
           source={url ? { uri: url } : undefined}
           style={{ width: 220, height: Math.min(300, 220 / ratio), borderRadius: 20, backgroundColor: c.s2 }}
           contentFit="cover"
           transition={150}
         />
+        {viewer}
       </Pressable>
     );
   }
+  const openIt = async () => {
+    if (!url) return;
+    if (media.kind === 'video') return setOpen(true);
+    setBusy(true);
+    try {
+      await openFile(url, media.name ?? 'file', media.mime);
+    } catch {
+      // ignore: the member can retry
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <Pressable
-      onPress={() => url && Linking.openURL(url)}
+      onPress={openIt}
+      onLongPress={onLongPress}
+      delayLongPress={350}
       accessibilityRole="button"
       accessibilityLabel={media.kind === 'video' ? 'Play video' : `Open ${media.name ?? 'file'}`}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 10, width: 230, padding: 12, borderRadius: 16, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd }}
     >
       <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: media.kind === 'video' ? sig.violet : c.s2, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon as={media.kind === 'video' ? Play : FileText} size={18} color={media.kind === 'video' ? '#FFFFFF' : c.tx} fill={media.kind === 'video' ? '#FFFFFF' : undefined} />
+        {busy ? <ActivityIndicator color={c.tx} /> : <Icon as={media.kind === 'video' ? Play : FileText} size={18} color={media.kind === 'video' ? '#FFFFFF' : c.tx} fill={media.kind === 'video' ? '#FFFFFF' : undefined} />}
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[type.footnote, weight(500), { color: c.tx }]} numberOfLines={1}>
@@ -203,6 +213,7 @@ function MediaView({ m }: { m: Message }) {
           {media.size ? ` · ${(media.size / 1024 / 1024).toFixed(1)} MB` : ''}
         </Text>
       </View>
+      {viewer}
     </Pressable>
   );
 }
@@ -295,7 +306,7 @@ export function MessageItem({
               <VoiceNote m={m} mine={mine} />
             </View>
           ) : m.media ? (
-            <MediaView m={m} />
+            <MediaView m={m} onLongPress={() => { haptic('press'); onLongPress(m); }} />
           ) : m.type === 'code' && m.code ? (
             <>
               {m.body ? (
@@ -422,8 +433,13 @@ export function Composer({
   const [recording, setRecording] = useState(false);
   const canRecord = Platform.OS !== 'web';
 
+  const [pending, setPending] = useState<MediaInfo | null>(null);
   const send = (extra?: Partial<NewMessage>) => {
     const body = text.trim();
+    if (!extra && pending) {
+      extra = { type: pending.kind === 'video' ? 'video' : 'image', media: pending };
+      setPending(null);
+    }
     if (!body && !extra) return;
     haptic('tap');
     actions.sendMessage(conversationId, { body, tag, parentId, replyToId: replyTo?.id, ...extra });
@@ -443,9 +459,8 @@ export function Composer({
     const a = res.assets[0];
     const isVideo = a.type === 'video';
     if ((a.fileSize ?? 0) > 100 * 1024 * 1024) return;
-    send({
-      type: isVideo ? 'video' : 'image',
-      media: {
+    // Show a preview first: the member can add a caption, swap or remove it before sending.
+    setPending({
         kind: isVideo ? 'video' : 'image',
         uri: a.uri,
         name: a.fileName ?? (isVideo ? 'video.mp4' : 'photo.jpg'),
@@ -454,7 +469,6 @@ export function Composer({
         width: a.width,
         height: a.height,
         durationMs: a.duration ?? undefined,
-      },
     });
   };
 
@@ -494,7 +508,7 @@ export function Composer({
     );
   }
 
-  const hasText = !!text.trim();
+  const hasText = !!text.trim() || !!pending;
   return (
     <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, gap: 6 }}>
       {replyTo ? (
@@ -505,6 +519,20 @@ export function Composer({
           </Text>
           <Pressable onPress={onClearReply} hitSlop={8} accessibilityLabel="Cancel reply">
             <Icon as={X} size={16} color={c.sub} />
+          </Pressable>
+        </View>
+      ) : null}
+      {pending ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderRadius: 16, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd }}>
+          <View style={{ width: 64, height: 64, borderRadius: 12, overflow: 'hidden', backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center' }}>
+            {pending.kind === 'image' ? <Image source={{ uri: pending.uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : <Icon as={Play} size={22} color={c.tx} />}
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[type.footnote, weight(500), { color: c.tx }]}>{pending.kind === 'video' ? 'Video ready to send' : 'Photo ready to send'}</Text>
+            <Text style={[type.caption, { color: c.sub }]}>Add a caption below, then tap send.</Text>
+          </View>
+          <Pressable onPress={() => setPending(null)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Remove attachment" style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon as={X} size={16} color={c.tx} />
           </Pressable>
         </View>
       ) : null}

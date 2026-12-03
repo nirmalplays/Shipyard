@@ -73,7 +73,8 @@
           "microphonePermission": "Shipyard uses the microphone for voice and video calls."
         }
       ],
-      "expo-video"
+      "expo-video",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": false

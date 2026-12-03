@@ -12,6 +12,7 @@ import {
   Flame,
   GraduationCap,
   Hammer,
+  Heart,
   HeartHandshake,
   Inbox,
   MessageCircle,
@@ -26,7 +27,7 @@ import {
   Users,
   Video,
 } from 'lucide-react-native';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SoftEmpty } from '../components/ExploreCards';
@@ -41,6 +42,7 @@ import { c, sig, type, weight } from '../theme/tokens';
 /** Server icon names (lucide) and legacy emoji from early migrations → lucide components. */
 const ICONS: Record<string, LucideIcon> = {
   'user-plus': UserPlus,
+  heart: Heart,
   'phone-missed': PhoneMissed,
   'user-check': UserCheck,
   flame: Flame,
@@ -105,7 +107,13 @@ export default function Notifications() {
   const [readNow, setReadNow] = useState<string[]>([]);
   const me = state.meId!;
   const items = useMemo(() => [...state.notifications].sort((a, b) => b.createdAt - a.createdAt), [state.notifications]);
-  const isUnread = (n: Notification) => !n.read && !readNow.includes(n.id);
+  // What was new when the page opened keeps its dot for this visit; the bell badge clears as soon as the page is seen.
+  const [fresh] = useState(() => state.notifications.filter((n) => !n.read).map((n) => n.id));
+  const anyUnread = state.notifications.some((n) => !n.read);
+  useEffect(() => {
+    if (anyUnread) actions.markNotificationsRead();
+  }, [anyUnread, actions]);
+  const isUnread = (n: Notification) => fresh.includes(n.id) && !readNow.includes(n.id);
   const unread = items.filter(isUnread).length;
   const groups = useMemo(() => {
     const out: { label: string; items: Notification[] }[] = [];

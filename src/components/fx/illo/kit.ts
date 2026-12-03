@@ -44,6 +44,8 @@ export interface Node {
   tf?: Tf[];
   a?: Anim[];
   g?: Node[];
+  /** Clip this node's children (g) to an SVG path in the node's own coordinates: shading cut to a silhouette. */
+  clip?: string;
 }
 
 export interface Illo {

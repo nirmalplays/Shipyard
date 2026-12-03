@@ -1,14 +1,16 @@
 // Create a post: pick a Thread (or your profile), title, body, then code / link / question / win.
 import { router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
-import { ChevronDown, Code2, HelpCircle, ImagePlus, Link2, Rocket, Trophy, X } from 'lucide-react-native';
+import { Camera, ChevronDown, Code2, HelpCircle, ImagePlus, Link2, Rocket, Trophy, X } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { KAV } from '../components/KAV';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Sheet } from '../components/Sheet';
 import { Avatar, Button, Icon, MonoLabel, Tile } from '../components/ui';
 import { WinComposer } from '../components/WinComposer';
 import { Picked, pickMedia, uploadPostMedia } from '../data/social';
+import { detectLang, Lang, LANGS, langLabel } from '../lib/code';
 import { useMe, useStore } from '../data/store';
 import type { PostType } from '../data/types';
 import { haptic } from '../theme/haptics';
@@ -36,13 +38,17 @@ export default function Compose() {
   const [extra, setExtra] = useState('');
   const [win, setWin] = useState(false);
   const [pick, setPick] = useState(false);
+  const [mediaMenu, setMediaMenu] = useState(false);
+  const [lang, setLang] = useState<Lang | 'auto'>('auto');
+  const autoLang = detectLang(extra);
   const thread = state.threads.find((t) => t.id === threadId);
   const needsExtra = kind === 'code' || kind === 'link';
   const canPost = !uploading && (title.trim().length >= 3 || (files.length > 0 && !needsExtra)) && (!needsExtra || extra.trim().length > 0);
-  const addMedia = async () => {
+  const addMedia = async (camera = false) => {
+    setMediaMenu(false);
     if (mode !== 'cloud') return showToast('Photos and videos need a real account.');
     try {
-      const picked = await pickMedia({ multiple: true });
+      const picked = await pickMedia({ multiple: !camera, camera });
       if (!picked.length) return;
       const video = picked.find((f) => f.kind === 'video');
       setFiles(video ? [video] : [...files.filter((f) => f.kind === 'image'), ...picked].slice(0, 4));
@@ -75,7 +81,7 @@ export default function Compose() {
       body: body.trim(),
       threadId: threadId ?? undefined,
       media,
-      ...(kind === 'code' ? { code: extra, lang: 'ts' } : {}),
+      ...(kind === 'code' ? { code: extra, lang: lang === 'auto' ? autoLang : lang } : {}),
       ...(kind === 'link' ? { link: /^https?:\/\//.test(extra.trim()) ? extra.trim() : `https://${extra.trim()}` } : {}),
     });
     if (threadId) router.replace(`/thread/${threadId}`);
@@ -84,7 +90,7 @@ export default function Compose() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
+      <KAV style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, height: 56, borderBottomWidth: 0.5, borderBottomColor: c.bd }}>
           <Pressable onPress={close} hitSlop={10} accessibilityLabel="Close" style={{ width: 40, height: 44, justifyContent: 'center' }}>
             <Icon as={X} size={24} color={c.tx} />
@@ -135,6 +141,21 @@ export default function Compose() {
               style={{ minHeight: 140, fontFamily: mono, fontSize: 13, backgroundColor: '#0D0D10', color: '#E4E4E7', borderRadius: 14, padding: 14, textAlignVertical: 'top' }}
             />
           ) : null}
+          {kind === 'code' ? (
+            <View style={{ gap: 6 }}>
+              <MonoLabel>Language</MonoLabel>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 6 }}>
+                {[{ key: 'auto' as const, label: autoLang === 'text' ? 'Auto' : `Auto · ${langLabel(autoLang)}` }, ...LANGS].map((l) => {
+                  const on = lang === l.key;
+                  return (
+                    <Pressable key={l.key} onPress={() => { haptic('tick'); setLang(l.key); }} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ height: 30, paddingHorizontal: 12, borderRadius: 15, justifyContent: 'center', backgroundColor: on ? c.tx : 'transparent', borderWidth: 0.5, borderColor: on ? c.tx : c.bd }}>
+                      <Text style={[type.footnote, { color: on ? c.bg : c.tx }]}>{l.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          ) : null}
           {files.length ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {files.map((f) => (
@@ -161,7 +182,7 @@ export default function Compose() {
         </ScrollView>
         <View style={{ borderTopWidth: 0.5, borderTopColor: c.bd, paddingVertical: 10 }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 12 }}>
-            <Pressable onPress={addMedia} accessibilityRole="button" accessibilityLabel="Add photos or a video" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 0.5, borderColor: files.length ? c.ac : c.bd }}>
+            <Pressable onPress={() => setMediaMenu(true)} accessibilityRole="button" accessibilityLabel="Add photos or a video" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 0.5, borderColor: files.length ? c.ac : c.bd }}>
               <Icon as={ImagePlus} size={16} color={files.length ? c.ac : c.tx} />
               <Text style={[type.footnote, { color: files.length ? c.ac : c.tx }]}>{files.length ? `Media · ${files.length}` : 'Photo / video'}</Text>
             </Pressable>
@@ -186,7 +207,7 @@ export default function Compose() {
             })}
           </ScrollView>
         </View>
-      </KeyboardAvoidingView>
+      </KAV>
 
       <Sheet visible={pick} onClose={() => setPick(false)} title="Post to">
         <Pressable onPress={() => { setThreadId(null); setPick(false); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
@@ -202,6 +223,16 @@ export default function Compose() {
           </Pressable>
         ))}
         {!joined.length ? <Text style={[type.callout, { color: c.sub }]}>Join a Thread to post in it.</Text> : null}
+      </Sheet>
+      <Sheet visible={mediaMenu} onClose={() => setMediaMenu(false)} title="Add media">
+        <Pressable onPress={() => addMedia(true)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
+          <Icon as={Camera} size={20} color={c.tx} />
+          <Text style={[type.body, { color: c.tx }]}>Take a photo or video</Text>
+        </Pressable>
+        <Pressable onPress={() => addMedia(false)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
+          <Icon as={ImagePlus} size={20} color={c.tx} />
+          <Text style={[type.body, { color: c.tx }]}>Choose from gallery</Text>
+        </Pressable>
       </Sheet>
       <WinComposer
         visible={win}

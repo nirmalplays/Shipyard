@@ -1,0 +1,308 @@
+// Clips: a full-screen vertical swipe feed. Video posts come first, ranked by saves, comments, reactions and
+// freshness; when there are not enough videos the best text, code and photo posts fill in as big full-screen cards,
+// so the feed is never empty. Opened from Home, Threads and Pods.
+import { Image } from 'expo-image';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { Bookmark, ChevronLeft, Clapperboard, Flame, MessageCircle, Plus, Send, Volume2, VolumeX } from 'lucide-react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, Share, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { Avatar, Icon } from '../components/ui';
+import { publicUrl } from '../data/social';
+import { useStore } from '../data/store';
+import type { Post } from '../data/types';
+import { haptic } from '../theme/haptics';
+import { mono, serifItalic, sig, weight } from '../theme/tokens';
+
+const BG = '#07060F';
+const GRADS: [string, string][] = [
+  ['#2A1C8F', '#0B0820'],
+  ['#06483B', '#03140F'],
+  ['#5E0F31', '#16040C'],
+  ['#0F2C6E', '#050B1C'],
+  ['#43106E', '#10041B'],
+];
+const isVideo = (p: Post) => p.media?.[0]?.kind === 'video';
+const engagement = (p: Post) =>
+  (p.saved ? 6 : 0) + p.comments.length * 3 + Object.values(p.reactions).reduce((a, r) => a + r.length, 0) * 2 + Math.max(0, p.score ?? 0);
+
+/** Ranked clip list: videos first, then the strongest posts as fallback so a session never runs dry. */
+function rankClips(posts: Post[], blocked: string[]) {
+  const now = Date.now();
+  const rank = (p: Post) => {
+    const ageH = (now - p.createdAt) / 3.6e6;
+    return (engagement(p) + 1) / Math.pow(ageH + 2, 0.8);
+  };
+  const ok = posts.filter((p) => !blocked.includes(p.authorId) && (p.body?.trim() || p.code || p.media?.length));
+  const videos = ok.filter(isVideo).sort((a, b) => rank(b) - rank(a));
+  const rest = ok.filter((p) => !isVideo(p)).sort((a, b) => rank(b) - rank(a));
+  return [...videos, ...rest].slice(0, 60);
+}
+
+export default function Clips() {
+  const { state, actions } = useStore();
+  const { height: H, width: W } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const start = useLocalSearchParams<{ start?: string }>().start;
+  const clips = useMemo(() => {
+    const list = rankClips(state.posts, state.blocked);
+    const i = start ? list.findIndex((p) => p.id === start) : -1;
+    return i > 0 ? [list[i], ...list.slice(0, i), ...list.slice(i + 1)] : list;
+  }, [state.posts, state.blocked, start]);
+  const [active, setActive] = useState(0);
+  const [muted, setMuted] = useState(false);
+  const [onViewable] = useState(() => ({ viewableItems }: { viewableItems: { index?: number | null; isViewable: boolean }[] }) => {
+    const v = viewableItems.find((x) => x.isViewable);
+    if (v?.index != null) setActive(v.index);
+  });
+  const videoCount = clips.filter(isVideo).length;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: BG }}>
+      <FlatList
+        data={clips}
+        keyExtractor={(p) => p.id}
+        pagingEnabled
+        showsVerticalScrollIndicator={false}
+        decelerationRate="fast"
+        snapToInterval={H}
+        getItemLayout={(_, i) => ({ length: H, offset: H * i, index: i })}
+        onViewableItemsChanged={onViewable}
+        viewabilityConfig={{ itemVisiblePercentThreshold: 70 }}
+        windowSize={3}
+        initialNumToRender={2}
+        maxToRenderPerBatch={2}
+        renderItem={({ item, index }) => (
+          <Clip
+            post={item}
+            index={index}
+            active={index === active}
+            near={Math.abs(index - active) <= 1}
+            w={W}
+            h={H}
+            top={insets.top}
+            bottom={insets.bottom}
+            muted={muted}
+            onMute={() => setMuted((m) => !m)}
+            author={state.users[item.authorId]}
+            onFire={() => actions.reactPost(item.id, 'fire')}
+            onSave={() => actions.savePost(item.id)}
+            fired={item.reactions.fire.includes(state.meId ?? '')}
+          />
+        )}
+        ListEmptyComponent={
+          <View style={{ height: H, alignItems: 'center', justifyContent: 'center', padding: 30, gap: 12 }}>
+            <Icon as={Clapperboard} size={40} color={sig.lime} />
+            <Text style={[{ fontSize: 28, color: '#FFFFFF', textAlign: 'center' }, weight(500)]}>
+              No clips <Text style={[serifItalic, { color: sig.lime, fontSize: 32 }]}>yet.</Text>
+            </Text>
+            <Text style={{ color: 'rgba(255,255,255,0.7)', textAlign: 'center', fontSize: 15 }}>Post a short video of what you are building and be the first.</Text>
+          </View>
+        }
+      />
+      {/* top bar floats over the feed */}
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6 }}>
+        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityRole="button" accessibilityLabel="Back" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon as={ChevronLeft} size={26} color="#FFFFFF" />
+        </Pressable>
+        <View style={{ alignItems: 'center' }}>
+          <Text style={[{ fontSize: 18, color: '#FFFFFF', letterSpacing: -0.3 }, weight(600)]}>Clips</Text>
+          <Text style={{ fontFamily: mono, fontSize: 9, letterSpacing: 1.2, color: 'rgba(255,255,255,0.6)' }}>{videoCount ? `${videoCount} VIDEO${videoCount === 1 ? '' : 'S'} · BEST OF SHIPYARD` : 'BEST OF SHIPYARD'}</Text>
+        </View>
+        <Pressable onPress={() => router.push('/compose')} accessibilityRole="button" accessibilityLabel="Post a clip" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: sig.lime, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon as={Plus} size={20} color="#0B0A12" />
+          </View>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+type ClipProps = {
+  post: Post;
+  index: number;
+  active: boolean;
+  near: boolean;
+  w: number;
+  h: number;
+  top: number;
+  bottom: number;
+  muted: boolean;
+  onMute: () => void;
+  author?: { id: string; name: string; handle?: string; username?: string };
+  onFire: () => void;
+  onSave: () => void;
+  fired: boolean;
+};
+
+function Clip(props: ClipProps) {
+  const { post, index, active, near, w, h, top, bottom, author } = props;
+  const burst = useSharedValue(0);
+  const lastTap = useRef(0);
+  const firePop = useCallback(() => {
+    burst.set(withSequence(withTiming(1, { duration: 120 }), withTiming(1, { duration: 380 }), withTiming(0, { duration: 260 })));
+  }, [burst]);
+  const onTap = () => {
+    const now = Date.now();
+    if (now - lastTap.current < 300) {
+      haptic('success');
+      if (!props.fired) props.onFire();
+      firePop();
+    }
+    lastTap.current = now;
+  };
+  const heart = useAnimatedStyle(() => ({ opacity: burst.value, transform: [{ scale: 0.6 + burst.value * 0.6 }] }));
+  const media = post.media?.[0];
+  const video = media?.kind === 'video' ? publicUrl(media.path) : null;
+  const photo = media?.kind === 'image' ? publicUrl(media.path) : null;
+  const [g1, g2] = GRADS[index % GRADS.length];
+  const name = author?.name ?? 'Shipyard member';
+
+  return (
+    <View style={{ width: w, height: h, backgroundColor: BG, overflow: 'hidden' }}>
+      <Pressable onPress={onTap} style={{ flex: 1 }} accessibilityLabel="Double tap to fire this clip">
+        {video && near ? (
+          <ClipVideo uri={video} active={active} muted={props.muted} />
+        ) : (
+          <>
+            <Svg style={{ position: 'absolute' }} width="100%" height="100%">
+              <Defs>
+                <LinearGradient id={`cg${post.id}`} x1="0" y1="0" x2="0.3" y2="1">
+                  <Stop offset="0" stopColor={g1} />
+                  <Stop offset="1" stopColor={g2} />
+                </LinearGradient>
+              </Defs>
+              <Rect width="100%" height="100%" fill={`url(#cg${post.id})`} />
+            </Svg>
+            {photo ? <Image source={{ uri: photo }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} contentFit="contain" transition={150} /> : null}
+            {!photo ? <TextClip post={post} top={top} /> : null}
+          </>
+        )}
+      </Pressable>
+      {/* bottom scrim so text stays readable over video */}
+      <Svg pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }} width="100%" height={h * 0.42}>
+        <Defs>
+          <LinearGradient id={`cs${post.id}`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#000000" stopOpacity="0" />
+            <Stop offset="1" stopColor="#000000" stopOpacity="0.78" />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill={`url(#cs${post.id})`} />
+      </Svg>
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: w / 2 - 60, top: h / 2 - 60, width: 120, height: 120, alignItems: 'center', justifyContent: 'center' }, heart]}>
+        <Icon as={Flame} size={110} color="#FF8A3D" fill="#FF8A3D" />
+      </Animated.View>
+
+      {/* caption + author */}
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 84, bottom: bottom + 26, gap: 8 }}>
+        <Pressable onPress={() => router.push(`/profile/${post.authorId}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityRole="button" accessibilityLabel={`${name}'s profile`}>
+          <View style={{ borderRadius: 20, borderWidth: 2, borderColor: '#FFFFFF' }}>
+            <Avatar name={name} userId={post.authorId} size={36} />
+          </View>
+          <Text style={[{ fontSize: 15, color: '#FFFFFF' }, weight(600)]}>{name}</Text>
+        </Pressable>
+        {video || photo ? (
+          <Text style={{ fontSize: 15, lineHeight: 21, color: '#FFFFFF' }} numberOfLines={3}>
+            {post.title ? `${post.title} · ` : ''}
+            {post.body}
+          </Text>
+        ) : null}
+        {post.flair ? <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1, color: sig.lime }}>#{post.flair.toUpperCase()}</Text> : null}
+      </View>
+
+      {/* action rail */}
+      <View style={{ position: 'absolute', right: 10, bottom: bottom + 30, alignItems: 'center', gap: 20 }}>
+        <RailBtn
+          icon={Flame}
+          on={props.fired}
+          onColor="#FF8A3D"
+          count={post.reactions.fire.length}
+          label="Fire"
+          onPress={() => {
+            haptic('tap');
+            if (!props.fired) firePop();
+            props.onFire();
+          }}
+        />
+        <RailBtn icon={MessageCircle} count={post.comments.length} label="Comments" onPress={() => router.push(`/post/${post.id}`)} />
+        <RailBtn icon={Bookmark} on={!!post.saved} onColor={sig.lime} label={post.saved ? 'Saved' : 'Save'} onPress={() => { haptic('tap'); props.onSave(); }} />
+        <RailBtn
+          icon={Send}
+          label="Share"
+          onPress={() => {
+            const text = `${name} on Shipyard: ${(post.title ?? post.body ?? '').slice(0, 120)}`;
+            Share.share({ message: `${text}\nhttps://shipyard-orcin.vercel.app/post/${post.id}` }).catch(() => {});
+          }}
+        />
+        {video ? <RailBtn icon={props.muted ? VolumeX : Volume2} label={props.muted ? 'Unmute' : 'Mute'} onPress={props.onMute} /> : null}
+      </View>
+    </View>
+  );
+}
+
+// Outside the component so the React compiler lets us set a property on the native player.
+function applyMuted(p: { muted: boolean }, m: boolean) {
+  p.muted = m;
+}
+function ClipVideo({ uri, active, muted }: { uri: string; active: boolean; muted: boolean }) {
+  const player = useVideoPlayer(uri, (p) => {
+    p.loop = true;
+  });
+  useEffect(() => {
+    applyMuted(player, muted);
+  }, [player, muted]);
+  useEffect(() => {
+    if (active) player.play();
+    else player.pause();
+  }, [player, active]);
+  return <VideoView player={player} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} contentFit="cover" nativeControls={false} />;
+}
+
+/** A text, code or link post blown up to fill the screen. */
+function TextClip({ post, top }: { post: Post; top: number }) {
+  const body = (post.body ?? '').trim();
+  const big = body.length < 140;
+  return (
+    <Animated.View entering={FadeIn.duration(300)} style={{ flex: 1, paddingHorizontal: 26, paddingTop: top + 80, paddingBottom: 170, justifyContent: 'center', gap: 16 }}>
+      <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.5, color: sig.lime }}>{(post.type ?? 'post').toString().toUpperCase()}</Text>
+      {post.title ? <Text style={[{ fontSize: 30, lineHeight: 35, letterSpacing: -1, color: '#FFFFFF' }, weight(600)]}>{post.title}</Text> : null}
+      {body ? (
+        <Text style={[{ fontSize: big ? 30 : 19, lineHeight: big ? 38 : 27, letterSpacing: big ? -0.8 : -0.2, color: '#FFFFFF' }, weight(big ? 500 : 400)]} numberOfLines={12}>
+          {body}
+        </Text>
+      ) : null}
+      {post.code ? (
+        <View style={{ borderRadius: 16, padding: 14, backgroundColor: 'rgba(0,0,0,0.4)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }}>
+          <Text style={{ fontFamily: mono, fontSize: 13, lineHeight: 19, color: '#E8E4FF' }} numberOfLines={12}>
+            {post.code}
+          </Text>
+        </View>
+      ) : null}
+    </Animated.View>
+  );
+}
+
+function RailBtn({ icon, label, count, on, onColor, onPress }: { icon: typeof Flame; label: string; count?: number; on?: boolean; onColor?: string; onPress: () => void }) {
+  const s = useSharedValue(1);
+  const st = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
+  return (
+    <Pressable
+      onPress={() => {
+        s.set(withSequence(withTiming(0.8, { duration: 70 }), withSpring(1, { damping: 6 })));
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={{ alignItems: 'center', gap: 3 }}
+    >
+      <Animated.View style={[{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.28)' }, st]}>
+        <Icon as={icon} size={27} color={on ? onColor ?? '#FFFFFF' : '#FFFFFF'} fill={on ? onColor : 'transparent'} />
+      </Animated.View>
+      {count != null ? <Text style={[{ fontSize: 12, color: '#FFFFFF' }, weight(600)]}>{count}</Text> : null}
+    </Pressable>
+  );
+}

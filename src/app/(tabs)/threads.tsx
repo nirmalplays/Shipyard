@@ -2,7 +2,7 @@
 // Threads by category, people to follow, rising builders, the Got Hired wall and squads looking for people.
 // Every count is real (src/data/explore.ts → 0011_explore.sql). Phone: carousels and lists; desktop: a 2-3 column grid.
 import { router } from 'expo-router';
-import { Bell, Compass, PartyPopper, Plus, Search, TrendingUp, Users } from 'lucide-react-native';
+import { Bell, Clapperboard, Compass, PartyPopper, Plus, Search, TrendingUp, Users } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,7 +20,7 @@ import {
   useExploreCols,
 } from '../../components/ExploreCards';
 import { fmtCount } from '../../components/PostCard';
-import { AccentTitle, Button, Chip, Icon, MonoLabel, PressableScale, Tile, useWide } from '../../components/ui';
+import { AccentTitle, Chip, Icon, MonoLabel, PressableScale, Tile, useWide } from '../../components/ui';
 import { CATEGORIES, loadExploreHub, type ExploreData, type ThreadCategory, useFocusLoad } from '../../data/explore';
 import { useMe, useStore } from '../../data/store';
 import { haptic } from '../../theme/haptics';
@@ -204,8 +204,10 @@ export default function Explore() {
       >
         <View style={{ gap: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
-            <AccentTitle text="Explore the" accent="yard." />
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <AccentTitle text="Explore the" accent="yard." size={30} />
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 }}>
               <Pressable onPress={() => router.push('/notifications')} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={`Notifications${unread ? `, ${unread} unread` : ''}`}>
                 <Icon as={Bell} size={23} color={c.tx} />
                 {unread ? (
@@ -214,7 +216,22 @@ export default function Explore() {
                   </View>
                 ) : null}
               </Pressable>
-              <Button title="Thread" icon={Plus} small variant="secondary" onPress={() => router.push('/thread/new')} />
+              <Pressable
+                onPress={() => router.push('/clips')}
+                accessibilityRole="button"
+                accessibilityLabel="Clips"
+                style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Icon as={Clapperboard} size={19} color={c.tx} />
+              </Pressable>
+              <Pressable
+                onPress={() => router.push('/thread/new')}
+                accessibilityRole="button"
+                accessibilityLabel="Start a Thread"
+                style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Icon as={Plus} size={21} color={c.tx} />
+              </Pressable>
             </View>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: 14, backgroundColor: c.s2, paddingHorizontal: 14 }}>

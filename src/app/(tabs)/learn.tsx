@@ -5,11 +5,12 @@ import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RightRail } from '../../components/RightRail';
+import { StudyBuddyCard } from '../../components/StudyBuddyCard';
 import { AccentTitle, Button, MonoLabel, PressableScale, Tag, Tile, useWide } from '../../components/ui';
 import { ClassItem, createPrivatePod, isLive, joinCall, joinLearning, joinPrivatePod, LearningPod, loadLearning, podName, rsvpClass, Topic, whenLabel } from '../../data/learning';
 import { useMe, useStore } from '../../data/store';
 import { haptic } from '../../theme/haptics';
-import { c, sig, type, weight } from '../../theme/tokens';
+import { c, mono, sig, type, weight } from '../../theme/tokens';
 
 type Data = Awaited<ReturnType<typeof loadLearning>>;
 
@@ -74,6 +75,7 @@ export default function Learn() {
     <ScrollView showsVerticalScrollIndicator={!wide} contentContainerStyle={{ paddingTop: 22, paddingBottom: 60 }}>
       <View style={{ paddingHorizontal: pad, gap: 18 }}>
         <AccentTitle text={"Learn what\nyou're"} accent="missing." />
+        <StudyBuddyCard meId={me.id} meName={me.name} />
 
         {/* 01 — level */}
         <MonoLabel>01 — Your level</MonoLabel>
@@ -143,6 +145,21 @@ export default function Learn() {
         </ScrollView>
       ) : null}
 
+      <Pressable
+        onPress={() => router.push('/pods')}
+        accessibilityRole="button"
+        accessibilityLabel="Discover Pods"
+        style={({ pressed }) => ({ marginHorizontal: pad, marginTop: 22, borderRadius: 22, padding: 18, backgroundColor: '#5B3DF5', overflow: 'hidden', transform: [{ scale: pressed ? 0.98 : 1 }] })}
+      >
+        <View style={{ position: 'absolute', right: -30, top: -40, width: 160, height: 160, borderRadius: 80, backgroundColor: 'rgba(255,255,255,0.10)' }} />
+        <View style={{ position: 'absolute', right: 30, bottom: -50, width: 110, height: 110, borderRadius: 55, backgroundColor: 'rgba(198,244,50,0.25)' }} />
+        <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.2, color: 'rgba(255,255,255,0.8)' }}>DISCOVER · {(data?.pods.filter((p) => p.visibility !== 'private').length ?? 0)} PODS · {(data?.topics ?? []).length} TOPICS</Text>
+        <Text style={[{ fontSize: 24, letterSpacing: -0.5, color: '#FFFFFF', marginTop: 6 }, weight(600)]}>Find your Pod</Text>
+        <Text style={[type.footnote, { color: 'rgba(255,255,255,0.85)', marginTop: 4, maxWidth: 260 }]}>Picked for you: your stack, your weak spots, friends and classmates already inside.</Text>
+        <View style={{ alignSelf: 'flex-start', marginTop: 12, height: 34, paddingHorizontal: 16, borderRadius: 17, backgroundColor: '#FFFFFF', justifyContent: 'center' }}>
+          <Text style={[type.footnote, weight(600), { color: '#5B3DF5' }]}>Explore Pods →</Text>
+        </View>
+      </Pressable>
       <View style={{ paddingHorizontal: pad, gap: 4, marginTop: 22 }}>
         {myPods.length ? (
           <>

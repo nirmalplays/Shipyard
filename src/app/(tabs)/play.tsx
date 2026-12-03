@@ -5,6 +5,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RightRail } from '../../components/RightRail';
 import { ChevronRight, Flame, Gamepad2, Trophy } from 'lucide-react-native';
+import { HowToPlay } from '../../components/GameRules';
 import { AccentTitle, Avatar, Icon, MonoLabel, PressableScale, useWide } from '../../components/ui';
 import { dayIndex } from '../../data/games';
 import { LeaderRow, useStore } from '../../data/store';
@@ -95,6 +96,10 @@ export default function Play() {
         </Text>
       ) : null}
 
+      <View style={{ marginTop: 14 }}>
+        <HowToPlay game="all" />
+      </View>
+
       <PressableScale
         onPress={() => {
           haptic('tap');
@@ -152,9 +157,9 @@ export default function Play() {
         })}
       </View>
 
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 22, marginBottom: 6 }}>
+      <View style={{ marginTop: 22, marginBottom: 6, gap: 4 }}>
         <MonoLabel>Leaderboard · this week</MonoLabel>
-        <View style={{ flexDirection: 'row', gap: 14 }}>
+        <View style={{ flexDirection: 'row', gap: 18, flexWrap: 'wrap' }}>
           {SCOPES.map((s) => (
             <Pressable
               key={s.key}
