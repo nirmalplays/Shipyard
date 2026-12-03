@@ -342,7 +342,7 @@ export const EMPTY_FLAIR: Flair = { banner: null, frame: null, cover: null, colo
 
 let catalog: Promise<Record<string, CatalogItem>> | null = null;
 function loadCatalog() {
-  catalog ??= Promise.resolve(supabase.from('cosmetics').select('id, type, name, art')).then(({ data, error }) => {
+  catalog ??= Promise.resolve(supabase.from('cosmetics').select('id, type, name, art').eq('hidden', false)).then(({ data, error }) => {
     if (error) {
       catalog = null;
       return {};

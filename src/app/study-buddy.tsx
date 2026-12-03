@@ -1,9 +1,9 @@
 // Study Buddy: set what you're studying, watch the scanner find this week's picks, then "Study together" or
 // "Not this week" on each card (drag or tap). A mutual yes plays the match moment and ends in a plan for the first session.
 import { router, useLocalSearchParams } from 'expo-router';
-import { BookOpen, Check, ChevronLeft, Clock, Flame, Languages, MessageCircle, Settings2, Sparkles, X } from 'lucide-react-native';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated as RNAnimated, Dimensions, Easing as REasing, PanResponder, Pressable, ScrollView, Switch, Text, TextInput, View, type ViewStyle } from 'react-native';
+import { BookOpen, Check, ChevronLeft, ChevronRight, Clock, Flame, Heart, Languages, MessageCircle, Settings2, Sparkles, Users, X } from 'lucide-react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Dimensions, Pressable, ScrollView, Switch, Text, TextInput, View, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
@@ -23,24 +23,26 @@ import Svg, { Circle, Defs, Line, LinearGradient, Path, RadialGradient, Rect, St
 import { Avatar, Button, Empty, Icon, MonoLabel } from '../components/ui';
 import { useMe, useStore } from '../data/store';
 import {
-  daysToRefresh,
   endStudyBuddy,
+  fitReason,
   goalLabel,
   GOALS,
   LANGS,
   levelLabel,
   LEVELS,
-  loadStudy,
+  loadStudyToday,
   logStudySession,
-  matchReason,
   saveStudyPrefs,
   slotLabel,
   SLOTS,
-  studySwipe,
+  studyChoose,
+  studyDecline,
   TOPICS,
+  type StudyPerson,
   type StudyPick,
   type StudyPrefs,
   type StudyState,
+  type StudyToday,
 } from '../data/studyBuddy';
 import { haptic } from '../theme/haptics';
 import { mono, serifItalic, sig, type, weight } from '../theme/tokens';
@@ -59,47 +61,50 @@ const CARD_COLS: [string, string][] = [
 const GLYPHS = ['{ }', '</>', ';', '++', 'λ', '#', '=>', '[ ]', '✓', '01', '( )', '&&'];
 const DEFAULT_PREFS: StudyPrefs = { open: true, goal: 'dsa', topics: [], level: 'intermediate', slots: [], languages: ['English'], same_college_only: false, note: '' };
 
-type Phase = 'loading' | 'setup' | 'finding' | 'deck';
+type Phase = 'loading' | 'setup' | 'finding' | 'list';
 
-// Sample people for ?preview=1: shows the scanner, cards and match moment without touching the database.
-const SAMPLE: StudyPick[] = [
-  { id: 'sample_aanya', name: 'Aanya Rao', username: 'aanya.codes', college: 'VIT Chennai', goal: 'dsa', topics: ['Graphs', 'DP', 'Trees'], level: 'intermediate', slots: ['evenings', 'weekends'], languages: ['English', 'Tamil'], note: "Striver's sheet, 3 a day. I explain out loud, you catch my bugs.", stack: ['C++'], score: 22, shared_topics: ['Graphs', 'DP'], shared_slots: ['evenings'], same_college: true, same_goal: true },
-  { id: 'sample_kabir', name: 'Kabir Shah', username: 'kabir.dev', college: 'IIIT Hyderabad', goal: 'dsa', topics: ['Arrays', 'Graphs', 'Greedy'], level: 'advanced', slots: ['late', 'weekends'], languages: ['English', 'Hindi'], note: 'Prepping for Google. Weekly mock rounds?', stack: ['Java'], score: 17, shared_topics: ['Graphs'], shared_slots: ['weekends'], same_college: false, same_goal: true },
-  { id: 'sample_meera', name: 'Meera Iyer', username: 'meera.builds', college: 'SRM', goal: 'dsa', topics: ['DP', 'Recursion'], level: 'intermediate', slots: ['evenings'], languages: ['English'], note: '', stack: ['Python'], score: 14, shared_topics: ['DP'], shared_slots: ['evenings'], same_college: false, same_goal: true },
+const sample = (p: StudyPick, extra: Partial<StudyPerson> = {}): StudyPerson => ({ ...p, chose_me: false, i_chose: false, has_prefs: true, ...extra });
+// Sample people for ?preview=1: shows the scanner, the list and the pairing moment without touching the database.
+const SAMPLE: StudyPerson[] = [
+  sample({ id: 'sample_aanya', name: 'Aanya Rao', username: 'aanya.codes', college: 'VIT Chennai', goal: 'dsa', topics: ['Graphs', 'DP', 'Trees'], level: 'intermediate', slots: ['evenings', 'weekends'], languages: ['English', 'Tamil'], note: "Striver's sheet, 3 a day. I explain out loud, you catch my bugs.", stack: ['C++'], score: 22, shared_topics: ['Graphs', 'DP'], shared_slots: ['evenings'], same_college: true, same_goal: true }),
+  sample({ id: 'sample_kabir', name: 'Kabir Shah', username: 'kabir.dev', college: 'IIIT Hyderabad', goal: 'dsa', topics: ['Arrays', 'Graphs', 'Greedy'], level: 'advanced', slots: ['late', 'weekends'], languages: ['English', 'Hindi'], note: 'Prepping for Google. Weekly mock rounds?', stack: ['Java'], score: 17, shared_topics: ['Graphs'], shared_slots: ['weekends'], same_college: false, same_goal: true }),
+  sample({ id: 'sample_meera', name: 'Meera Iyer', username: 'meera.builds', college: 'SRM', goal: 'dsa', topics: ['DP', 'Recursion'], level: 'intermediate', slots: ['evenings'], languages: ['English'], note: '', stack: ['Python'], score: 14, shared_topics: ['DP'], shared_slots: ['evenings'], same_college: false, same_goal: true }),
 ];
+const SAMPLE_IN: StudyPerson = sample(
+  { id: 'sample_rohan', name: 'Rohan Das', username: 'rohan.ships', college: 'BITS Pilani', goal: 'dsa', topics: ['Trees', 'Graphs'], level: 'intermediate', slots: ['evenings'], languages: ['English', 'Hindi'], note: 'Need someone to keep me honest on 2 problems a day.', stack: ['C++'], score: 30, shared_topics: ['Graphs'], shared_slots: ['evenings'], same_college: false, same_goal: true },
+  { chose_me: true },
+);
+const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
 
 export default function StudyBuddy() {
   const { mode, actions } = useStore();
   const me = useMe();
-  const [data, setData] = useState<StudyState | null>(null);
+  const [data, setData] = useState<StudyToday | null>(null);
   const [phase, setPhase] = useState<Phase>('loading');
-  const [deck, setDeck] = useState<StudyPick[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [match, setMatch] = useState<StudyPick | null>(null);
+  const [match, setMatch] = useState<StudyPerson | null>(null);
   const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const preview = useLocalSearchParams<{ preview?: string }>().preview === '1';
 
   const refresh = useCallback(
     (animate: boolean) =>
-      loadStudy()
+      loadStudyToday()
         .then((d) => {
           setData(d);
           setError(null);
-          if (!d.prefs) return setPhase('setup');
-          setDeck(d.picks);
-          setPhase(animate && d.picks.length ? 'finding' : 'deck');
+          setPhase(animate && d.suggestions.length && !d.locked_until ? 'finding' : 'list');
         })
         .catch((e) => {
           setError(e instanceof Error ? e.message : String(e));
-          setPhase('deck');
+          setPhase('list');
         }),
     [],
   );
   useEffect(() => {
     if (preview) {
       const t = setTimeout(() => {
-        setData({ prefs: DEFAULT_PREFS, picks: SAMPLE, buddies: [], week: '', pool: SAMPLE.length });
-        setDeck(SAMPLE);
+        setData({ prefs: DEFAULT_PREFS, suggestions: SAMPLE, incoming: [SAMPLE_IN], buddies: [], locked_until: null, choices_left: 3, day: '' });
         setPhase('finding');
       }, 0);
       return () => clearTimeout(t);
@@ -107,23 +112,46 @@ export default function StudyBuddy() {
     if (mode === 'cloud') refresh(true);
   }, [mode, refresh, preview]);
 
-  const decide = async (p: StudyPick, yes: boolean) => {
-    setDeck((d) => d.filter((x) => x.id !== p.id));
+  const patch = (id: string, f: (p: StudyPerson) => StudyPerson | null) =>
+    setData((d) => {
+      if (!d) return d;
+      const map = (xs: StudyPerson[]) => xs.map((x) => (x.id === id ? f(x) : x)).filter(Boolean) as StudyPerson[];
+      return { ...d, suggestions: map(d.suggestions), incoming: map(d.incoming) };
+    });
+
+  const choose = async (p: StudyPerson) => {
+    haptic('success');
+    setError(null);
     if (preview) {
-      if (yes) setTimeout(() => setMatch(p), 200);
+      if (p.chose_me) {
+        patch(p.id, () => null);
+        setTimeout(() => setMatch(p), 250);
+      } else {
+        patch(p.id, (x) => ({ ...x, i_chose: true }));
+        setData((d) => (d ? { ...d, choices_left: Math.max(0, d.choices_left - 1) } : d));
+      }
       return;
     }
+    setBusy(p.id);
     try {
-      const r = await studySwipe(p.id, yes);
-      if (r.matched) {
-        setMatch(p);
-        loadStudy().then((d) => setData(d));
+      const r = await studyChoose(p.id);
+      if (r.matched) setMatch(p);
+      else {
+        patch(p.id, (x) => ({ ...x, i_chose: true }));
+        setData((d) => (d ? { ...d, choices_left: Math.max(0, d.choices_left - 1) } : d));
       }
+      if (r.matched) refresh(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
     }
   };
-
+  const decline = async (p: StudyPerson) => {
+    haptic('tick');
+    patch(p.id, () => null);
+    if (!preview) await studyDecline(p.id).catch(() => {});
+  };
   const openChat = async (userId: string) => {
     try {
       const cid = await actions.openDM(userId);
@@ -136,17 +164,16 @@ export default function StudyBuddy() {
   if (mode !== 'cloud' && !preview) {
     return (
       <Shell title="Study Buddy">
-        <Empty title="Sign in to find a study buddy" body="Study Buddy matches real members, so it needs an account." />
+        <Empty title="Sign in to find a study buddy" body="Study Buddy pairs real members, so it needs an account." />
       </Shell>
     );
   }
-
   if (phase === 'setup' || editing) {
     return (
       <Setup
         initial={data?.prefs ?? DEFAULT_PREFS}
         first={!data?.prefs}
-        onCancel={data?.prefs ? () => setEditing(false) : undefined}
+        onCancel={() => setEditing(false)}
         onSaved={() => {
           setEditing(false);
           setPhase('loading');
@@ -156,21 +183,37 @@ export default function StudyBuddy() {
     );
   }
 
+  const locked = data?.locked_until ?? null;
+  const sugg = data?.suggestions ?? [];
+  const incoming = data?.incoming ?? [];
   return (
     <View style={{ flex: 1, backgroundColor: BG }}>
       <Backdrop />
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <TopBar title="Study Buddy" right={data?.prefs ? <IconBtn icon={Settings2} label="Study Buddy settings" onPress={() => setEditing(true)} /> : null} />
+        <TopBar title="Study Buddy" right={<IconBtn icon={Settings2} label="Study Buddy settings" onPress={() => setEditing(true)} />} />
         {phase === 'loading' ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ fontFamily: mono, color: SUB, letterSpacing: 1.2, fontSize: 11 }}>LOADING</Text>
           </View>
         ) : phase === 'finding' ? (
-          <Scanner me={me} picks={deck} goal={data?.prefs?.goal ?? 'dsa'} pool={data?.pool ?? deck.length} onDone={() => setPhase('deck')} />
+          <Scanner me={me} picks={sugg} goal={data?.prefs?.goal ?? 'dsa'} pool={sugg.length} onDone={() => setPhase('list')} />
         ) : (
-          <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
-            {error ? <Text style={[type.footnote, { color: '#FF8A9A', textAlign: 'center', marginHorizontal: 20 }]}>{error}</Text> : null}
-            <Deck picks={deck} pool={data?.pool ?? 0} onDecide={decide} />
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 60 }}>
+            <Animated.View entering={FadeInDown.duration(420)} style={{ marginTop: 4 }}>
+              <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.5, color: sig.lime }}>{locked ? 'PAIRED THIS WEEK' : 'NEW SUGGESTIONS EVERY DAY'}</Text>
+              <Text style={{ fontSize: 34, lineHeight: 40, letterSpacing: -1.3, color: INK, marginTop: 6, ...weight(400) }}>
+                {locked ? 'You have a ' : 'Pick your '}
+                <Text style={[serifItalic, { fontSize: 40, color: sig.lime }]}>study buddy.</Text>
+              </Text>
+              <Text style={[type.callout, { color: SUB, marginTop: 6 }]}>
+                {locked
+                  ? `Study together this week. You can look for another buddy on ${fmtDay(locked)}, or sooner if you end the pair.`
+                  : 'Choose someone below. They get a note that you chose them. If they choose you back, you are a pair.'}
+              </Text>
+            </Animated.View>
+            {error ? <Text style={[type.footnote, { color: '#FF8A9A', marginTop: 12 }]}>{error}</Text> : null}
+            {!data?.prefs && !locked ? <SetupNudge onPress={() => setEditing(true)} /> : null}
+
             <Buddies
               rows={data?.buddies ?? []}
               onMessage={openChat}
@@ -184,10 +227,48 @@ export default function StudyBuddy() {
                 refresh(false);
               }}
             />
+
+            {incoming.length ? (
+              <View style={{ marginTop: 26, gap: 12 }}>
+                <SectionHead label="CHOSE YOU" right={`${incoming.length} waiting`} lime />
+                {incoming.map((p, i) => (
+                  <PersonCard key={p.id} p={p} i={i} busy={busy === p.id} locked={!!locked} onChoose={() => choose(p)} onDecline={() => decline(p)} />
+                ))}
+              </View>
+            ) : null}
+
+            {!locked ? (
+              <View style={{ marginTop: 26, gap: 12 }}>
+                <SectionHead label="TODAY'S SUGGESTIONS" right={`${data?.choices_left ?? 0} ${data?.choices_left === 1 ? 'choice' : 'choices'} left today`} />
+                {sugg.length ? (
+                  sugg.map((p, i) => <PersonCard key={p.id} p={p} i={i} busy={busy === p.id} noneLeft={(data?.choices_left ?? 0) <= 0} onChoose={() => choose(p)} />)
+                ) : (
+                  <View style={{ borderRadius: 22, padding: 18, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', gap: 8 }}>
+                    <Text style={[type.bodyMedium, { color: INK }]}>{"That's everyone for today."}</Text>
+                    <Text style={[type.callout, { color: SUB }]}>New suggestions arrive tomorrow. Meanwhile, a Pod is a good place to study with a few people.</Text>
+                    <View style={{ flexDirection: 'row', marginTop: 4 }}>
+                      <Pill label="Find a Pod" primary onPress={() => router.push('/pods')} />
+                    </View>
+                  </View>
+                )}
+              </View>
+            ) : null}
+            <HowItWorks />
           </ScrollView>
         )}
       </SafeAreaView>
-      {match ? <MatchMoment me={me} buddy={match} onMessage={() => { const id = match.id; setMatch(null); if (!preview) openChat(id); }} onClose={() => setMatch(null)} /> : null}
+      {match ? (
+        <MatchMoment
+          me={me}
+          buddy={match}
+          onMessage={() => {
+            const id = match.id;
+            setMatch(null);
+            if (!preview) openChat(id);
+          }}
+          onClose={() => setMatch(null)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -384,7 +465,7 @@ function Setup({ initial, first, onSaved, onCancel }: { initial: StudyPrefs; fir
 // A radar sweep over everyone who is looking this week. Topic chips pop in, the checklist ticks, then this
 // week's picks lock into a triangle around you with a double shockwave.
 const GHOSTS = ['Riya S', 'Arjun K', 'Neha P', 'Dev M', 'Ishaan R', 'Zoya F', 'Rahul T', 'Sana Q'];
-const SCAN_STEPS = ['Your goal and level', 'Topics and free times', "This week's picks"];
+const SCAN_STEPS = ['What you study', 'Who studies the same', "Today's suggestions"];
 const CONVERGE_AT = 2900;
 const LOCK = [-90, 30, 150].map((d) => (d * Math.PI) / 180);
 const pt = (cx: number, cy: number, r: number, a: number) => `${(cx + Math.cos(a) * r).toFixed(1)} ${(cy + Math.sin(a) * r).toFixed(1)}`;
@@ -450,16 +531,16 @@ function Scanner({ me, picks, goal, pool, onDone }: { me: { id: string; name: st
     <View style={{ flex: 1 }}>
       <View style={{ alignItems: 'center', paddingHorizontal: 20, marginTop: 4 }}>
         <Animated.Text key={`l${locked}`} entering={FadeIn.duration(300)} style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.5, color: locked ? sig.lime : SUB }}>
-          {locked ? 'MATCHED ON WHAT YOU STUDY' : 'SCANNING THIS WEEK'}
+          {locked ? 'PICKED FOR WHAT YOU STUDY' : 'LOOKING FOR YOUR PEOPLE'}
         </Animated.Text>
         <Animated.View key={`t${locked}`} entering={locked ? FadeInDown.duration(380).springify().damping(14) : FadeIn.duration(300)}>
           <Text style={{ marginTop: 8, fontSize: 34, lineHeight: 40, letterSpacing: -1.3, color: INK, textAlign: 'center', ...weight(400) }}>
             {locked ? (
               <>
                 <Text style={[serifItalic, { fontSize: 42, color: sig.lime }]}>
-                  {top3.length} great {top3.length === 1 ? 'fit' : 'fits'}
+                  {picks.length} {picks.length === 1 ? 'person' : 'people'}
                 </Text>{' '}
-                this week.
+                for you today.
               </>
             ) : (
               <>
@@ -564,7 +645,7 @@ function Scanner({ me, picks, goal, pool, onDone }: { me: { id: string; name: st
               <Text style={[type.callout, weight(done || active ? 500 : 400), { color: done ? INK : active ? INK : SUB, flex: 1 }]}>{s}</Text>
               {done ? (
                 <Animated.Text entering={FadeIn.duration(250)} style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1, color: sig.lime }}>
-                  {i === 0 ? goalLabel(goal).split(' ')[0].toUpperCase() : i === 1 ? `${chips.length} TOPICS` : `${top3.length} PICKS`}
+                  {i === 0 ? goalLabel(goal).split(' ')[0].toUpperCase() : i === 1 ? `${chips.length} TOPICS` : `${picks.length} PEOPLE`}
                 </Animated.Text>
               ) : null}
             </View>
@@ -574,7 +655,7 @@ function Scanner({ me, picks, goal, pool, onDone }: { me: { id: string; name: st
           <Animated.View style={[{ height: 4, borderRadius: 2, backgroundColor: sig.lime }, progStyle]} />
         </View>
         <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.1, color: SUB }}>
-          {locked ? `CHECKED ${Math.max(pool, top3.length)} LEARNERS · NEW PICKS IN ${daysToRefresh()} ${daysToRefresh() === 1 ? 'DAY' : 'DAYS'}` : 'MATCHING ON TOPICS, FREE TIMES AND LEVEL'}
+          {locked ? `${Math.max(pool, picks.length)} SUGGESTIONS · NEW ONES TOMORROW` : 'MATCHING ON TOPICS, FREE TIMES AND LEVEL'}
         </Text>
       </View>
     </View>
@@ -644,73 +725,167 @@ function TopicPop({ label, x, y, delay, gone }: { label: string; x: number; y: n
   );
 }
 
-// ---------------------------------------------------------------- the deck
+// ---------------------------------------------------------------- suggestions
 const WATERMARK: Record<string, string> = { dsa: '{ }', placements: '✓', web: '</>', app: '[ ]', ml: 'λ', cs: '01', exams: '#', system: '=>' };
 const hashId = (s: string) => {
   let h = 7;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
   return Math.abs(h);
 };
-type Fling = (yes: boolean) => void;
-
-function Deck({ picks, pool, onDecide }: { picks: StudyPick[]; pool: number; onDecide: (p: StudyPick, yes: boolean) => void }) {
-  const [drag] = useState(() => new RNAnimated.Value(0));
-  const flingRef = useRef<Fling | null>(null);
-  const [top, next, third] = picks;
-  if (!top) {
-    return (
-      <Animated.View entering={FadeIn.duration(400)} style={{ margin: 20, borderRadius: 26, padding: 22, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', gap: 10 }}>
-        <Icon as={Sparkles} size={26} color={sig.lime} />
-        <Text style={{ fontSize: 26, lineHeight: 30, letterSpacing: -0.8, color: INK, ...weight(400) }}>
-          {pool ? "That's this week's" : "You're"} <Text style={[serifItalic, { fontSize: 30, color: sig.lime }]}>{pool ? 'picks.' : 'early.'}</Text>
-        </Text>
-        <Text style={[type.body, { color: SUB }]}>
-          New people arrive in {daysToRefresh()} {daysToRefresh() === 1 ? 'day' : 'days'}. {pool ? `${pool} ${pool === 1 ? 'person is' : 'people are'} looking for a buddy right now.` : "You're one of the first here. The moment someone studying the same thing joins, they show up. Invite a friend to get it going."}
-        </Text>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
-          <Pill label="Find a Pod" primary onPress={() => router.push('/pods')} />
-          <Pill label="Invite a friend" onPress={() => router.push('/ambassadors')} />
-        </View>
-      </Animated.View>
-    );
-  }
-  const WH = Dimensions.get('window').height;
-  const h = Math.max(390, Math.min(600, WH - 300));
+function SectionHead({ label, right, lime }: { label: string; right?: string; lime?: boolean }) {
   return (
-    <Animated.View entering={FadeInDown.duration(420).springify().damping(16)} style={{ paddingHorizontal: 18, paddingTop: 2 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 }}>
-        <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.3, color: SUB }}>{"THIS WEEK'S PICKS"}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-          {picks.slice(0, 6).map((p, i) => (
-            <View key={p.id} style={{ width: i === 0 ? 18 : 7, height: 7, borderRadius: 4, backgroundColor: i === 0 ? sig.lime : 'rgba(255,255,255,0.3)' }} />
-          ))}
-          <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1, color: INK, marginLeft: 4 }}>{picks.length} LEFT</Text>
-        </View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {lime ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: sig.lime }} /> : null}
+        <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.4, color: lime ? sig.lime : SUB }}>{label}</Text>
       </View>
-      <View style={{ height: h + 28, marginTop: 14 }}>
-        {third ? <Behind key={third.id + '_b2'} p={third} h={h} level={2} drag={drag} /> : null}
-        {next ? <Behind key={next.id + '_b1'} p={next} h={h} level={1} drag={drag} /> : null}
-        <SwipeCard key={top.id} p={top} h={h} drag={drag} flingRef={flingRef} onDecide={(yes) => onDecide(top, yes)} />
-      </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start', gap: 26, marginTop: 4 }}>
-        <RoundBtn label="Not this week" icon={X} onPress={() => flingRef.current?.(false)} />
-        <RoundBtn label="Study together" icon={BookOpen} primary onPress={() => flingRef.current?.(true)} />
-      </View>
-    </Animated.View>
+      {right ? <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1, color: SUB }}>{right.toUpperCase()}</Text> : null}
+    </View>
   );
 }
-/** A card waiting underneath; it grows into place as you drag the top one away. */
-function Behind({ p, h, level, drag }: { p: StudyPick; h: number; level: 1 | 2; drag: RNAnimated.Value }) {
-  const s0 = level === 1 ? 0.95 : 0.9;
-  const s1 = level === 1 ? 1 : 0.95;
-  const ty = (s: number, k: number) => (h * (1 - s)) / 2 + k * 13;
-  const scale = drag.interpolate({ inputRange: [0, 1], outputRange: [s0, s1] });
-  const translateY = drag.interpolate({ inputRange: [0, 1], outputRange: [ty(s0, level), ty(s1, level - 1)] });
-  const dim = drag.interpolate({ inputRange: [0, 1], outputRange: level === 1 ? [1, 0] : [1, 1] });
+function SetupNudge({ onPress }: { onPress: () => void }) {
   return (
-    <RNAnimated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, transform: [{ translateY }, { scale }] }}>
-      <PickCard p={p} h={h} dim={dim} />
-    </RNAnimated.View>
+    <Pressable onPress={onPress} accessibilityRole="button" style={{ marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, padding: 14, backgroundColor: 'rgba(200,255,77,0.1)', borderWidth: 1, borderColor: 'rgba(200,255,77,0.4)' }}>
+      <Icon as={Sparkles} size={20} color={sig.lime} />
+      <View style={{ flex: 1 }}>
+        <Text style={[type.bodyMedium, { color: INK }]}>Get better suggestions</Text>
+        <Text style={[type.footnote, { color: SUB }]}>Add what you study and when you are free. Takes 20 seconds.</Text>
+      </View>
+      <Icon as={ChevronRight} size={18} color={sig.lime} />
+    </Pressable>
+  );
+}
+function HowItWorks() {
+  const rows: [typeof X, string][] = [
+    [Sparkles, 'A few new people are suggested to you every day, picked by what you both study.'],
+    [Heart, 'Choose up to 3 people a day. Each one gets a note that you chose them.'],
+    [Users, 'If they choose you back, you are study buddies and a chat opens for you both.'],
+    [Clock, 'One buddy at a time: you can find another after a week, or sooner if the pair ends.'],
+  ];
+  return (
+    <View style={{ marginTop: 30, borderRadius: 22, padding: 16, gap: 12, backgroundColor: 'rgba(255,255,255,0.04)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' }}>
+      <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.4, color: SUB }}>HOW IT WORKS</Text>
+      {rows.map(([icon, text]) => (
+        <View key={text} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+          <Icon as={icon} size={16} color={sig.lime} />
+          <Text style={[type.footnote, { color: '#D6D1F2', flex: 1 }]}>{text}</Text>
+        </View>
+      ))}
+      <Text style={[type.caption, { color: SUB }]}>Study Buddy is for studying. Anything creepy gets you removed. Report from any profile or chat.</Text>
+    </View>
+  );
+}
+
+function PersonCard({ p, i, busy, locked, noneLeft, onChoose, onDecline }: { p: StudyPerson; i: number; busy?: boolean; locked?: boolean; noneLeft?: boolean; onChoose: () => void; onDecline?: () => void }) {
+  const [c1, c2] = CARD_COLS[hashId(p.id) % CARD_COLS.length];
+  const gid = p.id.replace(/[^a-zA-Z0-9]/g, '');
+  const first = p.name.split(' ')[0];
+  const pop = useSharedValue(1);
+  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
+  const press = () => {
+    pop.set(withSequence(withTiming(0.96, { duration: 90 }), withSpring(1, { damping: 7 })));
+    onChoose();
+  };
+  const fit = Math.max(1, Math.min(5, Math.round((p.chose_me ? p.score - 20 : p.score) / 4) + 1));
+  return (
+    <Animated.View entering={FadeInDown.delay(80 * i).duration(420).springify().damping(16)} style={[{ borderRadius: 26, backgroundColor: c2, shadowColor: c1, shadowOpacity: 0.45, shadowRadius: 22, shadowOffset: { width: 0, height: 10 }, elevation: 8 }, popStyle]}>
+      <View style={{ borderRadius: 26, overflow: 'hidden', borderWidth: p.chose_me ? 2 : 1, borderColor: p.chose_me ? sig.lime : 'rgba(255,255,255,0.16)' }}>
+        <Svg style={{ position: 'absolute' }} width="100%" height="100%">
+          <Defs>
+            <LinearGradient id={`pc${gid}`} x1="0" y1="0" x2="0.5" y2="1">
+              <Stop offset="0" stopColor={c1} />
+              <Stop offset="1" stopColor={c2} />
+            </LinearGradient>
+            <LinearGradient id={`pl${gid}`} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.18" />
+              <Stop offset="0.4" stopColor="#FFFFFF" stopOpacity="0" />
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill={`url(#pc${gid})`} />
+          <Rect width="100%" height="100%" fill={`url(#pl${gid})`} />
+        </Svg>
+        <Text pointerEvents="none" style={{ position: 'absolute', right: -4, top: -18, fontFamily: mono, fontSize: 120, color: 'rgba(255,255,255,0.07)', ...weight(600) }}>
+          {WATERMARK[p.goal] ?? '{ }'}
+        </Text>
+        <View style={{ padding: 18, gap: 12 }}>
+          {p.chose_me ? (
+            <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: 26, borderRadius: 13, backgroundColor: sig.lime }}>
+              <Icon as={Heart} size={13} color="#0B0A12" fill="#0B0A12" />
+              <Text style={[{ fontFamily: mono, fontSize: 10, letterSpacing: 1, color: '#0B0A12' }, weight(600)]}>{first.toUpperCase()} CHOSE YOU</Text>
+            </View>
+          ) : null}
+          <Pressable onPress={() => !p.id.startsWith('sample_') && router.push(`/profile/${p.id}`)} accessibilityRole="button" accessibilityLabel={`Open ${p.name}'s profile`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ borderRadius: 32, borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)' }}>
+              <Avatar name={p.name} userId={p.id} size={56} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+              <Text style={[{ fontSize: 19, lineHeight: 23, letterSpacing: -0.3, color: '#FFFFFF' }, weight(600)]}>{p.name}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {p.has_prefs ? <Badge text={levelLabel(p.level)} /> : null}
+                {p.college ? <Badge text={p.college} lime={p.same_college} /> : <Badge text={`@${p.username}`} />}
+              </View>
+            </View>
+            <Icon as={ChevronRight} size={18} color="rgba(255,255,255,0.7)" />
+          </Pressable>
+
+          <View>
+            <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.3, color: 'rgba(255,255,255,0.7)' }}>WHY YOU TWO</Text>
+            <Text style={{ fontSize: 20, lineHeight: 25, letterSpacing: -0.5, color: '#FFFFFF', marginTop: 4, ...weight(600) }}>{cap(fitReason(p))}.</Text>
+          </View>
+          {p.topics.length ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {p.has_prefs ? <Tag label={goalLabel(p.goal)} strong /> : null}
+              {p.topics.slice(0, 5).map((t) => (
+                <Tag key={t} label={t} lime={p.shared_topics.includes(t)} />
+              ))}
+            </View>
+          ) : null}
+          {p.note ? (
+            <Text style={[type.callout, { color: '#FFFFFF', fontStyle: 'italic' }]} numberOfLines={2}>
+              “{p.note}”
+            </Text>
+          ) : null}
+          {p.slots.length || p.languages.length ? (
+            <View style={{ gap: 6 }}>
+              {p.slots.length ? <Row icon={Clock} text={p.slots.map(slotLabel).join(' · ')} /> : null}
+              {p.languages.length ? <Row icon={Languages} text={p.languages.join(' · ')} /> : null}
+            </View>
+          ) : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.2, color: 'rgba(255,255,255,0.75)', marginRight: 3 }}>STUDY FIT</Text>
+            {[0, 1, 2, 3, 4].map((k) => (
+              <View key={k} style={{ flex: 1, maxWidth: 24, height: 6, borderRadius: 3, backgroundColor: k < fit ? sig.lime : 'rgba(255,255,255,0.22)' }} />
+            ))}
+          </View>
+
+          {p.i_chose ? (
+            <Animated.View entering={FadeIn.duration(250)} style={{ height: 50, borderRadius: 25, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.25)', borderWidth: 1, borderColor: 'rgba(200,255,77,0.5)' }}>
+              <Icon as={Check} size={17} color={sig.lime} />
+              <Text style={[type.callout, weight(600), { color: INK }]}>Chosen · waiting for {first}</Text>
+            </Animated.View>
+          ) : (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Pressable
+                onPress={press}
+                disabled={busy || locked || (noneLeft && !p.chose_me)}
+                accessibilityRole="button"
+                style={{ flex: 1, height: 50, borderRadius: 25, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: locked || (noneLeft && !p.chose_me) ? 'rgba(255,255,255,0.14)' : sig.lime, opacity: busy ? 0.7 : 1 }}
+              >
+                <Icon as={p.chose_me ? Heart : BookOpen} size={18} color={locked || (noneLeft && !p.chose_me) ? SUB : '#0B0A12'} />
+                <Text style={[{ fontSize: 15, color: locked || (noneLeft && !p.chose_me) ? SUB : '#0B0A12' }, weight(600)]}>
+                  {busy ? 'Sending…' : p.chose_me ? `Choose ${first} back` : noneLeft ? 'No choices left today' : `Choose ${first}`}
+                </Text>
+              </Pressable>
+              {onDecline ? (
+                <Pressable onPress={onDecline} accessibilityRole="button" accessibilityLabel={`Not now, ${first}`} style={{ height: 50, paddingHorizontal: 18, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.25)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' }}>
+                  <Text style={[type.callout, weight(600), { color: INK }]}>Not now</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          )}
+        </View>
+      </View>
+    </Animated.View>
   );
 }
 function Pill({ label, primary, onPress }: { label: string; primary?: boolean; onPress: () => void }) {
@@ -720,191 +895,12 @@ function Pill({ label, primary, onPress }: { label: string; primary?: boolean; o
     </Pressable>
   );
 }
-function RoundBtn({ label, icon, primary, onPress }: { label: string; icon: typeof X; primary?: boolean; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => ({ alignItems: 'center', gap: 6, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
-      <View
-        style={{
-          width: primary ? 74 : 62,
-          height: primary ? 74 : 62,
-          borderRadius: 40,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: primary ? sig.lime : 'rgba(255,255,255,0.1)',
-          borderWidth: 1,
-          borderColor: primary ? sig.lime : 'rgba(255,255,255,0.22)',
-          shadowColor: primary ? sig.lime : '#000',
-          shadowOpacity: primary ? 0.55 : 0.3,
-          shadowRadius: primary ? 18 : 10,
-        }}
-      >
-        <Icon as={icon} size={primary ? 30 : 24} color={primary ? '#0B0A12' : INK} />
-      </View>
-      <Text style={[type.caption, weight(600), { color: primary ? sig.lime : SUB }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-const SWIPE = 110;
-// Web: stop a mouse drag from selecting the card text instead of moving the card.
-const NO_SELECT = { userSelect: 'none', cursor: 'grab' } as unknown as ViewStyle;
-function SwipeCard({ p, h, drag, flingRef, onDecide }: { p: StudyPick; h: number; drag: RNAnimated.Value; flingRef: React.RefObject<Fling | null>; onDecide: (yes: boolean) => void }) {
-  const [pos] = useState(() => new RNAnimated.ValueXY());
-  const [lift] = useState(() => new RNAnimated.Value(0));
-  const [gone] = useState(() => new Set<string>());
-  const fling = useCallback(
-    (yes: boolean) => {
-      if (gone.has('x')) return;
-      gone.add('x');
-      haptic(yes ? 'success' : 'tick');
-      RNAnimated.parallel([
-        RNAnimated.timing(pos, { toValue: { x: (yes ? 1 : -1) * 560, y: 70 }, duration: 300, easing: REasing.in(REasing.quad), useNativeDriver: false }),
-        RNAnimated.timing(lift, { toValue: 1, duration: 120, useNativeDriver: false }),
-      ]).start(() => onDecide(yes));
-    },
-    [pos, lift, gone, onDecide],
-  );
-  useLayoutEffect(() => {
-    drag.setValue(0);
-    const id = pos.x.addListener(({ value }) => drag.setValue(Math.min(1, Math.abs(value) / (SWIPE * 1.7))));
-    flingRef.current = fling;
-    return () => pos.x.removeListener(id);
-  }, [pos, drag, flingRef, fling]);
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
-        onPanResponderGrant: () => {
-          RNAnimated.spring(lift, { toValue: 1, friction: 6, useNativeDriver: false }).start();
-        },
-        onPanResponderMove: RNAnimated.event([null, { dx: pos.x, dy: pos.y }], { useNativeDriver: false }),
-        onPanResponderRelease: (_, g) => {
-          if (Math.abs(g.dx) > SWIPE || Math.abs(g.vx) > 0.8) fling(g.dx > 0);
-          else {
-            RNAnimated.parallel([
-              RNAnimated.spring(pos, { toValue: { x: 0, y: 0 }, friction: 5, tension: 70, useNativeDriver: false }),
-              RNAnimated.spring(lift, { toValue: 0, friction: 6, useNativeDriver: false }),
-            ]).start();
-          }
-        },
-      }),
-    [pos, lift, fling],
-  );
-  const rotate = pos.x.interpolate({ inputRange: [-300, 0, 300], outputRange: ['-13deg', '0deg', '13deg'] });
-  const yesOp = pos.x.interpolate({ inputRange: [16, SWIPE], outputRange: [0, 1], extrapolate: 'clamp' });
-  const noOp = pos.x.interpolate({ inputRange: [-SWIPE, -16], outputRange: [1, 0], extrapolate: 'clamp' });
-  const yesScale = pos.x.interpolate({ inputRange: [16, SWIPE], outputRange: [0.6, 1], extrapolate: 'clamp' });
-  const noScale = pos.x.interpolate({ inputRange: [-SWIPE, -16], outputRange: [1, 0.6], extrapolate: 'clamp' });
-  const scale = lift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.03] });
-  return (
-    <RNAnimated.View {...pan.panHandlers} style={[NO_SELECT, { position: 'absolute', left: 0, right: 0, top: 0, height: h, transform: [{ translateX: pos.x }, { translateY: pos.y }, { rotate }, { scale }] }]}>
-      <PickCard p={p} h={h} />
-      <RNAnimated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: 28, borderWidth: 3, borderColor: sig.lime, backgroundColor: 'rgba(200,255,77,0.10)', opacity: yesOp }} />
-      <RNAnimated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: 28, borderWidth: 3, borderColor: 'rgba(255,255,255,0.75)', backgroundColor: 'rgba(8,6,20,0.25)', opacity: noOp }} />
-      <RNAnimated.View pointerEvents="none" style={{ position: 'absolute', bottom: 132, left: 18, opacity: yesOp, transform: [{ rotate: '-7deg' }, { scale: yesScale }] }}>
-        <Stamp text="STUDY TOGETHER" icon={BookOpen} bg={sig.lime} />
-      </RNAnimated.View>
-      <RNAnimated.View pointerEvents="none" style={{ position: 'absolute', bottom: 132, right: 18, opacity: noOp, transform: [{ rotate: '7deg' }, { scale: noScale }] }}>
-        <Stamp text="NOT THIS WEEK" icon={X} bg="#FFFFFF" />
-      </RNAnimated.View>
-    </RNAnimated.View>
-  );
-}
-function Stamp({ text, icon, bg }: { text: string; icon: typeof X; bg: string }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 16, paddingHorizontal: 16, height: 44, backgroundColor: bg, borderWidth: 3, borderColor: BG, shadowColor: bg, shadowOpacity: 0.7, shadowRadius: 16 }}>
-      <Icon as={icon} size={20} color="#0B0A12" />
-      <Text style={{ fontFamily: mono, fontSize: 17, letterSpacing: 1.4, color: '#0B0A12', ...weight(600) }}>{text}</Text>
-    </View>
-  );
-}
-function PickCard({ p, h, dim }: { p: StudyPick; h: number; dim?: RNAnimated.AnimatedInterpolation<number> }) {
-  const [c1, c2] = CARD_COLS[hashId(p.id) % CARD_COLS.length];
-  const fit = Math.max(1, Math.min(5, Math.round(p.score / 4.5)));
-  const fitWord = fit >= 5 ? 'Great fit' : fit >= 4 ? 'Strong fit' : fit >= 3 ? 'Good fit' : 'Worth a try';
-  const gid = p.id.replace(/[^a-zA-Z0-9]/g, '');
-  return (
-    <View style={{ height: h, borderRadius: 28, backgroundColor: c2, shadowColor: c1, shadowOpacity: 0.6, shadowRadius: 26, shadowOffset: { width: 0, height: 14 }, elevation: 12 }}>
-      <View style={{ flex: 1, borderRadius: 28, overflow: 'hidden' }}>
-        <Svg style={{ position: 'absolute' }} width="100%" height="100%">
-          <Defs>
-            <LinearGradient id={`pc${gid}`} x1="0" y1="0" x2="0.45" y2="1">
-              <Stop offset="0" stopColor={c1} />
-              <Stop offset="1" stopColor={c2} />
-            </LinearGradient>
-            <LinearGradient id={`pl${gid}`} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.2" />
-              <Stop offset="0.32" stopColor="#FFFFFF" stopOpacity="0" />
-            </LinearGradient>
-            <RadialGradient id={`pr${gid}`} cx="92%" cy="4%" r="60%">
-              <Stop offset="0" stopColor={sig.lime} stopOpacity="0.26" />
-              <Stop offset="1" stopColor={sig.lime} stopOpacity="0" />
-            </RadialGradient>
-          </Defs>
-          <Rect width="100%" height="100%" fill={`url(#pc${gid})`} />
-          <Rect width="100%" height="100%" fill={`url(#pr${gid})`} />
-          <Rect width="100%" height="100%" fill={`url(#pl${gid})`} />
-        </Svg>
-        <Text pointerEvents="none" style={{ position: 'absolute', right: -6, bottom: 70, fontFamily: mono, fontSize: 170, lineHeight: 190, color: 'rgba(255,255,255,0.07)', ...weight(600) }}>
-          {WATERMARK[p.goal] ?? '{ }'}
-        </Text>
-        <View style={{ flex: 1, padding: 22 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <View style={{ borderRadius: 34, borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)' }}>
-              <Avatar name={p.name} userId={p.id} size={60} />
-            </View>
-            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <Text style={[{ fontSize: 21, lineHeight: 25, letterSpacing: -0.4, color: '#FFFFFF' }, weight(600)]}>{p.name}</Text>
-              <Text style={[type.footnote, { color: 'rgba(255,255,255,0.78)' }]}>@{p.username}</Text>
-            </View>
-          </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
-            <Badge text={levelLabel(p.level)} />
-            {p.college ? <Badge text={p.college} lime={p.same_college} /> : null}
-          </View>
-
-          <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.4, color: 'rgba(255,255,255,0.72)', marginTop: 22 }}>WHY YOU TWO</Text>
-          <Text style={{ fontSize: 26, lineHeight: 31, letterSpacing: -0.9, color: '#FFFFFF', marginTop: 6, ...weight(600) }}>{cap(matchReason(p))}.</Text>
-
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 14 }}>
-            <Tag label={goalLabel(p.goal)} strong />
-            {p.topics.slice(0, 5).map((t) => (
-              <Tag key={t} label={t} lime={p.shared_topics.includes(t)} />
-            ))}
-          </View>
-
-          <View style={{ marginTop: 'auto', gap: 9 }}>
-            {p.note ? (
-              <View style={{ borderRadius: 16, padding: 12, backgroundColor: 'rgba(0,0,0,0.22)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' }}>
-                <Text style={[type.callout, { color: '#FFFFFF', fontStyle: 'italic' }]} numberOfLines={3}>
-                  “{p.note}”
-                </Text>
-              </View>
-            ) : null}
-            <Row icon={Clock} text={p.slots.length ? p.slots.map(slotLabel).join(' · ') : 'Flexible'} />
-            {p.languages.length ? <Row icon={Languages} text={p.languages.join(' · ')} /> : null}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 }}>
-              <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.2, color: 'rgba(255,255,255,0.75)', marginRight: 3 }}>STUDY FIT</Text>
-              {[0, 1, 2, 3, 4].map((i) => (
-                <View key={i} style={{ flex: 1, maxWidth: 26, height: 7, borderRadius: 4, backgroundColor: i < fit ? sig.lime : 'rgba(255,255,255,0.22)' }} />
-              ))}
-              <Text style={[type.caption, weight(600), { color: sig.lime, marginLeft: 6 }]}>{fitWord}</Text>
-            </View>
-          </View>
-        </View>
-        <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: 28, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' }} />
-        {dim ? <RNAnimated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(8,6,20,0.42)', opacity: dim }} /> : null}
-      </View>
-    </View>
-  );
-}
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 function Badge({ text, lime }: { text: string; lime?: boolean }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 3, backgroundColor: lime ? 'rgba(200,255,77,0.2)' : 'rgba(0,0,0,0.24)', borderWidth: 1, borderColor: lime ? 'rgba(200,255,77,0.7)' : 'rgba(255,255,255,0.18)' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: lime ? 'rgba(200,255,77,0.2)' : 'rgba(0,0,0,0.24)', borderWidth: 1, borderColor: lime ? 'rgba(200,255,77,0.7)' : 'rgba(255,255,255,0.18)' }}>
       {lime ? <Icon as={Check} size={11} color={sig.lime} /> : null}
-      <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 0.9, color: lime ? sig.lime : '#FFFFFF' }}>{text.toUpperCase()}</Text>
+      <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 0.8, color: lime ? sig.lime : '#FFFFFF' }}>{text.toUpperCase()}</Text>
     </View>
   );
 }
@@ -1096,7 +1092,7 @@ function MatchMoment({ me, buddy, onMessage, onClose }: { me: { id: string; name
             </Animated.Text>
           </View>
           <Animated.Text entering={FadeIn.delay(1150).duration(400)} style={[type.body, { color: '#D6D1F2', textAlign: 'center', marginTop: 8 }]}>
-            {cap(matchReason(buddy))}.
+            {cap(fitReason({ ...buddy, chose_me: false } as StudyPerson))}.
           </Animated.Text>
         </Animated.View>
 
@@ -1146,7 +1142,7 @@ function MatchMoment({ me, buddy, onMessage, onClose }: { me: { id: string; name
               <Text style={[type.caption, { color: SUB }]}>Your buddy streak starts at your first session.</Text>
             </View>
             <Pressable onPress={onClose} accessibilityRole="button" style={{ paddingVertical: 6, paddingLeft: 10 }}>
-              <Text style={[type.callout, weight(600), { color: INK }]}>Back to picks</Text>
+              <Text style={[type.callout, weight(600), { color: INK }]}>Done</Text>
             </Pressable>
           </View>
         </Animated.View>

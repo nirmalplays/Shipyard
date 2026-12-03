@@ -128,3 +128,34 @@ export function daysToRefresh(now = new Date()) {
   const d = now.getDay();
   return d === 1 ? 7 : (8 - d) % 7;
 }
+
+// ---- v2 (0043): daily suggestions, "choose" and choose-back instead of swiping.
+export interface StudyPerson extends StudyPick {
+  chose_me: boolean;
+  i_chose: boolean;
+  has_prefs: boolean;
+}
+export interface StudyToday {
+  prefs: StudyPrefs | null;
+  suggestions: StudyPerson[];
+  incoming: StudyPerson[];
+  buddies: StudyBuddyRow[];
+  locked_until: string | null;
+  choices_left: number;
+  day: string;
+}
+export const loadStudyToday = () => rpc<StudyToday>('study_today');
+export const studyChoose = (target: string) => rpc<{ matched: boolean; already?: boolean; match_id?: string; conv_id?: string }>('study_choose', { p_target: target });
+export const studyDecline = (from: string) => rpc<void>('study_decline', { p_from: from });
+
+/** Why this person fits, for people with or without a Study Buddy profile. */
+export function fitReason(p: StudyPerson): string {
+  if (p.chose_me) return 'they chose you as their study buddy';
+  const bits: string[] = [];
+  if (p.shared_topics.length) bits.push(`both into ${p.shared_topics.slice(0, 2).join(' & ')}`);
+  else if (p.same_goal) bits.push(`both doing ${goalLabel(p.goal).toLowerCase()}`);
+  if (p.shared_slots.length) bits.push(`free ${p.shared_slots.map((s) => slotLabel(s).toLowerCase()).slice(0, 2).join(' & ')}`);
+  if (p.same_college) bits.push('same college');
+  if (!bits.length && p.stack.length) bits.push(`builds with ${p.stack.slice(0, 2).join(' & ')}`);
+  return bits.length ? bits.join(' · ') : 'learning on Shipyard right now';
+}

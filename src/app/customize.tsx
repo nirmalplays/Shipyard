@@ -3,7 +3,7 @@
 // ownership on every equip. Tap anything (even locked items) to see it on your own live profile card.
 import { router } from 'expo-router';
 import { Award, Check, ChevronLeft, Lock, Sparkles } from 'lucide-react-native';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AvatarWithFrame, CardFrame, cardFrameOverhang, DisplayName, PlateFill, ProfileCover, ProfileEffect, ProTag, RankPill, styledName } from '../components/Flair';
@@ -61,7 +61,7 @@ export default function Customize() {
   const [rp, setRp] = useState<RewardProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [tab, setTab] = useState<CosmeticType>('card_frame');
+  const [tabPick, setTab] = useState<CosmeticType>('card_frame');
   const [showClassic, setShowClassic] = useState(false);
 
   const load = useCallback(() => {
@@ -148,10 +148,12 @@ export default function Customize() {
     }
   };
 
-  const list = useMemo(() => {
-    const xs = (items ?? []).filter((x) => x.type === tab);
-    return xs.sort((a, b) => Number(b.equipped) - Number(a.equipped) || Number(b.owned) - Number(a.owned) || artScore(b) - artScore(a) || RARITY[b.rarity].rank - RARITY[a.rarity].rank);
-  }, [items, tab]);
+  // Only tabs that still have items (failed art is hidden server-side). Covers stay for the free plain colours.
+  const tabs = items ? TABS.filter((t) => t.type === 'profile_cover' || items.some((x) => x.type === t.type)) : TABS;
+  const tab: CosmeticType = tabs.some((t) => t.type === tabPick) ? tabPick : (tabs.find((t) => t.type === 'title') ?? tabs[0] ?? TABS[0]).type;
+  const list = (items ?? [])
+    .filter((x) => x.type === tab)
+    .sort((a, b) => Number(b.equipped) - Number(a.equipped) || Number(b.owned) - Number(a.owned) || artScore(b) - artScore(a) || RARITY[b.rarity].rank - RARITY[a.rarity].rank);
   const showcase = list.filter((x) => !isClassic(x));
   const classic = list.filter(isClassic);
   const owned = items?.filter((x) => x.owned && x.unlockKind !== 'default').length ?? 0;
@@ -262,7 +264,7 @@ export default function Customize() {
           <View style={{ flex: 1, minWidth: 0, marginTop: wide ? 0 : 24 }}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: wide ? 0 : -pad }}>
               <View style={{ width: wide ? 0 : pad - 8 }} />
-              {TABS.map((t) => {
+              {tabs.map((t) => {
                 const on = t.type === tab;
                 const n = items.filter((x) => x.type === t.type);
                 return (
