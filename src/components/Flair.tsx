@@ -232,6 +232,16 @@ export function PlateFill({ art, live }: { art: CosmeticArt; live?: boolean }) {
   );
 }
 
+/** A full-width nameplate behind a profile's name row, the same look as member-list rows. */
+export function PlateRow({ art, live, children, height = 58 }: { art: CosmeticArt; live?: boolean; children: React.ReactNode; height?: number }) {
+  return (
+    <View style={{ alignSelf: 'stretch', minHeight: height, borderRadius: 14, overflow: 'hidden', justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 6, backgroundColor: '#0B0B14', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)' }}>
+      <PlateFill art={art} live={live} />
+      {children}
+    </View>
+  );
+}
+
 // ---------------------------------------------------------------- avatar frame
 function Spin({ on, children, size }: { on: boolean; children: React.ReactNode; size: number }) {
   const r = useSharedValue(0);

@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { BadgeChip, BadgeGrid } from '../../components/Badges';
 import { VerifiedLine, VerifiedMark } from '../../components/VerifiedMark';
-import { AvatarWithFrame, CardFrame, cardFrameOverhang, DisplayName, ProfileCover, ProfileEffect, ProTag, RANK_COLOUR, RankPill } from '../../components/Flair';
+import { AvatarWithFrame, CardFrame, cardFrameOverhang, DisplayName, PlateRow, ProfileCover, ProfileEffect, ProTag, RANK_COLOUR, RankPill } from '../../components/Flair';
 import { PostCard } from '../../components/PostCard';
 import { RightRail } from '../../components/RightRail';
 import { ReportSheet } from '../../components/ReportSheet';
@@ -164,10 +164,23 @@ export default function Profile() {
             {flair?.pro || rp?.pro ? <ProTag /> : null}
           </View>
         </View>
-        <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
-          <View style={{ flexShrink: 1 }}>{nameText}</View>
-          <VerifiedMark kind={flair?.verifiedKind} size={20} />
-        </View>
+        {banner?.art?.illo ? (
+          <View style={{ marginTop: 10 }}>
+            <PlateRow art={banner.art} live>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '62%' }}>
+                <View style={{ flexShrink: 1 }}>
+                  <DisplayName name={u.name} colour={null} font={flair?.font?.art} textStyle={{ fontSize: 22, letterSpacing: -0.6, ...weight(500), textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } }} baseColor="#FFFFFF" live />
+                </View>
+                <VerifiedMark kind={flair?.verifiedKind} size={20} />
+              </View>
+            </PlateRow>
+          </View>
+        ) : (
+          <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
+            <View style={{ flexShrink: 1 }}>{nameText}</View>
+            <VerifiedMark kind={flair?.verifiedKind} size={20} />
+          </View>
+        )}
         <Text style={{ fontFamily: mono, fontSize: 12, color: c.sub, marginTop: 2 }}>@{u.username}</Text>
         {flair?.verifiedKind ? (
           <View style={{ marginTop: 8 }}>

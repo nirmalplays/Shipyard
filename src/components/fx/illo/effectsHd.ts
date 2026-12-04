@@ -195,6 +195,8 @@ const sakura_storm = fx([
 
 // ================================================================ bubble pop
 const IRI = (r: number) => lin(-r, -r, r, r, [0, '#FF8AD8'], [0.35, '#FFE27A'], [0.65, '#7FEFFF'], [1, '#FF8AD8']);
+/** Muted rim for small background bubbles (depth). */
+const IRI_SOFT = (r: number) => lin(-r, -r, r, r, [0, '#F2B8E4'], [0.35, '#F2E2B4'], [0.65, '#B4EAF2'], [1, '#F2B8E4']);
 /** Oil-film hue pairs: each bubble gets its own swirl. */
 const FILMS: [string, string][] = [
   ['#FF7FD0', '#6FE8FF'],
@@ -203,64 +205,75 @@ const FILMS: [string, string][] = [
   ['#6EC8FF', '#FFE27A'],
   ['#C58AFF', '#7CF5C4'],
 ];
+const circ = (r: number) => `M${f2(-r)} 0A${f2(r)} ${f2(r)} 0 1 0 ${f2(r)} 0A${f2(r)} ${f2(r)} 0 1 0 ${f2(-r)} 0Z`;
 
 /**
- * A clear soap bubble lit from the top left: transparent body, faint white rim gradient, a dusky tint on the shadow side
- * for volume, its own oil-film swirl, thick iridescent rim, a big specular arc, a secondary window highlight and a dot.
+ * A clear soap bubble lit from the top left: transparent body, faint white rim gradient, a dusky tint on the shadow side,
+ * an oil-film swirl (own angle, offset, colours) that slowly turns inside the bubble, a rim that is thin on the lit side
+ * and fuller on the shadow side, a big specular arc, a secondary window highlight and a dot. Small ones are muted.
  */
 const bubble = (r: number, v: number): Node[] => {
+  const soft = r < 7;
   const [c1, c2] = FILMS[v % FILMS.length];
-  const tw = (v * 0.37) % 1; // swirl twist per bubble
-  const k = f2(r * (0.3 + tw * 0.4));
-  return [
+  const rim = soft ? IRI_SOFT(r) : IRI(r);
+  const ang = f2(rnd(v * 3.1 + 1) * 180);
+  const off = f2((rnd(v * 1.7 + 2) - 0.5) * r * 0.7);
+  const k = f2(r * (0.25 + rnd(v * 2.3 + 3) * 0.45));
+  const band = (y: number, w: number, a: string, b: string): Node => ({
+    d: `M${f2(-r)} ${f2(y)}C${f2(-r * 0.4)} ${f2(y + k)} ${f2(r * 0.2)} ${f2(y - k)} ${f2(r)} ${f2(y + r * 0.12)}`,
+    stroke: lin(-r, 0, r, 0, [0, a + '00'], [0.5, a + '6A'], [1, b + '00']),
+    sw: f2(r * w),
+    cap: 'round',
+  });
+  const swirl: Node[] = [band(off, 0.2, c1, c2)];
+  if (v % 2 === 0) swirl.push(band(off + r * 0.38, 0.12, c2, c1));
+  const nodes: Node[] = [
     // shadow side: faint dusky violet on the lower right, away from the light
     { c: [0, 0, r], fill: rad(-r * 0.4, -r * 0.4, r * 1.75, [0, '#1A103000'], [0.62, '#1A103000'], [1, '#1A10305A']) },
-    { c: [0, 0, r], fill: rad(0, 0, r, [0, '#FFFFFF00'], [0.6, '#FFFFFF06'], [1, '#FFFFFF33']) },
-    // oil-film swirl
-    { d: `M${f2(-r * 0.85)} ${f2(r * 0.2)}C${f2(-r * 0.4)} ${f2(r * 0.2 + k)} ${f2(r * 0.1)} ${f2(-k * 0.6)} ${f2(r * 0.82)} ${f2(r * 0.3)}`, stroke: lin(-r, 0, r, 0, [0, c1 + '00'], [0.5, c1 + '70'], [1, c2 + '00']), sw: f2(r * 0.2), cap: 'round' },
-    { d: `M${f2(-r * 0.6)} ${f2(r * 0.62)}C${f2(-r * 0.1)} ${f2(r * 0.4 + k * 0.5)} ${f2(r * 0.3)} ${f2(r * 0.75)} ${f2(r * 0.68)} ${f2(r * 0.5)}`, stroke: lin(-r, 0, r, 0, [0, c2 + '00'], [0.5, c2 + '66'], [1, c1 + '00']), sw: f2(r * 0.14), cap: 'round' },
-    { c: [0, 0, r], stroke: IRI(r), sw: f2(Math.max(1.3, r * 0.13)), glow: r > 12 ? 2 : undefined },
+    { c: [0, 0, r], fill: rad(0, 0, r, [0, '#FFFFFF00'], [0.6, '#FFFFFF06'], [1, '#FFFFFF30']) },
+    // oil film, clipped to the bubble and turning slowly
+    { clip: circ(r * 0.96), g: [{ a: [{ k: 'spin', p: f2(8 + rnd(v + 5) * 8), o: [0, 0], dir: v % 2 ? 1 : -1, ph: rnd(v + 6) }], g: [{ tf: [{ r: ang }], g: swirl }] }] },
+    // rim: hairline all round, fuller on the shadow side (lower right)
+    { c: [0, 0, r], stroke: rim, sw: f2(Math.max(0.7, r * 0.055)) },
+    { d: arc(0, 0, r * 0.985, -40, 160), stroke: rim, sw: f2(Math.max(0.9, r * 0.1)), cap: 'round' },
+    { d: arc(0, 0, r * 0.975, 0, 115), stroke: rim, sw: f2(Math.max(1.1, r * 0.15)), cap: 'round' },
     // thin dark inner rim on the shadow side
-    { d: arc(0, 0, r * 0.89, -20, 120), stroke: '#140A2A', sw: f2(Math.max(0.5, r * 0.05)), op: 0.45 },
+    { d: arc(0, 0, r * 0.86, -10, 125), stroke: '#140A2A', sw: f2(Math.max(0.5, r * 0.045)), op: 0.4 },
     // big specular arc, secondary window highlight, dot
-    { d: arc(0, 0, r * 0.7, 198, 262), stroke: '#FFFFFF', sw: f2(Math.max(1.3, r * 0.15)), cap: 'round' },
-    { d: arc(0, 0, r * 0.66, 22, 52), stroke: '#FFFFFF', sw: f2(Math.max(0.8, r * 0.08)), cap: 'round', op: 0.6 },
-    { c: [f2(-r * 0.5), f2(-r * 0.12), f2(Math.max(0.6, r * 0.065))], fill: '#FFFFFF' },
+    { d: arc(0, 0, r * 0.7, 198, 262), stroke: '#FFFFFF', sw: f2(Math.max(1.2, r * 0.14)), cap: 'round' },
+    { d: arc(0, 0, r * 0.64, 24, 52), stroke: '#FFFFFF', sw: f2(Math.max(0.7, r * 0.075)), cap: 'round', op: 0.55 },
+    { c: [f2(-r * 0.5), f2(-r * 0.12), f2(Math.max(0.6, r * 0.06))], fill: '#FFFFFF' },
   ];
+  // small background bubbles: no shadow tint or dark rim, so they stay airy instead of grey
+  return soft ? [{ op: 0.85, g: nodes.filter((_, i) => i !== 0 && i !== 6) }] : nodes;
 };
 
-/** Burst: the film tears into curled shards and teardrop droplets fly outward (the burst scales them out and fades). */
+/** Burst: the film tears into bright curled shards and clear droplets fly outward (scaled out by the burst, fading). */
 const burstBits = (r: number, v: number): Node[] => {
-  const cols = ['#FF8AD8', '#FFE27A', '#7FEFFF', '#C58AFF', '#7CF5C4', '#FFFFFF'];
+  const cols = ['#FF7FD0', '#FFD95C', '#5FF0FF', '#C58AFF', '#6DF7BE', '#FF9AE6'];
   const out: Node[] = [];
-  // 6 film shards, uneven sizes and gaps, each curling outward like peeled skin
-  const sa = [10, 68, 118, 175, 228, 290];
-  sa.forEach((deg, i) => {
-    const a = ((deg + rnd(i + v) * 24) * Math.PI) / 180;
-    const len = 0.35 + rnd(i * 3 + v) * 0.35;
-    const r0 = r * 1.05;
-    const r1 = r * (1.45 + rnd(i * 5 + v) * 0.4);
+  [12, 66, 124, 178, 236, 292].forEach((deg, i) => {
+    const a = ((deg + rnd(i + v) * 22) * Math.PI) / 180;
+    const len = 0.4 + rnd(i * 3 + v) * 0.35;
+    const r0 = r * 1.0;
+    const r1 = r * (1.5 + rnd(i * 5 + v) * 0.5);
     const x0 = Math.cos(a) * r0;
     const y0 = Math.sin(a) * r0;
     const x1 = Math.cos(a + len) * r1;
     const y1 = Math.sin(a + len) * r1;
-    const cx = Math.cos(a + len * 0.5) * r0 * 1.02;
-    const cy = Math.sin(a + len * 0.5) * r0 * 1.02;
+    const cx = Math.cos(a + len * 0.5) * r0 * 1.05;
+    const cy = Math.sin(a + len * 0.5) * r0 * 1.05;
     const d = `M${f2(x0)} ${f2(y0)}Q${f2(cx)} ${f2(cy)} ${f2(x1)} ${f2(y1)}`;
-    out.push({ d, stroke: cols[(i + v) % 5], sw: f2(Math.max(1, r * (0.12 - i * 0.01))), cap: 'round' }, { d, stroke: '#FFFFFF', sw: f2(Math.max(0.4, r * 0.03)), cap: 'round', op: 0.8 });
+    out.push({ d, stroke: cols[(i + v) % 6], sw: f2(Math.max(1.6, r * (0.2 - i * 0.012))), cap: 'round', glow: 1.5 }, { d, stroke: '#FFFFFF', sw: f2(Math.max(0.6, r * 0.05)), cap: 'round' });
   });
-  // 5 teardrop droplets flung outward, tails pointing back at the burst
-  [40, 140, 200, 255, 330].forEach((deg, i) => {
-    const a = deg + rnd(i * 7 + v) * 20;
-    const s = f2(Math.max(0.9, r * (0.1 + rnd(i * 2 + v) * 0.08)));
-    const dist = f2(r * (1.7 + rnd(i * 9 + v) * 0.7));
-    out.push({
-      tf: [{ r: a }, { t: [dist, 0] }],
-      g: [
-        { d: `M${f2(-2.8 * s)} 0C${f2(-1.2 * s)} ${f2(-0.5 * s)} ${f2(-0.6 * s)} ${f2(-s)} 0 ${f2(-s)}A${s} ${s} 0 1 1 0 ${s}C${f2(-0.6 * s)} ${s} ${f2(-1.2 * s)} ${f2(0.5 * s)} ${f2(-2.8 * s)} 0Z`, fill: cols[(i + v + 2) % 6] },
-        { c: [f2(0.2 * s), f2(-0.35 * s), f2(0.3 * s)], fill: '#FFFFFF' },
-      ],
-    });
+  // 5 clear droplets: tiny bubbles with a coloured rim and a glint
+  [38, 138, 204, 258, 326].forEach((deg, i) => {
+    const a = ((deg + rnd(i * 7 + v) * 18) * Math.PI) / 180;
+    const s = f2(Math.max(1.2, r * (0.15 + rnd(i * 2 + v) * 0.1)));
+    const dist = r * (1.9 + rnd(i * 9 + v) * 0.6);
+    const x = f2(Math.cos(a) * dist);
+    const y = f2(Math.sin(a) * dist);
+    out.push({ c: [x, y, s], fill: '#FFFFFF24', stroke: cols[(i + v + 2) % 6], sw: f2(Math.max(0.7, s * 0.3)) }, { c: [f2(x - s * 0.35), f2(y - s * 0.35), f2(s * 0.32)], fill: '#FFFFFF' });
   });
   return out;
 };
@@ -273,59 +286,74 @@ const during = (p: number, ph: number, start: number, m: number, g: Node[]): Nod
 
 /**
  * A rising bubble that wobbles (bigger ones squash and stretch). With `popAt` it squashes just before popAt (fraction of
- * the loop), then tears apart. It rises from y0 by `rise` and fades in and out at the ends of its path.
+ * the loop), flashes white for a blink, then tears into shards and droplets. It drifts by (dx, -rise) every p seconds and
+ * fades in and out at the ends of its path.
  */
-function riser(x: number, y0: number, r: number, rise: number, ph: number, popAt: number, v: number, speed = 30 - r * 0.6): Node {
+function riser(x: number, y0: number, r: number, dx: number, rise: number, p: number, ph: number, popAt: number, v: number, sway = 1.8): Node {
   const wob = rnd(v + 8);
-  const p = f2(rise / speed);
-  const sq = 0.05;
+  const sq = 0.04;
   const jiggle: Anim[] = r >= 10 ? [{ k: 'flap', a: 0.07, p: 1.1 + wob * 0.5, o: [0, 0], ph }, { k: 'pulse', a: 0.035, p: 0.8 + wob * 0.4, o: [0, 0], ph: ph + 0.3 }] : [{ k: 'flap', a: 0.05, p: 1.2 + wob * 0.6, o: [0, 0], ph }];
   const inner: Node[] = [];
   if (popAt) {
     inner.push({ a: [{ k: 'blink', p, ph, duty: popAt - sq }, ...jiggle], g: bubble(r, v) });
     inner.push({ a: [{ k: 'blink', p, ph: frac(ph - popAt + sq), duty: sq }], g: [{ tf: [{ s: [1.2, 0.8] }], g: bubble(r, v) }] });
-    inner.push(during(p, ph, popAt, 12, burstBits(r, v)));
+    // white flash for a couple of frames
+    inner.push({
+      a: [{ k: 'blink', p, ph: frac(ph - popAt), duty: 0.025 }],
+      g: [
+        { c: [0, 0, r * 1.1], fill: '#FFFFFF38' },
+        { c: [0, 0, r * 1.1], stroke: '#FFFFFF', sw: f2(Math.max(1.6, r * 0.2)), glow: 3 },
+      ],
+    });
+    inner.push(during(p, ph, popAt, 10, burstBits(r, v)));
   } else {
     inner.push({ a: jiggle, g: bubble(r, v) });
   }
-  // small sideways sway only, so edge bubbles never touch the card edge
-  return mote(x, y0, 4, -rise, p, ph, 1, inner, [{ k: 'hover', a: 2 + wob * 2.5, p: 2.6 + wob * 2, ph }]);
+  return mote(x, y0, dx, -rise, p, ph, 1, inner, [{ k: 'hover', a: sway, p: 2.6 + wob * 2, ph: rnd(v + 40) }]);
 }
 
 /** Phase that puts a loop of period p at fraction f when t = 7.3 s (the still frame). */
 const at73 = (p: number, f: number) => frac(f - 7.3 / p);
-const rp = (r: number, rise: number) => f2(rise / (30 - r * 0.6));
 
-const RISE = 166;
 const bubbles: Node[] = [];
 {
-  // right column: bubbles of radius 9+ keep their left edge past x = 242 (clear of the text) and x + r inside 290
-  // [x, r, popAt (0 = never), phase]
-  const right: [number, number, number, number][] = [
-    [264, 20, 0, at73(rp(20, RISE - 20), 0.5)], // hero bubble, mid-card in the still frame
-    [254, 10, 0.66, at73(rp(10, RISE - 10), 0.715)], // tearing apart in the still frame
-    [270, 12, 0.62, 0.3],
-    [276, 13, 0, 0.8],
-    [226, 6, 0.55, 0.7],
-    [282, 7, 0.78, 0.25],
-    [256, 11, 0.5, 0.35],
-    [286, 4.5, 0.4, 0.55],
-    [236, 4.5, 0.45, 0.33],
-    [278, 8, 0, 0.92],
-    [244, 3.5, 0.7, 0.05],
+  // One stream up the right side, leaning left as it rises: it starts right of the text (x 268) and ends in the cover
+  // band (x 240). All share one speed, spaced along the path by their radii, so they never knot together.
+  const X0 = 268;
+  const Y0 = 176;
+  const DX = -28;
+  const RISE = 160;
+  const L = Math.hypot(DX, RISE);
+  const P = f2(L / 20);
+  // [radius, popAt, sideways offset]
+  const stream: [number, number, number][] = [
+    [11, 0.68, -6],
+    [12, 0, 4],
+    [14, 0, 0],
+    [8, 0.6, -3],
+    [6, 0, 5],
+    [5, 0, -5],
   ];
-  // starts just above the bio line and fades out before the top edge, so nothing sits on the bio or gets clipped
-  right.forEach(([x, r, pop, ph], i) => bubbles.push(riser(x, 176, r, RISE - r, ph, pop, i)));
-  // little ones in the cover band, above the name line
-  const top: [number, number, number, number][] = [
-    [110, 4, 0.6, 0.2],
-    [140, 6, 0.7, 0.6],
-    [172, 3.5, 0, 0.4],
-    [128, 5, 0.5, 0.85],
+  const need = stream.map(([r], i) => (r + stream[(i + 1) % stream.length][0] + 5) / L);
+  const spare = 1 - need.reduce((a, b) => a + b, 0);
+  // uneven spare spacing so the stream clusters and gaps instead of reading as a bead chain
+  const wts = [0.3, 0.2, 2.5, 0.3, 1, 1.7];
+  // still frame: the lead bubble is mid-burst (just after its flash)
+  let f = 0.715;
+  stream.forEach(([r, pop, jx], i) => {
+    bubbles.push(riser(X0 + jx, Y0, r, DX, RISE, P, at73(P, frac(f)), pop, i));
+    f -= need[i] + (spare * wts[i]) / 6;
+  });
+  // little muted ones in the cover band, above the name line
+  const top: [number, number, number][] = [
+    [110, 4, 0.2],
+    [140, 6, 0.6],
+    [156, 3.5, 0.4],
+    [126, 5, 0.85],
   ];
-  top.forEach(([x, r, pop, ph], i) => bubbles.push(riser(x, 46, r, 70, ph, pop, i + 11)));
-  // a big slow one drifting up through the cover band, above the name line (also the tile's hero)
-  bubbles.push(riser(212, 78, 16, 48, at73(f2(48 / 7), 0.45), 0, 3, 7));
+  top.forEach(([x, r, ph], i) => bubbles.push(riser(x, 46, r, 2, 70, f2(70 / (30 - r * 0.6)), ph, 0, i + 11)));
+  // a big slow one drifting up through the cover band, above the name line (also the tile's hero); it pops near the top
+  bubbles.push(riser(190, 80, 18, 3, 52, 7.4, at73(7.4, 0.45), 0.86, 3, 2.5));
 }
 
 const bubble_pop = fx([

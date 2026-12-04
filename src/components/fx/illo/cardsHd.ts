@@ -47,7 +47,7 @@ const RUFF = 'M166 58Q168 72 178 69Q180 80 190 75Q194 84 203 78Q210 86 217 78Q22
 function loafCat(L: CatLook): Illo {
   const forearm = (d: string, px: number, py: number, ph: number): Node => ({
     tf: [{ t: [0, 9] }],
-    a: [{ k: 'sway', a: 2, p: 3.2, o: [px - 8, 70], ph }],
+    a: [{ k: 'sway', a: 0.6, p: 3.2, o: [px - 8, 70], ph }],
     g: [
       { e: [px + 1, py + 10, 11, 3], fill: '#000000', op: 0.3 },
       {
@@ -176,6 +176,9 @@ function loafCat(L: CatLook): Illo {
   return card([
     { e: [150, 92, 88, 7], fill: '#000000', op: 0.35 },
     tail,
+    // Front legs sit behind the belly and head, so they hang out from under the cat instead of sitting on top.
+    forearm('M150 64C172 59 196 59 210 63C221 67 225 80 223 92C221 101 211 103 205 97C201 92 203 83 199 77C184 76 164 78 152 76Z', 212, 92, 0),
+    forearm('M182 68C204 63 228 63 240 67C251 71 255 84 253 96C251 105 241 107 235 101C231 96 233 87 229 81C214 80 196 82 184 80Z', 242, 96, 0.35),
     {
       a: [{ k: 'pulse', a: 0.014, p: 3.2, o: [160, 86] }],
       g: [
@@ -219,8 +222,6 @@ function loafCat(L: CatLook): Illo {
       ],
     },
     head,
-    forearm('M150 64C172 59 196 59 210 63C221 67 225 80 223 92C221 101 211 103 205 97C201 92 203 83 199 77C184 76 164 78 152 76Z', 212, 92, 0),
-    forearm('M182 68C204 63 228 63 240 67C251 71 255 84 253 96C251 105 241 107 235 101C231 96 233 87 229 81C214 80 196 82 184 80Z', 242, 96, 0.35),
     { a: [{ k: 'drift', dx: 10, dy: -22, p: 3.2 }], g: [{ d: zShape(250, 24, 1), fill: L.cream, stroke: L.ink, sw: 1.6, glow: 3 }] },
     { a: [{ k: 'drift', dx: 10, dy: -22, p: 3.2, ph: 0.5 }], g: [{ d: zShape(262, 10, 0.7), fill: L.cream, stroke: L.ink, sw: 1.4, glow: 3 }] },
     yarn,

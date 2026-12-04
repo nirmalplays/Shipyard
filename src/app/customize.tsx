@@ -6,7 +6,7 @@ import { Award, Check, ChevronLeft, Lock, Sparkles } from 'lucide-react-native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AvatarWithFrame, CardFrame, cardFrameOverhang, DisplayName, PlateFill, ProfileCover, ProfileEffect, ProTag, RankPill, styledName } from '../components/Flair';
+import { AvatarWithFrame, CardFrame, cardFrameOverhang, DisplayName, PlateFill, PlateRow, ProfileCover, ProfileEffect, ProTag, RankPill, styledName } from '../components/Flair';
 import { Button, Icon, useWide } from '../components/ui';
 import { Cosmetic, CosmeticType, equipCosmetic, invalidateFlair, loadMyCosmetics, loadRewardProfile, Rarity, RewardProfile } from '../data/rewards';
 import { supabase } from '../lib/supabase';
@@ -370,11 +370,24 @@ function Preview({
           <View style={{ marginTop: -(AV / 2 + 10), alignSelf: 'flex-start', borderRadius: 999, backgroundColor: D.card, padding: 5 }}>
             <AvatarWithFrame userId={me.id} name={me.name} size={AV} frame={frame?.art ?? null} live />
           </View>
-          <View style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <DisplayName name={me.name} colour={colour?.art} font={font?.art} textStyle={[{ fontSize: 22, lineHeight: 28, letterSpacing: -0.5 }, weight(600)]} baseColor={D.tx} live />
-            {rp ? <RankPill rank={rp.rank} /> : null}
-            {rp?.pro ? <ProTag /> : null}
-          </View>
+          {banner?.art.illo ? (
+            <View style={{ marginTop: 8 }}>
+              <PlateRow art={banner.art} live>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '62%' }}>
+                  <View style={{ flexShrink: 1 }}>
+                    <DisplayName name={me.name} font={font?.art} textStyle={[{ fontSize: 22, lineHeight: 28, letterSpacing: -0.5, textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } }, weight(600)]} baseColor="#FFFFFF" live />
+                  </View>
+                  {rp ? <RankPill rank={rp.rank} /> : null}
+                </View>
+              </PlateRow>
+            </View>
+          ) : (
+            <View style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <DisplayName name={me.name} colour={colour?.art} font={font?.art} textStyle={[{ fontSize: 22, lineHeight: 28, letterSpacing: -0.5 }, weight(600)]} baseColor={D.tx} live />
+              {rp ? <RankPill rank={rp.rank} /> : null}
+              {rp?.pro ? <ProTag /> : null}
+            </View>
+          )}
           <Text style={{ fontFamily: mono, fontSize: 12, color: D.sub, marginTop: 2 }}>@{me.username}</Text>
           {title ? <Text style={[type.footnote, weight(500), { color: D.tx, marginTop: 8 }]}>{title.name}</Text> : null}
         </View>

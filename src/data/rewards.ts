@@ -5,6 +5,7 @@
 // Skill level (Explorer..Expert) is separate and only comes from the Skill Check.
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { illoFor, IlloSlot } from '../components/fx/illo';
 
 // ---------------------------------------------------------------- ranks
 export type Rank = 'Rookie' | 'Silver' | 'Gold' | 'Elite';
@@ -209,9 +210,18 @@ export async function loadBadgeBoard(userId: string): Promise<BadgeItem[]> {
   }));
 }
 
+/** Which illo registry slot each cosmetic type draws from. */
+const ILLO_SLOT: Partial<Record<string, IlloSlot>> = { avatar_frame: 'deco', card_frame: 'card', name_banner: 'plate', profile_cover: 'cover', profile_effect: 'effect' };
+/** False when the row names an illustration this build doesn't have (e.g. art shipped after an older APK). */
+const artKnown = (x: Row) => {
+  const key = x.art?.illo;
+  const slot = ILLO_SLOT[x.type];
+  return !key || !slot || illoFor(slot, key) != null;
+};
+
 export async function loadMyCosmetics(): Promise<Cosmetic[]> {
   const rows = await rpc<Row[]>('my_cosmetics');
-  return (rows ?? []).map((x) => ({
+  return (rows ?? []).filter(artKnown).map((x) => ({
     id: x.id,
     type: x.type,
     name: x.name,
