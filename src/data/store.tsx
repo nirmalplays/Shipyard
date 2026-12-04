@@ -8,6 +8,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState as RNAppState, Platform } from 'react-native';
 import { cloudConfigured, supabase } from '../lib/supabase';
+import { unregisterPush } from '../lib/push';
 import { cloud, fetchConversation, fetchUserPosts, loadBuild, loadCloud, subscribe } from './cloud';
 import { placeNewMember } from './placement';
 import { REP } from './rep';
@@ -1456,6 +1457,7 @@ function useStoreValue() {
           const { error: e } = await cloud.deleteAccount();
           if (e) throw new Error(e.message);
           await AsyncStorage.removeItem(cloudKey(meId));
+          await unregisterPush();
           await auth.signOut(true);
           return;
         }

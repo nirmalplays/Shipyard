@@ -19,6 +19,7 @@ import { PlatformBanner } from '../components/PlatformBanner';
 import { Toast } from '../components/Toast';
 import { useWide } from '../components/ui';
 import { StoreProvider, useStore } from '../data/store';
+import { usePushNotifications } from '../lib/push';
 import { loadHapticLevel } from '../theme/haptics';
 import { c, scheme } from '../theme/tokens';
 import '../lib/livekitSetup';
@@ -81,6 +82,7 @@ const ADMIN_SITE_PAGES = ['/opportunities/new'];
 function Gate() {
   const { state, mode } = useStore();
   const wide = useWide();
+  usePushNotifications(mode === 'cloud' ? state?.meId : null);
   const onboardedNow = (mode === 'demo' || mode === 'cloud') && Boolean(state?.onboarded);
   const status = mode === 'loading' ? 'loading' : mode === 'signedOut' ? 'out' : onboardedNow ? 'in' : 'onboarding';
   // When the auth status changes, the guards hide the current screen and expo-router falls back to *some* allowed

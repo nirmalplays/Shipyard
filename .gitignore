@@ -52,3 +52,8 @@ dist-admin/
 supabase/.temp/
 scripts/_*.sql
 public/canvaskit.wasm
+
+# Firebase Android config (kept out of git)
+google-services.json
+*firebase*key*.json
+*-firebase-adminsdk-*.json
