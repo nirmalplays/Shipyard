@@ -129,6 +129,9 @@ export interface OnboardingProfile {
   stack: string[];
   experience: User['experience'];
   goal: User['goal'];
+  /** All goals picked at sign-up, main goal first. */
+  goals: User['goal'][];
+  gradYear: number | null;
   city: string;
   college: string;
 }
@@ -582,7 +585,9 @@ function useStoreValue() {
           role: p.role,
           stack: p.stack,
           experience: p.experience,
-          goal: p.goal,
+          goal: p.goals[0] ?? p.goal,
+          goals: p.goals.length ? p.goals : [p.goal],
+          gradYear: p.gradYear,
           city: p.city,
           college: p.college,
           statusTag: p.goal === 'learning' ? 'Grinding' : 'Open to work',

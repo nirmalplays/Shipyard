@@ -19,6 +19,10 @@ export interface User {
   stack: string[];
   experience: Experience;
   goal: Goal;
+  /** Every goal the member picked; goal is the main one (first pick). */
+  goals?: Goal[];
+  /** Expected graduation year (drives the batch group and Pod matching). */
+  gradYear?: number | null;
   city: string;
   college: string;
   statusTag: StatusTag;

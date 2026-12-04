@@ -35,6 +35,11 @@ const GOALS: { key: Goal; label: string }[] = [
   { key: 'freelance', label: 'Freelance gigs' },
   { key: 'learning', label: 'Just learning' },
 ];
+/** Graduation years offered at sign-up: last year (already graduated) to five years out. */
+const GRAD_YEARS = (() => {
+  const y = new Date().getFullYear();
+  return [{ label: `Graduated (${y - 1} or before)`, year: y - 1 }, ...[0, 1, 2, 3, 4, 5].map((d) => ({ label: String(y + d), year: y + d }))];
+})();
 const LEVELS: { key: Experience; label: string; hint: string }[] = [
   { key: 'beginner', label: 'Beginner', hint: 'Still learning the basics' },
   { key: 'intermediate', label: 'Intermediate', hint: 'Built a few projects' },
@@ -64,14 +69,14 @@ function Pill({ label, on, onPress }: { label: string; on: boolean; onPress: () 
   );
 }
 
-function Radio({ label, hint, on, onPress }: { label: string; hint?: string; on: boolean; onPress: () => void }) {
+function Radio({ label, hint, on, onPress, multi }: { label: string; hint?: string; on: boolean; onPress: () => void; multi?: boolean }) {
   return (
     <Pressable
       onPress={() => {
         haptic('tick');
         onPress();
       }}
-      accessibilityRole="radio"
+      accessibilityRole={multi ? 'checkbox' : 'radio'}
       accessibilityState={{ checked: on }}
       style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 0.5, borderBottomColor: c.bd, paddingVertical: 8 }}
     >
@@ -79,7 +84,13 @@ function Radio({ label, hint, on, onPress }: { label: string; hint?: string; on:
         <Text style={[{ fontSize: 16, color: c.tx }, weight(400)]}>{label}</Text>
         {hint ? <Text style={[type.footnote, { color: c.sub }]}>{hint}</Text> : null}
       </View>
-      <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: on ? 6 : 1.5, borderColor: on ? c.tx : c.bd }} />
+      {multi ? (
+        <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: on ? c.tx : c.bd, backgroundColor: on ? c.tx : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+          {on ? <Text style={{ color: c.bg, fontSize: 14, lineHeight: 16 }}>✓</Text> : null}
+        </View>
+      ) : (
+        <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: on ? 6 : 1.5, borderColor: on ? c.tx : c.bd }} />
+      )}
     </Pressable>
   );
 }
@@ -95,7 +106,7 @@ export default function Onboarding() {
   useEffect(() => {
     AsyncStorage.getItem(INVITE_KEY).then((v) => v && setInvite(v)).catch(() => {});
   }, []);
-  const [p, setP] = useState<OnboardingProfile>({ name: '', username: '', role: '', stack: [], experience: 'beginner', goal: 'job', city: 'Chennai', college: '' });
+  const [p, setP] = useState<OnboardingProfile>({ name: '', username: '', role: '', stack: [], experience: 'beginner', goal: 'job', goals: [], gradYear: null, city: 'Chennai', college: '' });
   const set = (patch: Partial<OnboardingProfile>) => setP((x) => ({ ...x, ...patch }));
 
   const steps = [
@@ -122,7 +133,7 @@ export default function Onboarding() {
       kicker: 'What do you',
       accent: 'build?',
       sub: "Pick what fits. We'll put you with people on the same path.",
-      valid: Boolean(p.role),
+      valid: Boolean(p.role) && p.goals.length > 0,
       body: (
         <View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -134,10 +145,29 @@ export default function Onboarding() {
               );
             })}
           </View>
-          <MonoLabel style={{ marginTop: 30, marginBottom: 4 }}>Your goal right now</MonoLabel>
-          {GOALS.map((g) => (
-            <Radio key={g.key} label={g.label} on={p.goal === g.key} onPress={() => set({ goal: g.key })} />
-          ))}
+          <MonoLabel style={{ marginTop: 30, marginBottom: 4 }}>Your goals right now · pick all that apply</MonoLabel>
+          {GOALS.map((g) => {
+            const on = p.goals.includes(g.key);
+            return (
+              <Radio
+                key={g.key}
+                multi
+                label={g.label}
+                hint={on && p.goals[0] === g.key && p.goals.length > 1 ? 'Main goal: your Pod is built around it' : undefined}
+                on={on}
+                onPress={() => {
+                  const goals = on ? p.goals.filter((x) => x !== g.key) : [...p.goals, g.key];
+                  set({ goals, goal: goals[0] ?? 'job' });
+                }}
+              />
+            );
+          })}
+          <MonoLabel style={{ marginTop: 30, marginBottom: 10 }}>When do you graduate?</MonoLabel>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {GRAD_YEARS.map((y) => (
+              <Pill key={y.label} label={y.label} on={p.gradYear === y.year} onPress={() => set({ gradYear: p.gradYear === y.year ? null : y.year })} />
+            ))}
+          </View>
         </View>
       ),
     },
@@ -424,7 +454,7 @@ function Matching({ p, onDone, onBack, error }: { p: OnboardingProfile; onDone: 
             </Text>
             <View style={{ position: 'absolute', left: 22, right: 22, bottom: 22 }}>
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-                {[...(p.role ? [p.role] : []), ...p.stack.slice(0, 2), GOALS.find((g) => g.key === p.goal)?.label ?? ''].filter(Boolean).map((t) => (
+                {[...(p.role ? [p.role] : []), ...p.stack.slice(0, 2), ...GOALS.filter((g) => p.goals.includes(g.key)).map((g) => g.label), ...(p.gradYear ? [`Class of ${p.gradYear}`] : [])].filter(Boolean).map((t) => (
                   <View key={t} style={{ borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 3 }}>
                     <Text style={[type.caption, { color: '#FFFFFF' }]}>{t}</Text>
                   </View>
