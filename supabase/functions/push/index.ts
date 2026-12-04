@@ -23,6 +23,8 @@ interface ServiceAccount {
   project_id: string;
 }
 let cached: { token: string; exp: number } | null = null;
+/** Last FCM error of this request, returned to the caller so failures show up in net._http_response. */
+let lastError = '';
 
 const b64url = (data: ArrayBuffer | Uint8Array | string) => {
   const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data);
@@ -38,7 +40,12 @@ async function accessToken(sa: ServiceAccount) {
   const claims = b64url(
     JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }),
   );
-  const pem = sa.private_key.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+  // The key may arrive with real newlines or with literal "\n" sequences (secret stores escape them): strip both, and
+  // anything else that isn't base64, before decoding.
+  const pem = sa.private_key
+    .replace(/-----[^-]+-----/g, '')
+    .replace(/\\n/g, '')
+    .replace(/[^A-Za-z0-9+/=]/g, '');
   const der = Uint8Array.from(atob(pem), (ch) => ch.charCodeAt(0));
   const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(`${header}.${claims}`));
@@ -63,7 +70,13 @@ interface Push {
 
 async function sendTo(userIds: string[], p: Push) {
   if (!userIds.length || !SA_RAW) return 0;
-  const sa = JSON.parse(SA_RAW) as ServiceAccount;
+  let sa: ServiceAccount;
+  try {
+    sa = JSON.parse(SA_RAW) as ServiceAccount;
+  } catch {
+    // Some secret stores double-escape the JSON: try once more with the escapes undone.
+    sa = JSON.parse(SA_RAW.replace(/\\"/g, '"').replace(/^"|"$/g, '')) as ServiceAccount;
+  }
   const { data: rows } = await db.from('push_tokens').select('token').in('user_id', userIds);
   const tokens = (rows ?? []).map((r: { token: string }) => r.token);
   if (!tokens.length) return 0;
@@ -84,10 +97,12 @@ async function sendTo(userIds: string[], p: Push) {
         }),
       });
       if (res.ok) sent++;
-      else if (res.status === 404 || res.status === 400) {
-        // Uninstalled app or stale token: forget it.
+      else {
         const err = await res.text();
-        if (/UNREGISTERED|INVALID_ARGUMENT|not a valid FCM/i.test(err)) await db.from('push_tokens').delete().eq('token', token);
+        lastError = `${res.status} ${err.slice(0, 200)}`;
+        if (res.status !== 404 && res.status !== 400) return;
+        // Uninstalled app or stale token: forget it.
+        if (/UNREGISTERED|not a valid FCM registration token/i.test(err)) await db.from('push_tokens').delete().eq('token', token);
       }
     }),
   );
@@ -113,13 +128,14 @@ function messagePreview(m: { type: string; body: string; media?: { kind?: string
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('method', { status: 405 });
   if (!SECRET || req.headers.get('x-push-secret') !== SECRET) return new Response('forbidden', { status: 403 });
+  lastError = '';
   try {
     const { kind, id } = await req.json();
     if (kind === 'notification') {
       const { data: n } = await db.from('notifications').select('user_id, text, href').eq('id', id).maybeSingle();
       if (!n) return Response.json({ sent: 0 });
       const sent = await sendTo([n.user_id], { title: 'Shipyard', body: n.text, href: n.href ?? '/notifications', tag: `n-${id}` });
-      return Response.json({ sent });
+      return Response.json({ sent, error: lastError || undefined });
     }
     if (kind === 'message') {
       const { data: m } = await db.from('messages').select('id, conversation_id, sender_id, type, body, media, parent_id, deleted_at').eq('id', id).maybeSingle();
@@ -141,7 +157,7 @@ Deno.serve(async (req) => {
         href: `/chat/${m.conversation_id}`,
         tag: `c-${m.conversation_id}`,
       });
-      return Response.json({ sent });
+      return Response.json({ sent, error: lastError || undefined });
     }
     return Response.json({ error: 'unknown kind' }, { status: 400 });
   } catch (e) {
