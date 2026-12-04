@@ -53,97 +53,95 @@ function quill(b: Pt, t: Pt, w: number, bend = 0.3) {
   );
 }
 
-type Fe = { b: Pt; t: Pt; w: number; r?: number };
+type Fe = { b: Pt; t: Pt; w: number };
 const lerp = (a: Pt, b: Pt, k: number): Pt => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-// The arm rises from the shoulder at ten o'clock (just outside the ring) up and out to the wrist.
-const armPt = (t: number): Pt => {
-  const S: Pt = [28, 41];
-  const C: Pt = [20, 21];
-  const W: Pt = [7, 11];
-  const u = 1 - t;
-  return [u * u * S[0] + 2 * u * t * C[0] + t * t * W[0], u * u * S[1] + 2 * u * t * C[1] + t * t * W[1]];
-};
-// Row 3: primaries fan round the wing tip, lengths varied.
-const PRIMARIES: Fe[] = (
-  [
-    [1, [5, 4.5], 4],
-    [0.9, [1.5, 15], 5.2],
-    [0.8, [2, 29], 5.6],
-    [0.68, [5, 42], 5.4],
-    [0.56, [9.5, 52], 4.8],
-  ] as [number, Pt, number][]
-).map(([k, t, w]) => ({ b: armPt(k), t, w }));
-// Row 2: secondaries hang from the inner arm, shorter, stopping short of the ring.
-const SECONDARIES: Fe[] = (
-  [
-    [0.46, [12.5, 58], 4.6],
-    [0.34, [16.5, 62], 4.4],
-    [0.22, [20.5, 63], 4],
-    [0.1, [24, 60], 3.4],
-  ] as [number, Pt, number][]
-).map(([k, t, w]) => {
-  const b = armPt(k);
-  return { b: [b[0] - 1, b[1] + 1], t, w };
-});
-// Row 1: small round scapular coverts along the arm.
-const COVERTS: Fe[] = [0.04, 0.2, 0.36, 0.52, 0.68, 0.84].map((k, i) => {
-  const b = armPt(k);
-  const len = 6 + hash(i + 2) * 2.6;
-  const a = ((122 + i * 5) * Math.PI) / 180;
-  return { b, t: [b[0] + Math.cos(a) * len, b[1] + Math.sin(a) * len], w: 3.4 + hash(i + 7) * 1.2 };
-});
+// Left wing, drawn in avatar space. The root (wrist) sits at about 9:30 on the ring, tucked behind it;
+// the feathers fan up and out in a V so the longest primaries rise above the halo line.
+const ROOT: Pt = [30, 52];
+const fan = (tips: [number, number, number][], start: number): Fe[] =>
+  tips.map(([x, y, w]) => {
+    const len = Math.hypot(x - ROOT[0], y - ROOT[1]);
+    const u: Pt = [(x - ROOT[0]) / len, (y - ROOT[1]) / len];
+    return { b: [ROOT[0] + u[0] * start, ROOT[1] + u[1] * start], t: [x, y], w };
+  });
+// Row 3: primaries, longest at the top, fanning from straight up round to the left.
+const PRIMARIES = fan([[27, 9, 4.4], [17, 3, 5], [7.5, 6, 5.2], [2.5, 17, 5], [1.5, 29, 4.6], [3.5, 40, 4]], 8);
+// Row 2: secondaries in between, about 60% as long.
+const SECONDARIES = fan([[25, 22, 4.6], [16.5, 18, 5], [9.6, 22, 5], [6, 31, 4.6], [6.6, 41, 4]], 6);
+// Row 1: two rows of scalloped coverts near the root, big then small.
+const COVERTS_A = fan([[26, 32, 4.6], [19.6, 30, 4.8], [14.6, 34, 4.6], [12.6, 41, 4.2]], 3);
+const COVERTS_B = fan([[26.6, 40.4, 3.6], [22, 39, 3.8], [19, 43, 3.6], [18.6, 48, 3.2]], 2);
 
-type Tone = { lit: string; shade: string; ink: string };
-const NEAR: Tone = { lit: '#FFFFFF', shade: '#D6CAF9', ink: '#7A66BC' };
-const FAR: Tone = { lit: '#F1ECFF', shade: '#C3B4F1', ink: '#6A57AC' };
+type Tone = { lit: string; mid: string; shade: string; ink: string };
+const NEAR: Tone = { lit: '#FFFFFF', mid: '#E4DBFD', shade: '#C9BBF5', ink: '#7A66BC' };
+const FAR: Tone = { lit: '#F1ECFF', mid: '#D6CAF9', shade: '#B8A8EE', ink: '#6A57AC' };
 
 const row = (fs: Fe[], kind: 'quill' | 'round', tone: Tone, split: number, quills: boolean): Node[] => {
   const path = (fe: Fe) => (kind === 'quill' ? quill(fe.b, fe.t, fe.w) : feather(fe.b, fe.t, fe.w));
   return [
     ...fs.map((fe): Node => ({ d: path(fe), stroke: tone.ink, sw: 2 })),
-    // two tones: shaded root (tucked under the row in front), lit vane
-    ...fs.map((fe): Node => ({ d: path(fe), fill: lin(fe.b[0], fe.b[1], fe.t[0], fe.t[1], [0, tone.shade], [split, tone.shade], [split + 0.01, tone.lit], [1, tone.lit]) })),
+    ...fs.map((fe): Node => ({
+      d: path(fe),
+      fill: lin(fe.b[0], fe.b[1], fe.t[0], fe.t[1], [0, tone.shade], [split, tone.shade], [split + 0.01, tone.mid], [split + 0.3, tone.mid], [split + 0.31, tone.lit], [1, tone.lit]),
+    })),
     ...(quills
       ? fs.map((fe): Node => {
           const len = Math.hypot(fe.t[0] - fe.b[0], fe.t[1] - fe.b[1]);
           const px = -(fe.t[1] - fe.b[1]) / len;
           const py = (fe.t[0] - fe.b[0]) / len;
-          const a = lerp(fe.b, fe.t, 0.35);
-          const m = lerp(fe.b, fe.t, 0.62);
+          const a = lerp(fe.b, fe.t, 0.3);
+          const m = lerp(fe.b, fe.t, 0.6);
           const e = lerp(fe.b, fe.t, 0.88);
-          return { d: `M${P(a[0], a[1])}Q${P(m[0] + px * len * 0.04, m[1] + py * len * 0.04)} ${P(e[0], e[1])}`, stroke: '#A897E4', sw: 0.8, cap: 'round' };
+          return { d: `M${P(a[0], a[1])}Q${P(m[0] + px * len * 0.05, m[1] + py * len * 0.05)} ${P(e[0], e[1])}`, stroke: '#A897E4', sw: 0.8, cap: 'round' };
         })
-      : []),
+      : // coverts catch the warm halo glow on their upper edge
+        fs.map((fe): Node => {
+          const c = lerp(fe.b, fe.t, 0.62);
+          return { e: [c[0] + 1, c[1] - 0.6, fe.w * 0.38, fe.w * 0.16], fill: '#FFF1D0', tf: [{ r: -50, o: [c[0] + 1, c[1] - 0.6] }] };
+        })),
   ];
 };
-const wing = (tone: Tone, ph: number): Node => {
-  const all: [Fe, 'quill' | 'round'][] = [...PRIMARIES.map((x): [Fe, 'quill'] => [x, 'quill']), ...SECONDARIES.map((x): [Fe, 'quill'] => [x, 'quill']), ...COVERTS.map((x): [Fe, 'round'] => [x, 'round'])];
+// Everything but the avatar disc: the wing roots tuck behind the ring.
+const AV_HOLE = 'M-10 -10H130V130H-10ZM60 25.6A34.4 34.4 0 0 0 60 94.4A34.4 34.4 0 0 0 60 25.6Z';
+const wing = (tone: Tone, ph: number, tilt: number): Node => {
+  const all: [Fe, 'quill' | 'round'][] = [
+    ...[...PRIMARIES, ...SECONDARIES].map((x): [Fe, 'quill'] => [x, 'quill']),
+    ...[...COVERTS_A, ...COVERTS_B].map((x): [Fe, 'round'] => [x, 'round']),
+  ];
   return {
-    a: [{ k: 'flap', a: 0.08, p: 2.6, o: [28, 41], ph }, { k: 'sway', a: 3, p: 2.6, o: [28, 41], ph: ph + 0.25 }],
+    clip: AV_HOLE,
     g: [
-      ...all.map(([fe, k]): Node => ({ d: k === 'quill' ? quill(fe.b, fe.t, fe.w) : feather(fe.b, fe.t, fe.w), stroke: OUT, sw: 5 })),
-      ...row(PRIMARIES, 'quill', tone, 0.42, true),
-      ...row(SECONDARIES, 'quill', tone, 0.4, true),
-      ...row(COVERTS, 'round', tone, 0.12, false),
-      // warm rim light along the leading (top) edge
-      { d: 'M27 34C24.6 27 19 19 11 13', stroke: '#FFE6B0', sw: 1.3, cap: 'round', op: 0.9 },
+      {
+        tf: [{ r: tilt, o: ROOT }],
+        a: [{ k: 'flap', a: 0.08, p: 2.6, o: ROOT, ph }, { k: 'sway', a: 3, p: 2.6, o: ROOT, ph: ph + 0.25 }],
+        g: [
+          ...all.map(([fe, k]): Node => ({ d: k === 'quill' ? quill(fe.b, fe.t, fe.w) : feather(fe.b, fe.t, fe.w), stroke: OUT, sw: 5 })),
+          ...row(PRIMARIES, 'quill', tone, 0.3, true),
+          ...row(SECONDARIES, 'quill', tone, 0.3, true),
+          ...row(COVERTS_A, 'round', { ...tone, lit: tone.lit === '#FFFFFF' ? '#F6F2FF' : '#E2D9FB', mid: tone.mid === '#E4DBFD' ? '#D3C7FA' : '#C3B4F1' }, 0.3, false),
+          ...row(COVERTS_B, 'round', { ...tone, lit: tone.mid, mid: tone.shade }, 0.34, false),
+        ],
+      },
+      // contact shade where the wing slips behind the ring, then the ring's own edge line over the seam
+      { d: 'M32.2 35A37.4 37.4 0 0 0 24.4 48.4', stroke: '#B4A4EC', sw: 3.4, cap: 'round' },
+      { d: 'M35 35A35.4 35.4 0 0 0 25.8 50.8', stroke: OUT, sw: 2, cap: 'round' },
     ],
   };
 };
 
-// One small loose feather with a visible quill, drifting at an angle.
-const looseFeather = (x: number, y: number, deg: number, ph: number): Node => {
+// Small curved loose feathers with a visible quill, drifting down the sides at different angles.
+const looseFeather = (x: number, y: number, deg: number, len: number, ph: number): Node => {
   const a = (deg * Math.PI) / 180;
   const b: Pt = [x, y];
-  const t: Pt = [x + Math.cos(a) * 11, y + Math.sin(a) * 11];
-  const d = quill(b, t, 2.6, 0.5);
+  const t: Pt = [x + Math.cos(a) * len, y + Math.sin(a) * len];
+  const w = len * 0.24;
+  const d = quill(b, t, w, 0.5);
   return {
-    a: [{ k: 'drift', dx: -6, dy: 12, p: 5, ph }, { k: 'sway', a: 20, p: 2.5, o: [x, y], ph }],
+    a: [{ k: 'drift', dx: -4, dy: 10, p: 5, ph }, { k: 'sway', a: 18, p: 2.5, o: [x, y], ph }],
     g: [
-      { d, stroke: OUT, sw: 2 },
+      { d, stroke: OUT, sw: 1.8 },
       { d, fill: lin(x, y, t[0], t[1], [0, '#D6CAF9'], [0.3, '#D6CAF9'], [0.31, '#FFFFFF'], [1, '#FFFFFF']) },
-      { d: `M${P(x - Math.cos(a) * 3, y - Math.sin(a) * 3)}Q${P(x + Math.cos(a) * 5 - Math.sin(a) * 0.6, y + Math.sin(a) * 5 + Math.cos(a) * 0.6)} ${P(t[0] - Math.cos(a) * 1.2, t[1] - Math.sin(a) * 1.2)}`, stroke: OUT, sw: 0.9, cap: 'round' },
-      { d: `M${P(x + Math.cos(a) * 4 + Math.sin(a) * 1.6, y + Math.sin(a) * 4 - Math.cos(a) * 1.6)}l${f(Math.cos(a) * 1.6)} ${f(Math.sin(a) * 1.6)}`, stroke: '#A897E4', sw: 0.6, cap: 'round' },
+      { d: `M${P(x - Math.cos(a) * len * 0.25, y - Math.sin(a) * len * 0.25)}Q${P(x + Math.cos(a) * len * 0.45 - Math.sin(a) * 0.6, y + Math.sin(a) * len * 0.45 + Math.cos(a) * 0.6)} ${P(t[0] - Math.cos(a) * 1.2, t[1] - Math.sin(a) * 1.2)}`, stroke: OUT, sw: 0.8, cap: 'round' },
     ],
   };
 };
@@ -158,7 +156,6 @@ const halo: Node = {
       g: [
         { e: [HALO_C[0], HALO_C[1], 20, 5.6], stroke: OUT, sw: 8.4 },
         { e: [HALO_C[0], HALO_C[1], 20, 5.6], stroke: lin(0, 6, 0, 19, [0, '#FFE08A'], [0.35, '#FFC94A'], [1, '#E39A1B']), sw: 5.2 },
-        // inner shadow band on the far side, specular streak on the near side
         { e: [HALO_C[0], HALO_C[1], 18.2, 4.1], stroke: '#C98012', sw: 1.2, op: 0.8 },
         { d: `M${P(42, 14)}C${P(46, 17.8)} ${P(54, 19)} ${P(61, 19.2)}`, stroke: '#FFF6D6', sw: 1.6, cap: 'round' },
         { d: `M${P(44, 15.6)}C${P(46.4, 17)} ${P(49, 17.6)} ${P(51.6, 18)}`, stroke: '#FFFFFF', sw: 1.2, cap: 'round' },
@@ -171,16 +168,20 @@ const halo: Node = {
 const angelWings: Illo = {
   vb: V,
   nodes: [
-    // far wing (right, mirrored), darker
-    { tf: [{ s: [-1, 1], o: [60, 0] }, { r: -3, o: [28, 41] }], g: [wing(FAR, 0.08)] },
-    // near wing (left), lifted a little higher for an uneven V
-    { tf: [{ r: 7, o: [28, 41] }], g: [wing(NEAR, 0)] },
+    // faint golden glow under the ring
+    { c: [60, 66, 52], fill: rad(60, 66, 52, [0.62, '#FFD86E00'], [0.72, '#FFD86E2A'], [1, '#FFC94A00']) },
+    // far wing (right, mirrored), darker and a touch lower
+    { tf: [{ s: [-1, 1], o: [60, 0] }], g: [wing(FAR, 0.08, -4)] },
+    // near wing (left), spread a little wider
+    wing(NEAR, 0, 3),
     halo,
-    looseFeather(104, 90, 125, 0.2),
-    glint(96, 5, 3, 0, '#FFF3B0'),
-    glint(36, 4, 2.2, 0.5, '#FFFFFF'),
-    glint(12, 92, 2.6, 0.3, '#E7DEFF'),
-    glint(112, 72, 2, 0.75, '#FFF3B0'),
+    looseFeather(12, 80, 118, 11, 0.1),
+    looseFeather(106, 84, 62, 8, 0.55),
+    looseFeather(94, 104, 20, 6, 0.8),
+    glint(96, 4, 3, 0, '#FFF3B0'),
+    glint(36, 3, 2.2, 0.5, '#FFFFFF'),
+    glint(22, 104, 2.4, 0.3, '#FFF3B0'),
+    glint(114, 66, 2, 0.75, '#E7DEFF'),
   ],
 };
 
