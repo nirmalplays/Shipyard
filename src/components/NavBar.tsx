@@ -55,7 +55,7 @@ export function Badge({ n, style }: { n: number; style?: object }) {
 }
 
 // ---------------------------------------------------------------- tab icons (drawn to match the design)
-type TabName = 'index' | 'threads' | 'learn' | 'play';
+type TabName = 'index' | 'threads' | 'clips' | 'learn' | 'play';
 function TabIcon({ name, active }: { name: TabName; active: boolean }) {
   const color = active ? c.tx : c.faint;
   const fill = active ? color : 'none';
@@ -73,6 +73,14 @@ function TabIcon({ name, active }: { name: TabName; active: boolean }) {
         <Path d="M15.5 8.5l-2 5-5 2 2-5z" fill={fill} stroke={color} strokeWidth={active ? 2 : 1.6} strokeLinejoin="round" />
       </Svg>
     );
+  if (name === 'clips')
+    return (
+      <Svg {...p}>
+        <Rect x={3.5} y={3.5} width={17} height={17} rx={5} fill="none" stroke={color} strokeWidth={active ? 2 : 1.6} />
+        <Path d="M3.5 8.5h17M9 3.5l2.5 5M14.5 3.5l2.5 5" fill="none" stroke={color} strokeWidth={active ? 2 : 1.6} strokeLinejoin="round" />
+        <Path d="M10.5 11.5v5l4.2-2.5z" fill={color} stroke={color} strokeWidth={1.2} strokeLinejoin="round" />
+      </Svg>
+    );
   if (name === 'learn')
     return (
       <Svg {...p}>
@@ -87,7 +95,7 @@ function TabIcon({ name, active }: { name: TabName; active: boolean }) {
   );
 }
 
-const TAB_LABEL: Record<TabName, string> = { index: 'Home', threads: 'Explore', learn: 'Learn', play: 'Play' };
+const TAB_LABEL: Record<TabName, string> = { index: 'Home', threads: 'Explore', clips: 'Clips', learn: 'Learn', play: 'Play' };
 
 /** Subset of expo-router's BottomTabBarProps (SDK 58: tabs switch via navigateToTab). */
 interface TabBarProps {
@@ -112,7 +120,7 @@ export function NavBar({ state, navigateToTab, wide }: TabBarProps & { wide: boo
       accessibilityRole="tab"
       accessibilityLabel={TAB_LABEL[name]}
       accessibilityState={{ selected: active === name }}
-      style={{ width: 52, height: 48, alignItems: 'center', justifyContent: 'center' }}
+      style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
     >
       <TabIcon name={name} active={active === name} />
     </Pressable>
@@ -142,6 +150,7 @@ export function NavBar({ state, navigateToTab, wide }: TabBarProps & { wide: boo
             <Path d="M12 5v14M5 12h14" stroke={c.bg} strokeWidth={2} strokeLinecap="round" />
           </Svg>
         </PressableScale>
+        {tab('clips')}
         {tab('learn')}
         {tab('play')}
       </View>
@@ -154,6 +163,7 @@ const SIDEBAR = [
   { label: 'Groups', href: '/inbox', match: (p: string) => p.startsWith('/chat') || p === '/inbox' },
   { label: 'Feed', href: '/', match: (p: string) => p === '/' || p.startsWith('/post') },
   { label: 'Explore', href: '/threads', match: (p: string) => p.startsWith('/threads') || p.startsWith('/thread/') || p.startsWith('/explore') || p === '/search' },
+  { label: 'Clips', href: '/clips', match: (p: string) => p === '/clips' },
   { label: 'Learn', href: '/learn', match: (p: string) => p.startsWith('/learn') },
   { label: 'Jobs & Build', href: '/build', match: (p: string) => p.startsWith('/build') || p.startsWith('/squad') || p.startsWith('/project') || p.startsWith('/opportunities') },
   { label: 'Internships', href: '/internships', match: (p: string) => p.startsWith('/internships') },

@@ -174,3 +174,33 @@ export async function followCounts(uid: string): Promise<{ followers: number; fo
   ]);
   return { followers: a.count ?? 0, following: b.count ?? 0 };
 }
+
+// ---------------------------------------------------------------- Clips growth (0068_clips_growth.sql)
+export interface ClipStat {
+  post_id: string;
+  shares: number;
+  joins: number;
+}
+/** Shares and "joined a group from this clip" counts, for ranking the Clips feed. */
+export function clipStats(ids: string[]) {
+  return rpc<ClipStat[]>('clip_stats', { p_ids: ids.slice(0, 200) });
+}
+/** Count a share of this clip (once per person). Failures are ignored: it only affects ranking. */
+export function logClipShare(postId: string) {
+  return rpc<void>('log_clip_share', { p_post: postId }).catch(() => {});
+}
+export interface ClipJoinTarget {
+  id: string;
+  title: string;
+  kind: string;
+  members: number;
+}
+/** The creator's public group I can join from their clip, or null. */
+export async function clipJoinTarget(postId: string) {
+  const rows = await rpc<ClipJoinTarget[]>('clip_join_target', { p_post: postId });
+  return rows?.[0] ?? null;
+}
+/** Join that group from the clip: counts for the clip and notifies the creator. */
+export function joinFromClip(postId: string, conversationId: string) {
+  return rpc<void>('join_from_clip', { p_post: postId, p_conv: conversationId });
+}

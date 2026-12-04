@@ -39,7 +39,7 @@ const APP_SCREENS = [
   'learning/[id]',
   'pods',
   'study-buddy',
-  'clips',
+  'two-factor',
   'profile/[id]',
   'edit-profile',
   'follows/[id]',
