@@ -132,34 +132,38 @@ const bean = (x: number, y: number, s: number, rot: number): Node => ({
     { e: [f(x - 1.4 * s), f(y - 1.3 * s), 1.2 * s, 0.5 * s], fill: '#E8B48A' },
   ],
 });
-const STEAM_A = wavy(14, 226, 47.5, 2.2, 2.5);
-const STEAM_B = wavy(16, 220, 47.5, 2.4, 2.5, Math.PI);
-const steamHeart = P(231, 47.5);
+const STEAM_A = wavy(6, -124, 47.5, 2.4, 2.5);
+const STEAM_B = wavy(2, -118, 47.5, 2.6, 2.5, Math.PI);
+const steamHeart = P(-131, 47.5);
 const latteCat: Illo = {
   vb: V,
   nodes: [
     { c: [60, 60, 56], fill: rad(60, 60, 56, [0.6, '#FFB38A00'], [0.76, '#FFB38A44'], [1, '#FFB38A00']) },
     // the steam ribbon, two curling strands round the top of the ring
-    { a: [{ k: 'twinkle', p: 3, min: 0.65 }], g: [
-      { d: STEAM_B, stroke: '#FFC7D9', sw: 1.8, cap: 'round', glow: 2 },
-      { d: STEAM_A, stroke: '#FFFFFF', sw: 3, cap: 'round', glow: 2.5 },
-      { d: STEAM_A, stroke: '#FFFFFF', sw: 1.6, cap: 'round' },
+    { a: [{ k: 'twinkle', p: 3, min: 0.88 }], g: [
+      { d: STEAM_B, stroke: lin(104, 70, 40, 12, [0, '#FFC7D900'], [0.3, '#FFC7D9CC'], [1, '#FFC7D9']), sw: 1.6, cap: 'round' },
+      { d: STEAM_A, stroke: lin(106, 72, 30, 22, [0, '#FFFFFF00'], [0.25, '#FFFFFFDD'], [1, '#FFFFFF']), sw: 2.6, cap: 'round' },
     ] },
+    // short curls of steam rising off the cup
+    ...([[110, 76, 0], [114, 64, 0.5]] as const).map(([x, y, ph]): Node => ({
+      a: [{ k: 'drift', dx: 0, dy: -6, p: 3.2, ph }, { k: 'twinkle', p: 3.2, ph, min: 0 }],
+      g: [{ d: `M${x} ${y}C${x - 3} ${y - 3} ${x + 3} ${y - 6} ${x} ${y - 9}C${x - 2} ${y - 11} ${x + 1} ${y - 13} ${x} ${y - 14}`, stroke: '#FFFFFFCC', sw: 1.8, cap: 'round' }],
+    })),
     // the heart the steam curls into
     { a: [{ k: 'pulse', a: 0.08, p: 1.6, o: steamHeart }], g: [
       { d: heart(steamHeart[0], steamHeart[1], 7), fill: rad(steamHeart[0] - 3, steamHeart[1] - 3, 10, [0, '#FFC2D6'], [0.55, '#FF6F9A'], [1, '#D93A6E']), stroke: OUT, sw: 2.4 },
       { e: [steamHeart[0] - 3.2, steamHeart[1] - 2.6, 2.2, 1.2], fill: '#FFFFFF', tf: [{ r: -35, o: [steamHeart[0] - 3.2, steamHeart[1] - 2.6] }] },
     ] },
-    { d: heart(14, 40, 2.6), fill: '#FF9DB6', stroke: OUT, sw: 1.2, a: [{ k: 'bob', a: 1.2, p: 2.6, ph: 0.3 }] },
+    { d: heart(46, 6, 2.6), fill: '#FF9DB6', stroke: OUT, sw: 1.2, a: [{ k: 'bob', a: 1.2, p: 2.6, ph: 0.3 }] },
     bean(46, 113, 1, 20),
     bean(37, 106, 0.7, -40),
-    bean(80, 116, 0.6, 70),
+    bean(28, 98, 0.6, 70),
     cookie,
     mug,
     // crumbs
     { c: [52, 104, 0.9], fill: '#E9A94F', stroke: OUT, sw: 0.6 },
     { c: [55, 99.6, 0.6], fill: '#E9A94F', stroke: OUT, sw: 0.5 },
-    glint(108, 60, 2.8, 0.1, '#FFE6EE'),
+    glint(12, 76, 2.8, 0.1, '#FFE6EE'),
     glint(84, 6, 2.2, 0.6),
     glint(10, 66, 2, 0.35, '#FFF3C2'),
   ],
@@ -171,7 +175,7 @@ const COLLAR = `M${P(38, 55).join(' ')}A55 55 0 0 1 ${P(142, 55).join(' ')}L${P(
 const BUBBLE = 10.5;
 const bear: Node = {
   tf: [{ t: [19, 23] }, { r: -16 }],
-  a: [{ k: 'bob', a: 1.6, p: 3.4 }, { k: 'sway', a: 6, p: 4.2, o: [0, 6] }],
+  a: [{ k: 'sway', a: 5, p: 4.2, o: [-3.4, 22] }],
   g: [
     // arm reaching down for the tether
     { d: 'M-4 13C-8 15 -9.6 18 -9.4 20.6', stroke: OUT, sw: 5.6, cap: 'round' },
@@ -210,7 +214,7 @@ const bear: Node = {
     { r: [-5, 8.4, 10, 2.6, 1.3], fill: '#FF8A2A', stroke: OUT, sw: 1.2 },
   ],
 };
-const TETHER = 'M20 91C11 90 6 82 7 74C8 67 13 66 12.4 61C11.8 56 5.6 56 6 60.4C6.4 64.6 12.6 62 11.8 55C11.2 49 8 46 8.6 41C9 38 10 36.4 10.2 35.6';
+const TETHER = 'M20 91C11 90 6 82 7 74C8 67 13 66 12.4 61C11.8 56 5.6 56 6 60.4C6.4 64.6 12.6 62 11.8 55C11.2 50 11 48 12.4 46.6C13.4 45.6 14.6 45.4 15.4 45.4';
 const planet: Node = {
   a: [{ k: 'sway', a: 5, p: 6, o: [60, 60] }],
   g: [
@@ -261,6 +265,8 @@ const astroHelmet: Illo = {
       { d: arc(60, 60, 44.5, 30, 150), stroke: '#FFC27A', sw: 4 },
       { d: arc(60, 60, 54, 30, 150), stroke: '#C2500C', sw: 5 },
       { d: arc(60, 60, 49.4, 70, 110), stroke: '#FFE2B8', sw: 1.2, cap: 'round' },
+      ...[46, 58, 122, 134].map((a): Node => ({ d: `M${P(a, 42).join(' ')}L${P(a, 56).join(' ')}`, stroke: '#C2500C', sw: 1.4 })),
+      ...[47, 59, 123, 135].map((a): Node => ({ d: `M${P(a, 44).join(' ')}L${P(a, 53).join(' ')}`, stroke: '#FFC27A', sw: 0.8 })),
     ] },
     // control panel on the chest of the collar
     { r: [52, 101, 16, 7.4, 2.4], fill: lin(0, 101, 0, 108, [0, '#3B3F7A'], [1, '#1E2150']), stroke: OUT, sw: 1.6 },
@@ -274,8 +280,9 @@ const astroHelmet: Illo = {
     planet,
     bear,
     ystar(112, 66, 3.8, 0),
-    ystar(8, 104, 2.6, 0.4),
-    ystar(113, 104, 2.2, 0.7),
+    ystar(8, 104, 3, 0.4),
+    ystar(112, 104, 2.6, 0.7),
+    ystar(70, 4, 2.2, 0.15),
     glint(46, 5, 2.6, 0.2),
     glint(32, 113, 2.2, 0.55, '#BFE9FF'),
     glint(78, 116, 1.8, 0.8),
@@ -320,11 +327,11 @@ const controller: Node = {
   ],
 };
 // Cable: out of the top of the pad, a little coil, then up and over the top of the ring.
-const CABLE_RING = wavy(168, 284, 49, 1.6, 2);
+const CABLE_RING = wavy(168, 282, 49, 2.6, 2.5);
 const [cx0, cy0] = P(168, 49);
 const CABLE = `M27.6 87.4C24 84 18.6 84.4 17 80C15.4 75.6 20.6 72.6 22.4 75.6C24 78.4 19 80.6 15.4 78C12.4 75.8 11 71.6 ${cx0} ${cy0}` + CABLE_RING.replace(/^M/, 'L');
-const plugAt = P(284, 49);
-const PX = 1.35;
+const plugAt = P(282, 49 + Math.sin(Math.PI * 5) * 2.6);
+const PX = 1.55;
 const HEART_ROWS = ['.OO.OO.', 'OwhOrrO', 'OhrrrrO', 'OrrrrdO', '.OrrdO.', '..OdO..', '...O...'];
 const HALF_ROWS = ['.OO.OO.', 'OwhOeeO', 'OhreeeO', 'OrreeeO', '.OreeO.', '..OeO..', '...O...'];
 const pxHeart = (rows: string[], x: number, y: number, ph: number): Node => ({
@@ -333,13 +340,13 @@ const pxHeart = (rows: string[], x: number, y: number, ph: number): Node => ({
     ([ch, col]): Node => ({ d: pixels(rows, x, y, PX, ch), fill: col }),
   ),
 });
-const PLUS1 = ['.....###', '..#..###', '.###..##', '..#...##', '......##'];
+const PLUS1 = ['.....#.', '.#..##.', '###..#.', '.#...#.', '....###'];
 const coin: Node = {
   tf: [{ t: [104, 14] }],
   a: [{ k: 'bob', a: 1.4, p: 1.8 }],
   g: [
     { a: [{ k: 'flip', p: 2.4, o: [0, 0] }], g: [
-      { c: [0, 0, 6.4], fill: '#C7781A', stroke: OUT, sw: 2 },
+      { c: [0, 0, 6.4], fill: '#E89A2A', stroke: OUT, sw: 1.8 },
       { c: [0, 0, 5], fill: rad(-1.6, -1.6, 7, [0, '#FFF3A8'], [0.6, '#FFC83A'], [1, '#E08A12']) },
       { r: [-1, -3.2, 2, 6.4, 0.6], fill: '#E08A12' },
       { r: [-1.6, -3.6, 1.4, 5.2, 0.6], fill: '#FFF7C8' },
@@ -349,8 +356,8 @@ const coin: Node = {
 const plus1: Node = {
   a: [{ k: 'bob', a: 1.2, p: 1.8, ph: 0.25 }],
   g: [
-    { d: pixels(PLUS1, 86.6, 4.4, 1.3), fill: OUT, tf: [{ t: [0.7, 0.7] }] },
-    { d: pixels(PLUS1, 86.6, 4.4, 1.3), fill: '#FFE066' },
+    { d: pixels(PLUS1, 85, 3, 1.6), fill: OUT, tf: [{ t: [0.8, 0.8] }] },
+    { d: pixels(PLUS1, 85, 3, 1.6), fill: '#FFE066' },
   ],
 };
 const PX_SPARK = ['..#..', '.###.', '#####', '.###.', '..#..'];
@@ -363,8 +370,9 @@ const gameController: Illo = {
   nodes: [
     { c: [60, 60, 56], fill: rad(60, 60, 56, [0.6, '#B79CFF00'], [0.78, '#B79CFF44'], [1, '#B79CFF00']) },
     // cable
-    { d: CABLE, stroke: OUT, sw: 4.6, cap: 'round' },
-    { d: CABLE, stroke: lin(10, 90, 80, 10, [0, '#FF9DC4'], [1, '#C3B1FF']), sw: 2.4, cap: 'round' },
+    { d: CABLE, stroke: OUT, sw: 5, cap: 'round' },
+    { d: CABLE, stroke: lin(10, 90, 80, 10, [0, '#FF9DC4'], [1, '#C3B1FF']), sw: 2.8, cap: 'round' },
+    { d: CABLE_RING, stroke: '#FFFFFF88', sw: 0.8, cap: 'round', tf: [{ t: [-0.6, -0.6] }] },
     // plug at the cable's end
     { tf: [{ t: plugAt }, { r: 14 }], g: [
       { r: [-2, -2.6, 7, 5.2, 1.6], fill: '#C3B1FF', stroke: OUT, sw: 1.6 },
@@ -372,9 +380,9 @@ const gameController: Illo = {
       { d: 'M-0.6 -1.2H3.4', stroke: '#EEE7FF', sw: 0.9, cap: 'round' },
     ] },
     // lives: two full, one half
-    pxHeart(HEART_ROWS, 102.4, 30, 0),
-    pxHeart(HEART_ROWS, 107.2, 42.4, 0.2),
-    pxHeart(HALF_ROWS, 109.4, 55, 0.4),
+    pxHeart(HEART_ROWS, 101, 29, 0),
+    pxHeart(HEART_ROWS, 106, 41.6, 0.2),
+    pxHeart(HALF_ROWS, 108.2, 54.4, 0.4),
     coin,
     plus1,
     controller,
@@ -422,29 +430,39 @@ const toadstool = (x: number, y: number, s: number, rot: number, ph: number): No
     ] },
   ],
 });
-const mossR = (a: number) => 41 + 7.5 * Math.sin(((a - 18) / 144) * Math.PI) + 1.6 * Math.sin(a / 5.3) + 1.1 * Math.sin(a / 2.7 + 1.3);
-const MOSS = (() => {
+// Moss cushion: smooth underside, top edge made of lumps of different widths and heights (no even scallops).
+const LUMPS: [number, number, number][] = [[33, 6, 2], [43, 8, 3.6], [55, 6, 2.2], [68, 10, 4.2], [84, 7, 2.6], [98, 11, 4.6], [114, 6.5, 2.4], [126, 9, 3.8], [139, 6, 1.6]];
+const mossIn = (a: number) => 40 - Math.max(0, ...LUMPS.map(([c, w, h]) => h * Math.sqrt(Math.max(0, 1 - ((a - c) / w) ** 2))));
+const mossOut = (a: number) => 45.5 + 7 * Math.sin(((a - 27) / 126) * Math.PI);
+const MOSS_TOP = (() => {
   let d = '';
-  for (let a = 18; a <= 162; a += 3) {
-    const [x, y] = P(a, Math.min(mossR(a), a > 70 && a < 110 ? 51.5 : 60));
+  for (let a = 27; a <= 153; a += 1.5) {
+    const [x, y] = P(a, mossIn(a));
     d += `${d ? 'L' : 'M'}${x} ${y}`;
   }
-  for (let a = 162; a >= 18; a -= 6) {
-    const [x, y] = P(a, 37.6);
+  return d;
+})();
+const MOSS = (() => {
+  let d = MOSS_TOP;
+  const e1 = P(153, mossOut(153));
+  d += `A2.8 2.8 0 0 0 ${e1[0]} ${e1[1]}`;
+  for (let a = 150; a >= 27; a -= 3) {
+    const [x, y] = P(a, mossOut(a));
     d += `L${x} ${y}`;
   }
-  return d + 'Z';
+  const s0 = P(27, mossIn(27));
+  return d + `A2.8 2.8 0 0 0 ${s0[0]} ${s0[1]}Z`;
 })();
 const SPROUT = 'M24 86C16 80 10 70 11 60C12 50 16 44 19.6 38C22 34 26 33 27 36C28 39 24.4 40.6 23 38.6C22 37 23.6 35.6 24.6 36.4';
 const firefly = (x: number, y: number, r: number, ph: number): Node => ({
   a: [{ k: 'hover', a: 1.6, p: 3.6, ph }, { k: 'bob', a: 1.2, p: 2.6, ph }, { k: 'twinkle', p: 2.4, ph, min: 0.35 }],
   g: [
-    { c: [x, y, r * 3], fill: rad(x, y, r * 3, [0, '#FFF27A88'], [1, '#FFF27A00']) },
-    { c: [x, y, r], fill: '#FFFBD0', glow: r * 2 },
+    { c: [x, y, r * 3.6], fill: rad(x, y, r * 3.6, [0, '#FFF27ACC'], [0.4, '#FFF27A55'], [1, '#FFF27A00']) },
+    { c: [x, y, r], fill: '#FFFDE0', stroke: '#FFE14A', sw: r * 0.5, glow: r * 2 },
   ],
 });
 const bigFly: Node = {
-  tf: [{ t: [100, 28] }, { r: 20 }],
+  tf: [{ t: [100, 27] }, { r: 20 }, { s: [1.3, 1.3] }],
   a: [{ k: 'bob', a: 1.6, p: 3 }, { k: 'hover', a: 1.2, p: 4.2 }],
   g: [
     { c: [0, 3.4, 7], fill: rad(0, 3.4, 7, [0, '#FFF27A99'], [1, '#FFF27A00']), a: [{ k: 'twinkle', p: 1.8, min: 0.4 }] },
@@ -459,7 +477,7 @@ const bigFly: Node = {
   ],
 };
 const snail: Node = {
-  tf: [{ t: [30, 100] }, { r: -26 }, { s: [0.85, 0.85] }],
+  tf: [{ t: [24.6, 92.6] }, { r: 36 }, { s: [0.88, 0.88] }],
   a: [{ k: 'hover', a: 0.8, p: 4 }],
   g: [
     // body
@@ -488,37 +506,37 @@ const mushroomGrove: Illo = {
     { a: [{ k: 'sway', a: 2.5, p: 4.6, o: [24, 86] }], g: [
       { d: SPROUT, stroke: OUT, sw: 3.6, cap: 'round' },
       { d: SPROUT, stroke: lin(0, 86, 0, 34, [0, '#3FA34D'], [1, '#9BE36B']), sw: 1.8, cap: 'round' },
-      { d: leaf(11.4, 64, 9, 3.4, 200), fill: lin(2, 60, 11, 64, [0, '#B9F28A'], [1, '#4CB35A']), stroke: OUT, sw: 1.4 },
-      { d: 'M11.4 64L4 61.4', stroke: '#2E7A3A', sw: 0.7, cap: 'round' },
-      { d: leaf(14.4, 49, 6, 2.4, -20), fill: lin(14, 47, 20, 47, [0, '#9BE36B'], [1, '#3FA34D']), stroke: OUT, sw: 1.2 },
-      { d: leaf(12.4, 75, 5, 2, 160), fill: '#7ED957', stroke: OUT, sw: 1.1 },
+      { d: leaf(11.4, 64, 12, 4.6, 205), fill: lin(2, 60, 11, 64, [0, '#B9F28A'], [1, '#4CB35A']), stroke: OUT, sw: 1.4 },
+      { d: 'M11.4 64L2.4 59.6', stroke: '#2E7A3A', sw: 0.8, cap: 'round' },
+      { d: leaf(14.6, 49, 9, 3.4, -25), fill: lin(14, 47, 20, 47, [0, '#9BE36B'], [1, '#3FA34D']), stroke: OUT, sw: 1.2 },
+      { d: leaf(12.4, 75, 6.5, 2.6, 165), fill: '#7ED957', stroke: OUT, sw: 1.2 },
     ] },
     // moss cushion
     { d: MOSS, stroke: OUT, sw: 3 },
     { clip: MOSS, g: [
       { d: MOSS, fill: '#4CB35A' },
-      { d: arc(60, 60, 54, 15, 165), stroke: '#2B7A3E', sw: 10 },
-      { d: arc(60, 60, 40, 15, 165), stroke: '#9BE36B', sw: 4.4 },
-      ...([[30, 94, 1.6], [42, 103, 1.1], [75, 108, 1.4], [88, 104, 0.9], [100, 96, 1.2], [50, 108, 0.8], [24, 88, 0.9]] as const).map(
-        ([x, y, r]): Node => ({ c: [x, y, r], fill: '#B9F28A', op: 0.8 }),
+      { d: arc(60, 60, 54, 15, 165), stroke: '#2B7A3E', sw: 9 },
+      { d: MOSS_TOP, stroke: '#8FDB62', sw: 6, tf: [{ t: [0, 0.6] }] },
+      { d: MOSS_TOP, stroke: '#C6F59A', sw: 1.8, tf: [{ t: [0.4, 1.4] }] },
+      ...([[34, 99, 1.4], [47, 106, 0.9], [73, 106.5, 1.2], [92, 101, 0.8], [103, 92, 1.1], [58, 109, 0.7], [28, 92, 0.8]] as const).map(
+        ([x, y, r]): Node => ({ c: [x, y, r], fill: '#B9F28A', op: 0.75 }),
       ),
     ] },
-    { d: arc(60, 60, 38.6, 30, 150), stroke: '#D7FFB0', sw: 1, cap: 'round', op: 0.8 },
     // toadstools: tiny, small, medium, big
-    toadstool(43, 106, 0.3, -12, 0.6),
-    toadstool(104, 104, 0.4, 14, 0.3),
-    toadstool(60, 113, 0.6, -6, 0.15),
-    toadstool(86, 108, 1, 8, 0),
+    toadstool(44, 106.6, 0.32, -14, 0.6),
+    toadstool(101.4, 84, 0.42, 18, 0.3),
+    toadstool(58, 110, 0.6, -6, 0.15),
+    toadstool(80, 106, 0.95, 8, 0),
     // grass tufts over the stem bases
-    { d: 'M54 113L52.6 108.6M57 113.4L57.4 108.4M64 113L66 108.8M81 109L79.8 104.4M84 109.6L85 105M92 108.2L94.4 104.4M101 105.4L100 101.6', stroke: OUT, sw: 2.2, cap: 'round' },
-    { d: 'M54 113L52.6 108.6M57 113.4L57.4 108.4M64 113L66 108.8M81 109L79.8 104.4M84 109.6L85 105M92 108.2L94.4 104.4M101 105.4L100 101.6', stroke: '#9BE36B', sw: 0.9, cap: 'round' },
+    { d: 'M52.6 110.6L51 106.4M55.4 111L55.6 106.6M61.6 110.8L63.6 106.8M75.4 107L74 102.6M78.6 107.6L79.4 103.4M85.6 106.4L88 103M99 84.6L97.8 81.4M103.4 84L105 81', stroke: OUT, sw: 2.2, cap: 'round' },
+    { d: 'M52.6 110.6L51 106.4M55.4 111L55.6 106.6M61.6 110.8L63.6 106.8M75.4 107L74 102.6M78.6 107.6L79.4 103.4M85.6 106.4L88 103M99 84.6L97.8 81.4M103.4 84L105 81', stroke: '#9BE36B', sw: 0.9, cap: 'round' },
     // shiny slime trail behind the snail
-    { d: 'M14 91C17 95 20 97 23 98.6', stroke: '#BFF4FF', sw: 1.2, cap: 'round', op: 0.7 },
+    { d: 'M16.4 80.6C17.2 83.4 18.4 85.6 20 87', stroke: '#D8FAFF', sw: 1.2, cap: 'round', op: 0.7 },
     snail,
     bigFly,
-    firefly(112, 50, 1.4, 0.2),
+    firefly(112, 50, 1.6, 0.2),
     firefly(82, 10, 1, 0.5),
-    firefly(36, 12, 1.2, 0.75),
+    firefly(36, 12, 1.5, 0.75),
     firefly(8, 30, 0.9, 0.35),
     firefly(114, 86, 1, 0.6),
     glint(70, 4, 2, 0.4, '#FFF8C8'),
