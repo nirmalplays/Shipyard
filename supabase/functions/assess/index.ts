@@ -149,6 +149,10 @@ Deno.serve(async (req) => {
   const { data: who } = await userClient.auth.getUser();
   const uid = who?.user?.id;
   if (!uid) return fail('Sign in first.', 401);
+  // 2FA: this function works with the service role (no RLS), so check the caller's assurance level here. The call goes
+  // through PostgREST as the user, so a 2FA account without its code is refused by the pre-request gate (0069).
+  const { data: mfaOk, error: mfaErr } = await userClient.rpc('_mfa_ok');
+  if (mfaErr || mfaOk !== true) return fail('Two-factor code required.', 401);
   const admin = createClient(URL_, SERVICE, { auth: { persistSession: false } }) as unknown as Admin;
   let body: Record<string, unknown>;
   try {

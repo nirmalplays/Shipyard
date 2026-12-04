@@ -362,6 +362,24 @@ function useStoreValue() {
     };
   }, [go, startCloud]);
 
+  // 2FA turned on from another device: this session is still password-only, so the server now refuses it. Re-check
+  // whenever the app comes back to the foreground and ask for the code instead of showing empty screens.
+  useEffect(() => {
+    const sub = RNAppState.addEventListener('change', (s) => {
+      if (s !== 'active' || modeRef.current !== 'cloud') return;
+      needsSecondFactor()
+        .then((need) => {
+          if (need && modeRef.current === 'cloud') {
+            channel.current?.unsubscribe();
+            clearInterval(heartbeatTimer.current);
+            go('mfa');
+          }
+        })
+        .catch(() => {});
+    });
+    return () => sub.remove();
+  }, [go]);
+
   // Demo mode persists to the device (cloud mode lives in Supabase).
   // Debounced, and flushed when the page unloads or the app is backgrounded so nothing is lost.
   const pending = useRef<null | (() => void)>(null);
