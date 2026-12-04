@@ -202,58 +202,96 @@ function mapleNode(cx: number, cy: number, s: number, rot: number, col: [string,
 const RED: [string, string, string] = ['#FF7A4A', '#E2322E', '#9C1424'];
 const ORANGE: [string, string, string] = ['#FFD36A', '#FF8C2A', '#C4501A'];
 const AMBER: [string, string, string] = ['#FFE79A', '#F5B03A', '#C27A14'];
-const drifter = (x: number, y: number, s: number, rot: number, col: [string, string, string], ph: number): Node => ({
-  a: [{ k: 'drift', dx: -10, dy: 16, p: 5, ph }, { k: 'sway', a: 30, p: 2.5, o: [x, y], ph }],
-  g: mapleNode(x, y, s, rot, col, 1.2),
+const BACK: [string, string, string] = ['#C2563A', '#8E2A22', '#5A1214'];
+/** A maple leaf with a little 3D curl: tilted and foreshortened about its centre. */
+const leafG = (x: number, y: number, s: number, rot: number, col: [string, string, string], squash = 1, tilt = 0, sw = 1.6, a?: Node['a']): Node => ({
+  a,
+  g: [{ tf: [{ r: tilt, o: [x, y] }, { s: [1, squash], o: [x, y] }, { r: -tilt, o: [x, y] }], g: mapleNode(x, y, s, rot, col, sw) }],
 });
+const drifter = (x: number, y: number, s: number, rot: number, col: [string, string, string], dx: number, dy: number, ph: number, p = 6): Node => ({
+  a: [{ k: 'drift', dx, dy, p, ph }],
+  g: [leafG(x, y, s, rot, col, 0.7, 30, 1.2, [{ k: 'sway', a: 35, p: 2.2, o: [x, y], ph }, { k: 'flap', a: 0.5, p: 1.6, o: [x, y], ph }])],
+});
+/** A small carved maple-leaf inlay sunk into the wood (gold, with a dark carved edge). */
+const inlay = (a: number, s: number, rot: number): Node => {
+  const [x, y] = pt(39, a);
+  const d = maple(x, y, s, rot);
+  return { g: [
+    { d, stroke: '#4A2410', sw: 1.4 },
+    { d, fill: rad(x - s * 0.4, y - s * 0.5, s * 1.6, [0, '#FFF3B8'], [0.5, '#F2C14E'], [1, '#A86A16']) },
+    { c: [x - s * 0.25, y - s * 0.3, s * 0.18], fill: '#FFFFFF' },
+  ] };
+};
+const RABBIT = '#B06A26';
 const moonMaple: Illo = {
   vb: V,
   nodes: [
     // full moon behind the ring, only outside it
     {
-      clip: OUTSIDE(42),
+      clip: OUTSIDE(42.5),
       g: [
-        { c: [27, 27, 26], fill: rad(27, 27, 26, [0.75, '#FFE9A800'], [0.9, '#FFE9A855'], [1, '#FFE9A800']) },
-        { c: [27, 27, 21], fill: rad(20, 20, 26, [0, '#FFFBE6'], [0.55, '#FFE6A0'], [1, '#E8B85A']), stroke: OUT, sw: 2.4, a: [{ k: 'pulse', a: 0.012, p: 5, o: [27, 27] }] },
-        { c: [19, 25, 3.2], fill: '#E9C77A', op: 0.55 },
-        { c: [27, 16, 2], fill: '#E9C77A', op: 0.5 },
-        { c: [14, 34, 1.6], fill: '#E9C77A', op: 0.5 },
-        // the moon rabbit, if you look closely
-        { g: [
-          { e: [21, 32, 4.4, 3.2], fill: '#D9AE5C', op: 0.6 },
-          { c: [25.6, 28.6, 2.5], fill: '#D9AE5C', op: 0.6 },
-          { d: 'M25 26.6C24 23 24.6 20.6 25.8 20.4C26.8 21.6 26.6 24 26.4 26.6ZM26.6 26.8C27.2 23.4 28.6 21.6 29.6 21.8C30 23.4 28.8 25.4 27.6 27.2Z', fill: '#D9AE5C', op: 0.6 },
-          { c: [16.8, 31.4, 1.4], fill: '#D9AE5C', op: 0.6 },
-        ] },
-        { d: 'M12 22C13 14 19 9 26 8', stroke: '#FFFFFF', sw: 1.8, cap: 'round' },
+        { c: [25, 25, 28], fill: rad(25, 25, 28, [0.72, '#FFE9A800'], [0.86, '#FFE9A860'], [1, '#FFE9A800']), a: [{ k: 'pulse', a: 0.03, p: 4, o: [25, 25] }] },
+        { c: [25, 25, 22], stroke: OUT, sw: 2.6 },
+        {
+          clip: 'M3 25A22 22 0 1 0 47 25A22 22 0 1 0 3 25Z',
+          g: [
+            { c: [25, 25, 22], fill: rad(17, 17, 30, [0, '#FFFCEB'], [0.5, '#FFEBB0'], [1, '#EDBF62']) },
+            { d: 'M47 14C44 34 32 46 12 47H50V10Z', fill: '#E3AE52', op: 0.6 },
+            // the moon rabbit pounding mochi
+            { tf: [{ t: [1, 3] }], a: [{ k: 'bob', a: 0.5, p: 1.2 }], g: [
+              { e: [11, 32, 3, 1.3], fill: RABBIT },
+              { e: [13, 25.5, 4.3, 5.6], fill: RABBIT, tf: [{ r: -15, o: [13, 25.5] }] },
+              { c: [9.2, 28.4, 1.7], fill: RABBIT },
+              { c: [16.2, 17.8, 3.5], fill: RABBIT },
+              { e: [13.4, 10.6, 1.4, 4.6], fill: RABBIT, tf: [{ r: -24, o: [13.4, 10.6] }] },
+              { e: [16.8, 10, 1.4, 4.6], fill: RABBIT, tf: [{ r: 6, o: [16.8, 10] }] },
+              { c: [17.6, 17.2, 0.7], fill: '#FFF6D8' },
+              { d: 'M15 22L22.5 13', stroke: RABBIT, sw: 1.8, cap: 'round' },
+              { r: [19.5, 9.6, 6, 3.4, 1], fill: RABBIT, tf: [{ r: 40, o: [22.5, 11.3] }] },
+              { d: 'M19.5 22.5H29.5L28.3 27.2C27.1 28.6 21.9 28.6 20.7 27.2Z', fill: RABBIT },
+              { e: [24.5, 22.4, 5.2, 1.4], fill: RABBIT },
+              { e: [24.5, 21.4, 3.2, 1.6], fill: '#FFFBF0' },
+            ] },
+            { d: 'M5.5 30C5 24 6 19 8.5 15', stroke: '#FFFFFF', sw: 2, cap: 'round' },
+          ],
+        },
       ],
     },
-    // wood ring with gold edges
-    ...ring({ light: '#E0A066', mid: '#A8622E', dark: '#5E3014', inner: '#F2C14E', outer: '#F2C14E' }),
-    // wood grain
-    ...([[150, 205, 38.2], [240, 300, 39.8], [320, 350, 38.4], [20, 60, 38.6], [95, 130, 40]] as [number, number, number][]).map(([a0, a1, r]): Node => ({ d: arc(C, C, r, a0, a1), stroke: '#6B3A18', sw: 0.7, cap: 'round', op: 0.7 })),
-    { d: arc(C, C, 39, 200, 240), stroke: '#FFF3D6', sw: 1.5, cap: 'round' },
-    ...([[200, 1.8], [250, 1.3], [290, 2], [340, 1.4], [150, 1.4]] as [number, number][]).map(([a, r]): Node => (stud(...pt(39, a), r))),
-    // twig
-    { d: 'M70 98C82 100 96 102 112 92', stroke: OUT, sw: 4, cap: 'round' },
-    { d: 'M70 98C82 100 96 102 112 92', stroke: '#7A4420', sw: 2, cap: 'round' },
-    // leaf cluster, lower right, sizes 1:2:3
-    ...mapleNode(112, 82, 9, 40, ORANGE),
-    ...mapleNode(80, 108, 9.5, 200, AMBER),
-    ...mapleNode(100, 107, 14, 150, RED),
-    ...mapleNode(98, 88, 13, 60, RED, 2),
-    ...mapleNode(88, 100, 7, -40, ORANGE),
-    // little acorn-like red berry pair (story detail)
-    { c: [108, 96, 2.4], fill: rad(107, 95, 3, [0, '#FF9A8A'], [1, '#B3142A']), stroke: OUT, sw: 1 },
-    { c: [112, 98.5, 2], fill: rad(111, 97.6, 2.6, [0, '#FF9A8A'], [1, '#B3142A']), stroke: OUT, sw: 1 },
-    { c: [107.3, 95.2, 0.7], fill: '#FFFFFF' },
-    // drifting leaves
-    drifter(104, 46, 5, 20, ORANGE, 0),
-    drifter(46, 6, 4, -30, RED, 0.35),
-    drifter(14, 70, 3.6, 60, AMBER, 0.7),
-    glint(42, 18, 2.6, 0.2, '#FFF6C8'),
-    glint(8, 46, 2, 0.6, '#FFF6C8'),
-    glint(114, 64, 2.4, 0.45, '#FFE6A8'),
+    // the branch grows from behind the ring and sweeps outward along its curve
+    { d: `M${pt(38, 60).join(' ')}L${pt(48, 52).join(' ')}`, stroke: OUT, sw: 4.4, cap: 'round' },
+    { d: arc(C, C, 48, 8, 88), stroke: OUT, sw: 4.4, cap: 'round' },
+    { d: `M${pt(38, 60).join(' ')}L${pt(48, 52).join(' ')}`, stroke: '#7A4420', sw: 2.2, cap: 'round' },
+    { d: arc(C, C, 48, 8, 88), stroke: '#7A4420', sw: 2.2, cap: 'round' },
+    { d: arc(C, C, 47.4, 20, 70), stroke: '#B07A48', sw: 0.8, cap: 'round' },
+    // warm wood ring: two-tone band, grain, lacquer shine
+    { c: [C, C, 39], stroke: OUT, sw: 8.8 },
+    { c: [C, C, 40.3], stroke: lin(30, 20, 90, 100, [0, '#A86434'], [1, '#5E3014']), sw: 3 },
+    { c: [C, C, 37.6], stroke: lin(30, 20, 90, 100, [0, '#E9AE72'], [1, '#9A5A2A']), sw: 2.8 },
+    { d: arc(C, C, 39, -10, 120), stroke: '#4A2410', sw: 5, op: 0.4 },
+    ...([[150, 200, 38.3], [212, 236, 40.4], [255, 300, 37.6], [315, 350, 40.2], [18, 52, 38], [95, 140, 40.6], [160, 178, 40.6]] as [number, number, number][]).map(([a0, a1, r]): Node => ({ d: arc(C, C, r, a0, a1), stroke: '#5A2C10', sw: 0.6, cap: 'round', op: 0.6 })),
+    { c: [C, C, 36.3], stroke: '#F2C14E', sw: 1 },
+    { d: arc(C, C, 38.2, 198, 244), stroke: '#FFF1D6', sw: 1.6, cap: 'round' },
+    { d: arc(C, C, 38.2, 250, 258), stroke: '#FFF1D6', sw: 1.6, cap: 'round' },
+    { d: arc(C, C, 41.2, 205, 230), stroke: '#FFFFFF55', sw: 0.8, cap: 'round' },
+    inlay(205, 3.8, 205 + 90),
+    inlay(300, 3.2, 300 + 90),
+    // a carved knot
+    { e: [...pt(39, 155), 2.2, 1.4], fill: '#5A2C10', stroke: '#3A1A08', sw: 0.7, tf: [{ r: 245, o: pt(39, 155) }] },
+    { e: [...pt(39, 155), 1, 0.6], fill: '#8A4E24', tf: [{ r: 245, o: pt(39, 155) }] },
+    // leaves along the branch, sizes 1:2:3, one showing its darker back
+    leafG(...pt(50, 88), 8.5, 175, BACK, 0.7, 10, 1.4),
+    leafG(...pt(49, 70), 11, 160, AMBER, 0.85, 70),
+    leafG(...pt(52, 44), 15, 120, RED, 0.92, 20, 2, [{ k: 'sway', a: 3, p: 3.4, o: pt(48, 44) }]),
+    leafG(...pt(49.5, 20), 10.5, 80, ORANGE, 0.8, -30, 1.6, [{ k: 'sway', a: 4, p: 3, o: pt(48, 18), ph: 0.4 }]),
+    leafG(...pt(53, 60), 6.5, 200, ORANGE, 0.75, -40, 1.3),
+    leafG(...pt(50, 2), 5, 70, RED, 0.7, 20, 1.2),
+    // drifting leaves, two heading to the moon
+    drifter(110, 30, 4.6, 20, ORANGE, -52, -16, 0, 6.5),
+    drifter(96, 12, 4, -30, RED, -44, 4, 0.5, 6),
+    drifter(10, 76, 3.6, 60, AMBER, 2, 18, 0.25, 5),
+    glint(52, 10, 2.6, 0.2, '#FFF6C8'),
+    glint(6, 52, 2, 0.6, '#FFF6C8'),
+    glint(116, 104, 2.4, 0.45, '#FFE6A8'),
   ],
 };
 
@@ -399,58 +437,83 @@ const koiLantern: Illo = {
 };
 
 // ================================================================ 4. lucky daruma
-const DAR = 'M80 104C76 96 77 86 84 81C88 78 93 77 97 77C102 77 106 78 110 81C117 86 118 96 114 104C110 112 104 116 97 116C90 116 84 112 80 104Z';
-const FACE = 'M86 92C86 86 91 83 97 83C103 83 108 86 108 92C108 98 103 101 97 101C91 101 86 98 86 92Z';
+// Weighted daruma: narrow head, wide heavy bottom. Sits outside the face circle; only its back touches the ring.
+const DAR = 'M99 76C106.5 76 111 80.5 111.5 87C116 91.5 117.6 99 116.2 106C114.4 113.5 107.5 118 99 118C90.5 118 83.6 113.5 81.8 106C80.4 99 82 91.5 86.5 87C87 80.5 91.5 76 99 76Z';
+const FACE = 'M89 88.5C89 82.5 93.5 79.5 99 79.5C104.5 79.5 109 82.5 109 88.5C109 95 104.5 98.5 99 98.5C93.5 98.5 89 95 89 88.5Z';
+const INK = '#2A1A30';
 const daruma: Node = {
-  a: [{ k: 'sway', a: 4, p: 2.6, o: [97, 116] }],
+  tf: [{ r: 6, o: [99, 118] }],
+  a: [{ k: 'sway', a: 4, p: 2.6, o: [99, 118] }],
   g: [
-    { e: [97, 116.5, 15, 2.6], fill: '#24163A40' },
     { d: DAR, stroke: OUT, sw: 3.6 },
     {
       clip: DAR,
       g: [
-        { d: DAR, fill: lin(80, 77, 114, 116, [0, '#FF6A5A'], [0.5, '#E2322E'], [1, '#9C1424']) },
-        { d: 'M118 88C116 104 108 114 92 117H120Z', fill: '#7E0E20', op: 0.9 },
-        { d: 'M79 98C78 88 84 80 94 78C88 82 84 88 83 98Z', fill: '#FF9C86' },
-        { e: [86, 84, 3.6, 2], fill: '#FFFFFFE0', tf: [{ r: -35, o: [86, 84] }] },
-        // gold belly scrolls
-        { d: 'M88 108C90 104 95 104 95 107C95 109 92 109 92 107', stroke: '#F2C14E', sw: 1.4, cap: 'round' },
-        { d: 'M106 108C104 104 99 104 99 107C99 109 102 109 102 107', stroke: '#F2C14E', sw: 1.4, cap: 'round' },
-        { d: 'M97 104.5L98.2 107L97 109.5L95.8 107Z', fill: '#FFE58A', stroke: '#8A5A10', sw: 0.5 },
+        { d: DAR, fill: lin(82, 76, 116, 118, [0, '#FF6A5A'], [0.5, '#E2322E'], [1, '#A0142A']) },
+        { d: 'M117 90C116 107 108 117 91 119H120V90Z', fill: '#7E0E20', op: 0.9 },
+        { d: 'M82 102C81 94 84 88 88.5 85.5C86 91 85 96 85.6 103Z', fill: '#FF9C86' },
+        { e: [91.5, 80.2, 3.2, 1.5], fill: '#FFFFFFE0', tf: [{ r: -35, o: [91.5, 80.2] }] },
+        { d: 'M83.5 108C86 114 92 116.6 99 116.8', stroke: '#FFB4A0', sw: 1.2, cap: 'round', op: 0.8 },
+        // gold scroll markings on the belly sides
+        { d: 'M85.6 104.6C87 100.6 91.4 100.6 91.4 103.6C91.4 105.6 88.6 105.6 88.6 103.8', stroke: '#F2C14E', sw: 1.5, cap: 'round' },
+        { d: 'M112.4 104.6C111 100.6 106.6 100.6 106.6 103.6C106.6 105.6 109.4 105.6 109.4 103.8', stroke: '#F2C14E', sw: 1.5, cap: 'round' },
       ],
     },
-    { d: FACE, stroke: OUT, sw: 1.8 },
+    // gold fuku plaque on the belly with painted brush strokes
+    { e: [99, 108.6, 6.6, 5], fill: rad(97, 106.6, 8, [0, '#FFF6C8'], [0.5, '#F2C14E'], [1, '#B07A1E']), stroke: OUT, sw: 1.4 },
+    { d: 'M95.6 106.4H102.4M99 104.4V112.4M96.4 109H101.6M97 111.6H101', stroke: '#8E1020', sw: 1.3, cap: 'round' },
+    { e: [96, 105.6, 1.6, 0.7], fill: '#FFFFFF' },
+    // white face panel with a gold border
+    { d: FACE, stroke: '#F2C14E', sw: 4 },
+    { d: FACE, stroke: OUT, sw: 1.6 },
     {
       clip: FACE,
       g: [
-        { d: FACE, fill: rad(94, 88, 16, [0, '#FFFFFF'], [0.7, '#FFF4E6'], [1, '#F0D2B8']) },
-        { d: 'M108 88C108 98 102 101 94 101H110Z', fill: '#E9C3A4', op: 0.7 },
+        { d: FACE, fill: rad(96, 86, 16, [0, '#FFFFFF'], [0.7, '#FFF6EA'], [1, '#F2D6BE']) },
+        { d: 'M109 85C109 96 103 99 95 99H110Z', fill: '#E9C3A4', op: 0.7 },
       ],
     },
-    // bold brows (painted like cranes' wings) and gold whisker swirls
-    { d: 'M88.5 86.5C90 84.5 93 84 95 86', stroke: OUT, sw: 2, cap: 'round' },
-    { d: 'M99 86C101 84 104 84.5 105.5 86.5', stroke: OUT, sw: 2, cap: 'round' },
-    // painted eye (left) and blank eye (right): a wish still to come true
-    { c: [91.5, 90.5, 3], fill: '#FFFFFF', stroke: OUT, sw: 1.3 },
-    { c: [91.6, 90.7, 1.9], fill: OUT },
-    { c: [90.9, 90, 0.7], fill: '#FFFFFF' },
-    { c: [102.5, 90.5, 3], fill: '#FFFFFF', stroke: OUT, sw: 1.3 },
-    // cheeks + smile + whiskers
-    { e: [89, 95.6, 2, 1.1], fill: '#FF8FA0AA' },
-    { e: [105, 95.6, 2, 1.1], fill: '#FF8FA0AA' },
-    { d: 'M95 96.5C96 98 98 98 99 96.5', stroke: OUT, sw: 1.2, cap: 'round' },
-    { d: 'M93 94.5C91.5 96.5 90 97 88.2 97.8M101 94.5C102.5 96.5 104 97 105.8 97.8', stroke: '#24163A99', sw: 0.9, cap: 'round' },
-    { e: [98, 85, 2.6, 0.9], fill: '#FFFFFF' },
+    // painted eyebrows
+    { d: 'M90.8 84C92.2 81.6 95 81.2 96.8 82.6', stroke: INK, sw: 1.9, cap: 'round' },
+    { d: 'M101.2 82.6C103 81.2 105.8 81.6 107.2 84', stroke: INK, sw: 1.9, cap: 'round' },
+    // painted eye (left) and blank eye (right): a wish still in progress
+    { c: [94.6, 88.2, 2.9], fill: '#FFFFFF', stroke: OUT, sw: 1.3 },
+    { c: [94.8, 88.6, 1.6], fill: OUT },
+    { c: [94, 87.6, 0.75], fill: '#FFFFFF' },
+    { c: [103.4, 88.2, 2.9], fill: '#FFFFFF', stroke: OUT, sw: 1.3 },
+    // nose, painted moustache curls and beard strokes
+    { d: 'M98.3 90.8Q99 91.8 99.7 90.8', stroke: INK, sw: 0.9, cap: 'round' },
+    { d: 'M98.2 92.6C96.6 94.2 94.2 94.2 93.2 92.6C92.6 91.6 93.6 90.8 94.2 91.6M99.8 92.6C101.4 94.2 103.8 94.2 104.8 92.6C105.4 91.6 104.4 90.8 103.8 91.6', stroke: '#5A4A60', sw: 1.1, cap: 'round' },
+    { d: 'M95.6 96.6C97.6 98 100.4 98 102.4 96.6', stroke: '#5A4A60', sw: 0.9, cap: 'round', op: 0.7 },
+    { d: 'M97.8 94.6Q99 95.6 100.2 94.6', stroke: '#C2283A', sw: 1, cap: 'round' },
+    { e: [91.4, 93.4, 2, 1.1], fill: '#FF8FA0CC' },
+    { e: [106.6, 93.4, 2, 1.1], fill: '#FF8FA0CC' },
   ],
 };
-// Gold cloud scroll (a double curl) at (x, y), size s, rotated with the ring.
-function cloud(x: number, y: number, s: number, rot: number): Node {
+// Classic auspicious cloud: three round spiral puffs and a swept tail, two-tone gold. Local +y points at the ring centre.
+const PUFFS: [number, number, number][] = [[-4.6, -0.6, 3.6], [0.8, -2.6, 4.6], [5.8, -0.4, 3.3]];
+const CLOUD_TAIL = 'M-8 1.6C-11 3.2 -14.5 3 -15.5 0.6C-16.2 -1.2 -14.4 -2.6 -13 -1.4';
+const spiral = (x: number, y: number, r: number) =>
+  `M${f1(x + r * 0.62)} ${f1(y + r * 0.1)}A${f1(r * 0.6)} ${f1(r * 0.6)} 0 1 0 ${f1(x - r * 0.05)} ${f1(y + r * 0.6)}A${f1(r * 0.42)} ${f1(r * 0.42)} 0 0 1 ${f1(x - r * 0.2)} ${f1(y - r * 0.2)}`;
+function cloud(a: number, r: number, sc: number, anim?: Node['a']): Node {
+  const [x, y] = pt(r, a);
   return {
-    tf: [{ r: rot, o: [x, y] }],
-    g: [
-      { d: `M${f1(x - s * 2)} ${f1(y + s * 0.5)}C${f1(x - s * 2)} ${f1(y - s * 0.8)} ${f1(x - s * 0.4)} ${f1(y - s * 0.8)} ${f1(x - s * 0.5)} ${f1(y + 0.1 * s)}C${f1(x - s * 0.6)} ${f1(y + s * 0.6)} ${f1(x - s * 1.3)} ${f1(y + s * 0.4)} ${f1(x - s * 1.1)} ${f1(y - s * 0.05)}M${f1(x - s * 0.5)} ${f1(y + 0.1 * s)}C${f1(x - s * 0.2)} ${f1(y - s * 1.1)} ${f1(x + s * 1.8)} ${f1(y - s * 1.1)} ${f1(x + s * 1.6)} ${f1(y + s * 0.3)}C${f1(x + s * 1.4)} ${f1(y + s * 0.9)} ${f1(x + s * 0.5)} ${f1(y + s * 0.6)} ${f1(x + s * 0.7)} ${f1(y)}`, stroke: '#5A0A1C', sw: 2, cap: 'round' },
-      { d: `M${f1(x - s * 2)} ${f1(y + s * 0.5)}C${f1(x - s * 2)} ${f1(y - s * 0.8)} ${f1(x - s * 0.4)} ${f1(y - s * 0.8)} ${f1(x - s * 0.5)} ${f1(y + 0.1 * s)}C${f1(x - s * 0.6)} ${f1(y + s * 0.6)} ${f1(x - s * 1.3)} ${f1(y + s * 0.4)} ${f1(x - s * 1.1)} ${f1(y - s * 0.05)}M${f1(x - s * 0.5)} ${f1(y + 0.1 * s)}C${f1(x - s * 0.2)} ${f1(y - s * 1.1)} ${f1(x + s * 1.8)} ${f1(y - s * 1.1)} ${f1(x + s * 1.6)} ${f1(y + s * 0.3)}C${f1(x + s * 1.4)} ${f1(y + s * 0.9)} ${f1(x + s * 0.5)} ${f1(y + s * 0.6)} ${f1(x + s * 0.7)} ${f1(y)}`, stroke: '#FFD966', sw: 1, cap: 'round' },
-    ],
+    a: anim,
+    g: [{
+      tf: [{ t: [x, y] }, { r: a + 90, o: [0, 0] }, { s: [sc, sc], o: [0, 0] }],
+      g: [
+        { d: CLOUD_TAIL, stroke: OUT, sw: 3.6, cap: 'round' },
+        { e: [0.6, 1, 8.6, 2.6], stroke: OUT, sw: 2.4 },
+        ...PUFFS.map(([px, py, pr]): Node => ({ c: [px, py, pr], stroke: OUT, sw: 2.4 })),
+        { e: [0.6, 1, 8.6, 2.6], fill: lin(0, -1.6, 0, 3.6, [0, '#F2C14E'], [1, '#C4861C']) },
+        { d: CLOUD_TAIL, stroke: '#E8AE34', sw: 1.6, cap: 'round' },
+        ...PUFFS.flatMap(([px, py, pr]): Node[] => [
+          { c: [px, py, pr], fill: rad(px - pr * 0.4, py - pr * 0.5, pr * 1.7, [0, '#FFF6C8'], [0.45, '#F7CC5A'], [1, '#C4861C']) },
+          { d: spiral(px, py, pr), stroke: '#A86A16', sw: 0.9, cap: 'round' },
+        ]),
+        { e: [-0.8, -5.4, 1.6, 0.8], fill: '#FFFFFF', tf: [{ r: -20, o: [-0.8, -5.4] }] },
+      ],
+    }],
   };
 }
 const coin: Node = {
@@ -468,7 +531,6 @@ const coin: Node = {
         { d: 'M29 111.5L27.6 113.4', stroke: '#8A5A10', sw: 0.8, cap: 'round' },
       ],
     },
-    // red knot at the top
     { d: 'M22.5 86.5L26 88L22.5 90.5ZM29.5 86.5L26 88L29.5 90.5Z', fill: '#E2322E', stroke: OUT, sw: 1 },
     { c: [26, 88, 1.8], fill: '#FF5A4E', stroke: OUT, sw: 1 },
   ],
@@ -477,25 +539,26 @@ const luckyDaruma: Illo = {
   vb: V,
   nodes: [
     { c: [C, C, 47], fill: rad(C, C, 50, [0.72, '#FFD36A00'], [0.84, '#FFD36A38'], [1, '#FFD36A00']) },
-    ...ring({ light: '#FF6A5A', mid: '#D6202A', dark: '#7E0E20' }),
-    // gold cloud scrolls on the lacquer, three sizes, uneven spacing
-    cloud(...pt(39, 205), 2.1, 205 + 90),
-    cloud(...pt(39, 262), 1.5, 262 + 90),
-    cloud(...pt(39, 300), 2.1, 300 + 90),
-    cloud(...pt(39, 345), 1.4, 345 + 90),
-    cloud(...pt(39, 165), 1.6, 165 + 90),
-    { d: arc(C, C, 39, 222, 246), stroke: '#FFFFFFE0', sw: 1.4, cap: 'round' },
-    // a little puffy gold cloud breaking out at the top left
-    { a: [{ k: 'hover', a: 1.5, p: 4 }], g: [
-      { d: 'M10 28C8 24 12 20 16 22C17 17 24 16 26 21C30 19 34 23 31 27Z', fill: lin(10, 17, 30, 28, [0, '#FFF6C8'], [1, '#F2C14E']), stroke: OUT, sw: 1.8 },
-      { d: 'M14 25C15 23 17 23 18 24', stroke: '#B07A1E', sw: 0.9, cap: 'round' },
-      { d: 'M14 21.5C16 19.8 18 19.8 19 20.5', stroke: '#FFFFFF', sw: 1, cap: 'round' },
-    ] },
+    // red lacquer ring: bevelled highlight, darker inner lip
+    { c: [C, C, 39], stroke: OUT, sw: 8.8 },
+    { c: [C, C, 39], stroke: lin(30, 25, 90, 95, [0, '#FF6A5A'], [0.45, '#D6202A'], [1, '#8E1020']), sw: 5.6 },
+    { d: arc(C, C, 39.8, -10, 120), stroke: '#6E0816', sw: 4, cap: 'round', op: 0.6 },
+    { c: [C, C, 36.3], stroke: '#5A0A1C', sw: 1.8 },
+    { c: [C, C, 41.7], stroke: '#F2C14E', sw: 1 },
+    { d: arc(C, C, 40.6, 185, 285), stroke: '#FFB4A0', sw: 1, cap: 'round' },
+    { d: arc(C, C, 38.6, 200, 246), stroke: '#FFFFFFE0', sw: 1.6, cap: 'round' },
+    { d: arc(C, C, 38.6, 252, 260), stroke: '#FFFFFFE0', sw: 1.6, cap: 'round' },
+    // bold gold clouds wrapping the band, one bursting off the top left
+    cloud(158, 40, 1.05),
+    cloud(284, 40, 1.2),
+    cloud(338, 40, 1),
+    cloud(100, 40, 0.95),
+    cloud(224, 43.5, 1.45, [{ k: 'pulse', a: 0.03, p: 3, o: pt(43.5, 224) }]),
     coin,
     daruma,
-    glint(72, 110, 2.6, 0.1, '#FFE6A8'),
-    glint(108, 22, 3, 0.55, '#FFE6A8'),
-    glint(36, 6, 2, 0.3),
+    glint(72, 112, 2.6, 0.1, '#FFE6A8'),
+    glint(110, 24, 3, 0.55, '#FFE6A8'),
+    glint(50, 8, 2, 0.3),
   ],
 };
 
