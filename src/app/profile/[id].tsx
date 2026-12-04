@@ -371,11 +371,11 @@ export default function Profile() {
         </View>
 
         <View style={wide ? { flex: 1, minWidth: 0, marginTop: -18 } : undefined}>
-          <View style={{ flexDirection: 'row', gap: 20, marginTop: 18, marginHorizontal: 16, borderBottomWidth: 0.5, borderBottomColor: c.bd }} accessibilityRole="tablist">
+          <View style={{ flexDirection: 'row', marginTop: 18, marginHorizontal: 16, borderBottomWidth: 0.5, borderBottomColor: c.bd }} accessibilityRole="tablist">
             {(['Posts', 'Activity', 'Projects', 'Badges'] as Tab[]).map((t) => {
               const n = t === 'Projects' ? projects.length : t === 'Badges' ? (badges ? earned.length : u.badges.length) : t === 'Posts' ? posts.length : null;
               return (
-                <Pressable key={t} onPress={() => { haptic('tick'); setTab(t); }} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} style={{ height: 32, justifyContent: 'center', borderBottomWidth: tab === t ? 1.5 : 0, borderBottomColor: c.tx }}>
+                <Pressable key={t} onPress={() => { haptic('tick'); setTab(t); }} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} style={{ flex: 1, height: 40, alignItems: 'center', justifyContent: 'center', borderBottomWidth: tab === t ? 1.5 : 0, borderBottomColor: c.tx }}>
                   <Text style={[type.callout, tab === t ? weight(500) : null, { color: tab === t ? c.tx : c.sub }]}>
                     {t}
                     {n != null ? ` ${n}` : ''}

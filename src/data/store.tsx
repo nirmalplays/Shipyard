@@ -34,7 +34,14 @@ import type {
   WinType,
 } from './types';
 
-export type Mode = 'loading' | 'signedOut' | 'demo' | 'cloud';
+/** 'mfa': signed in with a password but the account has 2FA, so the 6-digit code is still needed (see TwoFactorPrompt). */
+export type Mode = 'loading' | 'signedOut' | 'demo' | 'cloud' | 'mfa';
+
+/** True when this session must still pass the authenticator-app check (the account has a verified 2FA factor). */
+async function needsSecondFactor() {
+  const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  return data?.nextLevel === 'aal2' && data.currentLevel !== 'aal2';
+}
 
 const DEMO_KEY = 'shipyard-state';
 const MODE_KEY = 'shipyard-mode';
@@ -306,13 +313,24 @@ function useStoreValue() {
       }
       const { data } = await supabase.auth.getSession();
       if (cancelled) return;
-      if (data.session) await startCloud(data.session.user.id);
-      else go('signedOut');
+      if (data.session) {
+        if (await needsSecondFactor()) go('mfa');
+        else await startCloud(data.session.user.id);
+      } else go('signedOut');
     })();
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      if ((event === 'SIGNED_IN' || event === 'PASSWORD_RECOVERY') && session && modeRef.current !== 'cloud') startCloud(session.user.id);
+      if ((event === 'SIGNED_IN' || event === 'PASSWORD_RECOVERY') && session && modeRef.current !== 'cloud' && modeRef.current !== 'mfa') {
+        const uid = session.user.id;
+        // Defer: Supabase forbids awaiting its own calls inside this callback.
+        setTimeout(() => {
+          needsSecondFactor()
+            .then((need) => (need ? go('mfa') : startCloud(uid)))
+            .catch(() => startCloud(uid));
+        }, 0);
+      }
+      if (event === 'MFA_CHALLENGE_VERIFIED' && session && modeRef.current === 'mfa') startCloud(session.user.id);
       if (event === 'PASSWORD_RECOVERY') setRecovery(true);
-      if (event === 'SIGNED_OUT' && modeRef.current === 'cloud') {
+      if (event === 'SIGNED_OUT' && (modeRef.current === 'cloud' || modeRef.current === 'mfa')) {
         channel.current?.unsubscribe();
         clearInterval(heartbeatTimer.current);
         setState(null);

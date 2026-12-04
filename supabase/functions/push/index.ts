@@ -125,9 +125,18 @@ function messagePreview(m: { type: string; body: string; media?: { kind?: string
   return m.body || 'New message';
 }
 
+/** Constant-time string compare, so the secret can't be guessed byte by byte from response timing. */
+function safeEqual(a: string, b: string) {
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('method', { status: 405 });
-  if (!SECRET || req.headers.get('x-push-secret') !== SECRET) return new Response('forbidden', { status: 403 });
+  if (!SECRET || !safeEqual(req.headers.get('x-push-secret') ?? '', SECRET)) return new Response('forbidden', { status: 403 });
   lastError = '';
   try {
     const { kind, id } = await req.json();

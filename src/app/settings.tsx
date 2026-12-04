@@ -241,6 +241,7 @@ export default function Settings() {
       [
         'YOUR DATA',
         [
+          ...(mode === 'cloud' ? [{ kind: 'nav' as const, label: 'Two-factor authentication', onPress: () => router.push('/two-factor') }] : []),
           ...(mode === 'cloud' ? [{ kind: 'nav' as const, label: 'Change password', onPress: () => { setPw({ a: '', b: '', msg: '', ok: false }); setSheet('password'); } }] : []),
           { kind: 'danger', label: mode === 'cloud' ? 'Log out' : 'Exit demo', onPress: () => auth.signOut() },
           { kind: 'danger', label: 'Delete account', onPress: () => setSheet('delete') },

@@ -24,6 +24,7 @@ import { loadHapticLevel } from '../theme/haptics';
 import { c, scheme } from '../theme/tokens';
 import '../lib/livekitSetup';
 import { ADMIN_SITE } from '../lib/site';
+import { TwoFactorPrompt } from '../components/TwoFactor';
 import { NewPasswordSheet } from '../components/ForgotPassword';
 
 const APP_SCREENS = [
@@ -84,7 +85,7 @@ function Gate() {
   const wide = useWide();
   usePushNotifications(mode === 'cloud' ? state?.meId : null);
   const onboardedNow = (mode === 'demo' || mode === 'cloud') && Boolean(state?.onboarded);
-  const status = mode === 'loading' ? 'loading' : mode === 'signedOut' ? 'out' : onboardedNow ? 'in' : 'onboarding';
+  const status = mode === 'loading' || mode === 'mfa' ? 'loading' : mode === 'signedOut' ? 'out' : onboardedNow ? 'in' : 'onboarding';
   // When the auth status changes, the guards hide the current screen and expo-router falls back to *some* allowed
   // screen (sometimes /terms). Navigate explicitly instead. A visitor who opened /privacy or /terms directly stays there.
   const prevStatus = useRef('loading');
@@ -107,6 +108,7 @@ function Gate() {
     if (pathname === '/admin' || ADMIN_SITE_PAGES.includes(pathname) || PUBLIC_PATHS.includes(pathname)) return;
     router.replace('/admin');
   }, [pathname, status]);
+  if (mode === 'mfa') return <TwoFactorPrompt />;
   if (mode === 'loading') {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>

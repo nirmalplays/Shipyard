@@ -250,7 +250,6 @@ function foxfire(): Node[] {
 
 // ================================================================== AVATAR DECORATION
 export function oniDeco(): Illo {
-  const ringD = 'M60 18a42 42 0 1 1 0 84a42 42 0 1 1 0-84ZM60 24a36 36 0 1 0 0 72a36 36 0 1 0 0-72Z';
   const embers = emitter({
     n: 6, box: [96, 70, 18, 30], dx: -4, dy: -40, p: 3.4, seed: 3, scale: [0.6, 1.3],
     sprite: (i) => [{ c: [0, 0, 1.4], fill: i % 3 ? O.ember : O.eyeGlow, glow: 2.4 }],
@@ -260,7 +259,9 @@ export function oniDeco(): Illo {
     vb: [120, 120],
     nodes: [
       // lacquer ring with gold rims
-      { d: ringD, fill: lin(20, 20, 100, 100, [0, O.lacLight], [0.5, O.lac], [1, '#120C1E']), stroke: INK, sw: 1.6 },
+      // Drawn as a thick stroke (not a filled ring with a hole) so the avatar always shows through, in Skia and SVG.
+      { c: [60, 60, 39], stroke: INK, sw: 7.6, fill: 'none' },
+      { c: [60, 60, 39], stroke: lin(20, 20, 100, 100, [0, O.lacLight], [0.5, O.lac], [1, '#120C1E']), sw: 4.8, fill: 'none' },
       { d: arc(60, 60, 39, -100, 105), stroke: INK, sw: 7.6 },
       { d: arc(60, 60, 39, -100, 105), stroke: O.redDeep, sw: 5.4 },
       { d: arc(60, 60, 39.8, -60, 60), stroke: O.red, sw: 2, op: 0.9 },

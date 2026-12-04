@@ -159,7 +159,7 @@ export default function Play() {
 
       <View style={{ marginTop: 22, marginBottom: 6, gap: 4 }}>
         <MonoLabel>Leaderboard · this week</MonoLabel>
-        <View style={{ flexDirection: 'row', gap: 18, flexWrap: 'wrap' }}>
+        <View style={{ flexDirection: 'row', borderBottomWidth: 0.5, borderBottomColor: c.bd }} accessibilityRole="tablist">
           {SCOPES.map((s) => (
             <Pressable
               key={s.key}
@@ -169,7 +169,7 @@ export default function Play() {
               }}
               accessibilityRole="tab"
               accessibilityState={{ selected: scope === s.key }}
-              style={{ height: 32, justifyContent: 'center', borderBottomWidth: scope === s.key ? 1.5 : 0, borderBottomColor: c.tx }}
+              style={{ flex: 1, height: 36, alignItems: 'center', justifyContent: 'center', borderBottomWidth: scope === s.key ? 1.5 : 0, borderBottomColor: c.tx }}
             >
               <Text style={[type.footnote, scope === s.key ? weight(500) : null, { color: scope === s.key ? c.tx : c.sub }]}>{s.label}</Text>
             </Pressable>
