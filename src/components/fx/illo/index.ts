@@ -5,6 +5,7 @@ import { HD_COVERS } from './coversHd';
 import { DECOS2 } from './decos2';
 import { DECOS3 } from './decos3';
 import { DECOS4 } from './decos4';
+import { DECOS5 } from './decos5';
 import { HD_DECOS } from './decosHd';
 import { HD_EFFECTS } from './effectsHd';
 import type { Illo } from './kit';
@@ -13,7 +14,7 @@ import { HD_PLATES } from './platesHd';
 
 export type IlloSlot = 'deco' | 'cover' | 'plate' | 'effect' | 'card';
 
-const ALL_DECOS: Record<string, Illo> = { ...DECOS4, ...DECOS3, ...DECOS2, ...HD_DECOS };
+const ALL_DECOS: Record<string, Illo> = { ...DECOS5, ...DECOS4, ...DECOS3, ...DECOS2, ...HD_DECOS };
 const ALL_CARDS: Record<string, Illo> = { ...HD_CARDS, ...HD_CARDS2 };
 const ALL_EFFECTS: Record<string, Illo> = { ...HD_EFFECTS };
 

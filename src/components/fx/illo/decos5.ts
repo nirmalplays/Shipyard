@@ -18,6 +18,7 @@ const glint = (x: number, y: number, r: number, ph: number, col = '#FFFFFF'): No
   a: [{ k: 'twinkle', p: 2.6, ph, min: 0.1 }, { k: 'pulse', a: 0.3, p: 2.6, o: [x, y], ph }],
 });
 
+const stud = (x: number, y: number, r: number): Node => ({ c: [x, y, r], fill: rad(x - r * 0.4, y - r * 0.4, r * 1.6, [0, '#FFF6C8'], [0.5, '#F2C14E'], [1, '#9A6514']), stroke: OUT, sw: 0.9 });
 const GOLD = (x0: number, y0: number, x1: number, y1: number) => lin(x0, y0, x1, y1, [0, '#FFF2B0'], [0.45, '#F2C14E'], [1, '#B07A1E']);
 
 /** A lacquer ring: outline, body gradient, cel shadow (bottom right), light (top left), gold trims, specular. */
@@ -77,7 +78,7 @@ const HORN_L = 'M86 21C83 15 82 9 84 3C87 8 90 12 93 16Z';
 const HORN_R = 'M103 19C107 14 110 9 110 3C113 9 112 16 109 22Z';
 const ONI_FACE = 'M82 27C81 17 89 12 98 12C108 12 114 18 113 28C112 37 106 43 97 43C88 43 83 36 82 27Z';
 const oniMask: Node = {
-  tf: [{ t: [-1.5, 4] }, { r: 12, o: [97, 28] }],
+  tf: [{ t: [-1.5, 6] }, { r: 12, o: [97, 28] }, { s: [1.12, 1.12], o: [97, 30] }],
   a: [{ k: 'sway', a: 2.5, p: 4, o: [97, 40] }],
   g: [
     // horns (behind face)
@@ -135,11 +136,11 @@ const oni: Illo = {
       { d: arc(C, C, 39, a0, a1), stroke: '#B3142A', sw: 5.2 },
       { d: arc(C, C, 38.6, a0 + 2, a1 - 2), stroke: '#FF5A4E', sw: 1.4, cap: 'round' },
       { d: arc(C, C, 40.6, a0, a1), stroke: '#6E0816', sw: 1.4 },
-      { c: [...pt(39, a0), 1.9], fill: GOLD(0, 0, 120, 120), stroke: OUT, sw: 1 },
-      { c: [...pt(39, a1), 1.9], fill: GOLD(0, 0, 120, 120), stroke: OUT, sw: 1 },
+      stud(...pt(39, a0), 1.9),
+      stud(...pt(39, a1), 1.9),
     ]),
     // small gold ume (plum) studs on the black lacquer, three sizes
-    ...([[250, 2.4], [55, 1.6], [70, 2.2], [176, 1.5]] as [number, number][]).map(([a, r]): Node => ({ c: [...pt(39, a), r], fill: GOLD(0, 0, 120, 120), stroke: OUT, sw: 0.9 })),
+    ...([[250, 2.4], [55, 1.6], [70, 2.2], [176, 1.5]] as [number, number][]).map(([a, r]): Node => (stud(...pt(39, a), r))),
     { d: arc(C, C, 39, 200, 240), stroke: '#FFFFFFE0', sw: 1.4, cap: 'round' },
     // cord + tassel lower left
     { c: [...pt(41, 132), 2.6], fill: '#E2322E', stroke: OUT, sw: 1.4 },
@@ -217,6 +218,13 @@ const moonMaple: Illo = {
         { c: [19, 25, 3.2], fill: '#E9C77A', op: 0.55 },
         { c: [27, 16, 2], fill: '#E9C77A', op: 0.5 },
         { c: [14, 34, 1.6], fill: '#E9C77A', op: 0.5 },
+        // the moon rabbit, if you look closely
+        { g: [
+          { e: [21, 32, 4.4, 3.2], fill: '#D9AE5C', op: 0.6 },
+          { c: [25.6, 28.6, 2.5], fill: '#D9AE5C', op: 0.6 },
+          { d: 'M25 26.6C24 23 24.6 20.6 25.8 20.4C26.8 21.6 26.6 24 26.4 26.6ZM26.6 26.8C27.2 23.4 28.6 21.6 29.6 21.8C30 23.4 28.8 25.4 27.6 27.2Z', fill: '#D9AE5C', op: 0.6 },
+          { c: [16.8, 31.4, 1.4], fill: '#D9AE5C', op: 0.6 },
+        ] },
         { d: 'M12 22C13 14 19 9 26 8', stroke: '#FFFFFF', sw: 1.8, cap: 'round' },
       ],
     },
@@ -225,7 +233,7 @@ const moonMaple: Illo = {
     // wood grain
     ...([[150, 205, 38.2], [240, 300, 39.8], [320, 350, 38.4], [20, 60, 38.6], [95, 130, 40]] as [number, number, number][]).map(([a0, a1, r]): Node => ({ d: arc(C, C, r, a0, a1), stroke: '#6B3A18', sw: 0.7, cap: 'round', op: 0.7 })),
     { d: arc(C, C, 39, 200, 240), stroke: '#FFF3D6', sw: 1.5, cap: 'round' },
-    ...([[200, 1.8], [250, 1.3], [290, 2], [340, 1.4], [150, 1.4]] as [number, number][]).map(([a, r]): Node => ({ c: [...pt(39, a), r], fill: GOLD(0, 0, 120, 120), stroke: OUT, sw: 0.9 })),
+    ...([[200, 1.8], [250, 1.3], [290, 2], [340, 1.4], [150, 1.4]] as [number, number][]).map(([a, r]): Node => (stud(...pt(39, a), r))),
     // twig
     { d: 'M70 98C82 100 96 102 112 92', stroke: OUT, sw: 4, cap: 'round' },
     { d: 'M70 98C82 100 96 102 112 92', stroke: '#7A4420', sw: 2, cap: 'round' },
@@ -281,8 +289,9 @@ function koi(at: number, r: number, sc: number, W: number, base: [string, string
     { d, fill: base[1], op: 0.2 },
   ];
   return {
+    a: [{ k: 'sway', a: 3, p: 3.4, o: [C, C], ph }],
+    g: [{
     tf: [{ t: [x, y] }, { r: at + 90, o: [0, 0] }, { s: [sc, sc], o: [0, 0] }],
-    a: [{ k: 'sway', a: 3, p: 3.4, o: [C - x, C - y], ph }],
     g: [
       {
         a: [{ k: 'sway', a: 14, p: 1.3, o: [s.tx, s.ty], ph }],
@@ -312,7 +321,7 @@ function koi(at: number, r: number, sc: number, W: number, base: [string, string
       { c: [12, s.cy(12) - W * 0.55, 0.9], fill: OUT },
       { c: [12, s.cy(12) + W * 0.55, 0.9], fill: OUT },
       { d: `M14.6 ${f1(s.cy(14.6) - 1)}L16.6 ${f1(s.cy(15) - 2.4)}M14.6 ${f1(s.cy(14.6) + 1)}L16.6 ${f1(s.cy(15) + 2.4)}`, stroke: OUT, sw: 0.7, cap: 'round' },
-    ],
+    ] }],
   };
 }
 const LANT = 'M8 30C8 22 13 17 21 17C29 17 34 22 34 30C34 39 29 44 21 44C13 44 8 39 8 30Z';
@@ -372,8 +381,8 @@ const koiLantern: Illo = {
     { d: arc(C, C, 39, 200, 240), stroke: '#FFFFFFD8', sw: 1.4, cap: 'round' },
     // little water splash where the koi break the surface
     // two koi round the lower right, heads chasing each other
-    koi(46, 38, 0.95, 4.6, ['#FFFFFF', '#E2E8F0', '#9AA6B8'], '#FF5A2E', '#E2322E', 0),
-    koi(47, 98, 0.8, 4.6, ['#FFC062', '#F08A24', '#B0500E'], '#FFF4DC', null, 0.5),
+    koi(34, 46.5, 1.08, 4.6, ['#FFFFFF', '#E2E8F0', '#9AA6B8'], '#FF5A2E', '#E2322E', 0),
+    koi(98, 47.5, 0.94, 4.6, ['#FFC062', '#F08A24', '#B0500E'], '#FFF4DC', null, 0.5),
     // bubbles from the koi
     ...([[86, 111, 1.8, 0], [92, 106, 1.2, 0.3], [28, 108, 1.4, 0.6]] as [number, number, number, number][]).map(([x, y, r, ph]): Node => ({
       a: [{ k: 'drift', dx: 1, dy: -8, p: 3, ph }],
