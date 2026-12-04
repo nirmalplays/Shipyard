@@ -415,15 +415,16 @@ const frog: Illo = {
 };
 
 // ================================================================ pixel cat
-// The cat is built on a pixel grid (2 units a pixel, origin at 28,4) so its belly can follow the ring's arc.
+// The cat is built on a pixel grid (2 units a pixel, origin at 28,4) so its chest and belly follow the ring's arc.
 // Each sprite gets an automatic 1-pixel outline.
 const PX = 2;
 const GX = 28;
 const GY = 4;
-const GW = 40;
+const GW = 42;
 const GH = 28;
 type Layer = [string, string];
 type Grid = string[][];
+type Cell = [number, number];
 const sprite = (rows: string[], x: number, y: number, px: number, pal: Layer[]): Node[] => pal.map(([ch, col]): Node => ({ d: pixels(rows, x, y, px, ch), fill: col }));
 const blank = (): Grid => Array.from({ length: GH }, () => Array<string>(GW).fill('.'));
 const put = (g: Grid, c: number, r: number, ch: string) => {
@@ -440,25 +441,27 @@ const outlined = (g: Grid, under?: Grid): string[] => {
   return o.map((row) => row.join(''));
 };
 const ringRow = (c: number) => (60 - Math.sqrt(Math.max(0, 35 * 35 - (GX + PX * c + 1 - 60) ** 2)) - GY) / PX;
-const bodyTop = (c: number) => (c === 11 || c === 28 ? 6 : c === 12 || c === 27 ? 5 : 4);
-const bodyBot = (c: number) => Math.round(ringRow(c)) - 1;
+// Lowest filled row in a column: one row above the ring, so the outline sits right on it.
+const restRow = (c: number) => Math.round(ringRow(c)) - 1;
+const bodyTop = (c: number) => (c === 29 ? 6 : c === 28 ? 5 : 4);
+// Head: two closed-eye dashes, one pink nose pixel on a cream muzzle, no stripes.
 const CAT_HEAD = [
-  '..O......O..',
-  '.OpO....OpO.',
-  '.OppOOOOppO.',
-  'OowwDwwDwwoO',
-  'OooooDDooodO',
-  'OoOOOooOOOdO',
-  'OcbccccccbcO',
-  'OccccppccccO',
-  'OsccOccOccsO',
-  '.OsssOOsssO.',
-  '..OOOOOOOO..',
+  '.O.......O.',
+  'OpO.....OpO',
+  'OppOOOOOppO',
+  'OwwoooooooO',
+  'OoooooooooO',
+  'OoOOoooOOoO',
+  'ObocccccobO',
+  'OocccpcccoO',
+  'OcccccccccO',
 ];
-const TAIL: [number, number][] = [[29, 9], [30, 10], [30, 11], [31, 12], [31, 13], [32, 14], [32, 15], [33, 16], [33, 17]];
-const TIP_A: [number, number][] = [[34, 18], [34, 19], [34, 20], [35, 21], [35, 22]];
-const TIP_B: [number, number][] = [[34, 18], [35, 18], [36, 19], [36, 20], [37, 20]];
-const paintTail = (g: Grid, cells: [number, number][], start: number, total: number) =>
+const HX = 4;
+const HY = 1;
+const TAIL: Cell[] = [[30, 9], [31, 10], [31, 11], [32, 12], [32, 13], [33, 14], [33, 15], [34, 16], [34, 17]];
+const TIP_A: Cell[] = [[35, 18], [35, 19], [35, 20], [36, 21], [36, 22]];
+const TIP_B: Cell[] = [[35, 18], [36, 18], [37, 19], [37, 20], [38, 20]];
+const paintTail = (g: Grid, cells: Cell[], start: number, total: number) =>
   cells.forEach(([c, r], i) => {
     const k = start + i;
     const ch = k >= total - 2 ? 'c' : k % 3 === 2 ? 'D' : k % 3 === 1 ? 'd' : 'o';
@@ -467,49 +470,58 @@ const paintTail = (g: Grid, cells: [number, number][], start: number, total: num
   });
 const CAT_MAIN = (() => {
   const g = blank();
-  for (let c = 11; c <= 28; c++) {
+  // body loaf, its belly following the ring
+  for (let c = 13; c <= 29; c++) {
     const top = bodyTop(c);
-    const bot = bodyBot(c);
+    const bot = restRow(c);
     for (let r = top; r <= bot; r++) {
       let ch = 'o';
-      if (c >= 24) ch = 'd';
-      if (c >= 27 && r >= bot - 2) ch = 'D';
-      if (r >= bot - 1 && c >= 12 && c <= 23) ch = r === bot ? 's' : 'c';
-      if (r === bot && c > 23) ch = 'D';
-      if (r === top && c >= 13 && c <= 21) ch = 'w';
-      if ([15, 19, 23].includes(c) && r <= top + 2 && r < bot - 1) ch = 'D';
-      if ([16, 20, 24].includes(c) && r === top + 1) ch = 'D';
+      if (c >= 25) ch = 'd';
+      if (c >= 28 && r >= bot - 2) ch = 'D';
+      if (r >= bot - 1 && c <= 24) ch = r === bot ? 's' : 'c';
+      if (r === bot && c > 24) ch = 'D';
+      if (r === top && c >= 15 && c <= 22) ch = 'w';
+      if ([17, 21, 25].includes(c) && r <= top + 2 && r < bot - 1) ch = 'D';
+      if ([18, 22].includes(c) && r === top + 1) ch = 'D';
       g[r][c] = ch;
     }
   }
+  // cream chest under the head, resting on the ring
+  for (let c = HX + 1; c <= HX + 9; c++) for (let r = HY + 8; r <= restRow(c); r++) g[r][c] = r === restRow(c) ? 's' : 'c';
+  // front paw hanging over the ring edge: ginger leg, cream toes
+  for (let c = 6; c <= 8; c++) {
+    const r0 = restRow(c);
+    put(g, c, r0 + 1, 'o');
+    put(g, c, r0 + 2, 'd');
+    put(g, c, r0 + 3, 'c');
+  }
   paintTail(g, TAIL, 0, TAIL.length + TIP_A.length);
-  // front paw hanging over the ring's edge
-  for (const [c, r, ch] of [[4, 13, 'c'], [5, 13, 'c'], [4, 14, 'c'], [5, 14, 'c'], [4, 15, 's'], [5, 15, 's']] as [number, number, string][]) put(g, c, r, ch);
   const rows = outlined(g).map((row) => row.split(''));
-  // head on top, then a 1-row pixel shadow under the body
-  CAT_HEAD.forEach((row, r) => row.split('').forEach((ch, c) => ch !== '.' && put(rows, c + 1, r + 2, ch)));
-  for (let c = 11; c <= 28; c++) if (rows[bodyBot(c) + 2]?.[c] === '.') put(rows, c, bodyBot(c) + 2, 'k');
+  CAT_HEAD.forEach((row, r) => row.split('').forEach((ch, c) => ch !== '.' && put(rows, c + HX, r + HY, ch)));
+  // toe split and a 1-pixel contact shadow where the cat rests on the ring
+  put(rows, 7, restRow(7) + 3, 'O');
+  for (let c = HX; c <= 30; c++) if (rows[restRow(c) + 2]?.[c] === '.') put(rows, c, restRow(c) + 2, 'k');
   return { rows: rows.map((r) => r.join('')), grid: g };
 })();
-const tipRows = (cells: [number, number][]) => {
+const tipRows = (cells: Cell[]) => {
   const g = blank();
   paintTail(g, cells, TAIL.length, TAIL.length + cells.length);
   return outlined(g, CAT_MAIN.grid);
 };
 const BREATH = (() => {
   const g = blank();
-  for (let c = 13; c <= 26; c++) put(g, c, 3, c <= 21 ? 'w' : 'd');
-  for (const c of [15, 19, 23]) put(g, c, 3, 'D');
+  for (let c = 15; c <= 28; c++) put(g, c, 3, c <= 22 ? 'w' : 'd');
+  for (const c of [17, 21, 25]) put(g, c, 3, 'D');
   return outlined(g, CAT_MAIN.grid);
 })();
 const CAT_PAL: Layer[] = [
-  ['k', '#2E1F6B'],
+  ['k', '#2A1C66'],
   ['O', OUT],
   ['o', '#F7A04B'],
   ['d', '#E07A2E'],
   ['D', '#B5541F'],
   ['w', '#FFC87E'],
-  ['c', '#FFF3DE'],
+  ['c', '#FFF6E6'],
   ['s', '#F2CFA6'],
   ['p', '#FF8FB1'],
   ['b', '#FF5C8A'],
@@ -523,7 +535,7 @@ const Z_OUT = (() => {
   return g.map((row, r) => row.map((ch, c) => (ch !== '.' ? ch : [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dc, dr]) => /[zy]/.test(g[r + dr]?.[c + dc] ?? '')) ? 'O' : '.')).join(''));
 })();
 const zzz = (x: number, y: number, px: number, ph: number): Node => ({
-  a: [{ k: 'drift', dx: -5, dy: -12, p: 3.6, ph }],
+  a: [{ k: 'drift', dx: -3, dy: -5, p: 3, ph }],
   g: sprite(Z_OUT, x, y, px, [['O', OUT], ['z', '#FFFFFF'], ['y', '#C9B5FF']]),
 });
 const pxStar = (x: number, y: number, px: number, ph: number, col: string, big = false): Node => {
@@ -532,17 +544,48 @@ const pxStar = (x: number, y: number, px: number, ph: number, col: string, big =
   return {
     a: [{ k: 'twinkle', p: 2.2, ph, min: 0.6 }, { k: 'pulse', a: 0.15, p: 2.2, o: [x + c, y + c], ph }],
     g: [
-      { d: pixels(rows, x, y, px), fill: col, glow: px },
+      { d: pixels(rows, x, y, px), fill: col },
       { d: pixels(rows, x, y, px, 'w'), fill: '#FFFFFF' },
     ],
   };
 };
+// Stepped, dithered pixel halo round the ring (2-unit pixels).
+const HALO = (() => {
+  const rows: string[] = [];
+  for (let j = 0; j < 60; j++) {
+    let row = '';
+    for (let i = 0; i < 60; i++) {
+      const d = Math.hypot(i * 2 + 1 - 60, j * 2 + 1 - 60);
+      row += d >= 36 && d < 39 ? 'a' : d >= 39 && d < 42 && (i + j) % 2 === 0 ? 'b' : d >= 42 && d < 46 && i % 2 === 0 && j % 2 === 0 ? 'c' : '.';
+    }
+    rows.push(row);
+  }
+  return rows;
+})();
+// Loose pixel string from the yarn ball up to the tail tip.
+const YARN_PATH = (() => {
+  const p: P2[] = [[99, 92], [111, 82], [97, 68], [101.6, 52]];
+  const seen = new Set<string>();
+  const cells: Cell[] = [];
+  for (let i = 0; i <= 80; i++) {
+    const [x, y] = bez(p, i / 80);
+    const c = Math.round(x / 1.6);
+    const r = Math.round(y / 1.6);
+    if (!seen.has(`${c},${r}`)) {
+      seen.add(`${c},${r}`);
+      cells.push([c, r]);
+    }
+  }
+  return (dx: number, dy: number) => cells.map(([c, r]) => `M${(c * 1.6 + dx).toFixed(2)} ${(r * 1.6 + dy).toFixed(2)}h1.6v1.6h-1.6Z`).join('');
+})();
 const YARN = ['..OOOOO..', '.OPPpwwO.', 'OppPPpwwO', 'OPppPPppO', 'OpPppPPpO', 'OppPppPPO', '.OppPppO.', '..OOOOO..'];
-const YARN_STRING = ['............SS', '..........SS..', '.......SSS....', '.....SS.......', '..SSS.........', 'SS............'];
 const cat: Illo = {
   vb: V,
   nodes: [
-    { c: [60, 60, 56], fill: rad(60, 60, 56, [0.6, '#C79BFF00'], [0.74, '#C79BFF3A'], [1, '#C79BFF00']) },
+    { a: [{ k: 'twinkle', p: 3.2, min: 0.75 }], g: sprite(HALO, 0, 0, 2, [['a', '#B48CFF85'], ['b', '#B48CFF5C'], ['c', '#C9A8FF45']]) },
+    // string first, so the ball and the tail sit on top of its ends
+    { d: YARN_PATH(0.8, 0.8), fill: '#8A2452' },
+    { d: YARN_PATH(0, 0), fill: '#FF8FB1' },
     // the cat
     {
       tf: [{ t: [GX, GY] }],
@@ -555,26 +598,25 @@ const cat: Illo = {
         { a: [{ k: 'blink', p: 1.8, duty: 0.4, ph: 0.4 }], g: sprite(tipRows(TIP_B), 0, 0, PX, CAT_PAL) },
       ],
     },
-    zzz(14, 6, 1.3, 0),
-    zzz(6, 16, 1, 0.5),
+    // Zzz rising just above the head, three sizes
+    zzz(26, 4, 0.8, 0),
+    zzz(17, 1, 1.1, 0.33),
+    zzz(6, 4, 1.5, 0.66),
     // pixel heart, 2-frame pulse
     { a: [{ k: 'bob', a: 1.4, p: 2.8 }], g: [
       { a: [{ k: 'blink', p: 1.2, duty: 0.5 }], g: sprite(HEART_A, 98, 10, 2, HEART_PAL) },
       { a: [{ k: 'blink', p: 1.2, duty: 0.5, ph: 0.5 }], g: sprite(HEART_B, 96, 9, 2, HEART_PAL) },
     ] },
-    // the yarn ball the cat was playing with, rolled away on a pixel string
-    { d: pixels(YARN_STRING, 66, 101, 1.6, 'S'), fill: '#9C2E5C' },
-    { d: pixels(YARN_STRING, 66, 99.4, 1.6, 'S'), fill: '#FF8FB1' },
     {
       a: [{ k: 'bob', a: 0.8, p: 3 }],
       g: sprite(YARN, 88, 92, 2, [['O', OUT], ['p', '#FF8FB1'], ['P', '#D94E7E'], ['w', '#FFFFFF']]),
     },
-    pxStar(106, 40, 1.6, 0, '#FFE066', true),
-    pxStar(6, 50, 1.6, 0.3, '#7FE8FF', true),
-    pxStar(14, 84, 1.6, 0.6, '#FF9EBB', true),
-    pxStar(110, 78, 1.4, 0.8, '#FF9EBB'),
-    pxStar(30, 104, 1.6, 0.15, '#FFE066', true),
-    pxStar(86, 4, 1.4, 0.45, '#7FE8FF'),
+    pxStar(110, 40, 1.6, 0, '#FFE066', true),
+    pxStar(4, 50, 1.6, 0.3, '#7FE8FF', true),
+    pxStar(12, 86, 1.6, 0.6, '#FF9EBB', true),
+    pxStar(70, 110, 1.4, 0.8, '#7FE8FF'),
+    pxStar(30, 106, 1.6, 0.15, '#FFE066', true),
+    pxStar(84, 4, 1.4, 0.45, '#7FE8FF'),
   ],
 };
 

@@ -10,6 +10,7 @@ import { HD_DECOS } from './decosHd';
 import { EFFECTS } from './effects';
 import { HD_EFFECTS } from './effectsHd';
 import type { Illo } from './kit';
+import { HD_PLATES2 } from './plates2';
 import { HD_PLATES } from './platesHd';
 import { PLATE_ANCHOR, SCENES } from './scenes';
 import { WRAPS } from './wraps';
@@ -25,7 +26,8 @@ export function illoFor(slot: IlloSlot, key: string): Illo | null {
   if (slot === 'effect') return ALL_EFFECTS[key] ?? null;
   if (slot === 'card') return ALL_CARDS[key] ?? null;
   // Purpose-built nameplates and covers first, then the shared scenes.
-  if (slot === 'plate' && HD_PLATES[key]) return HD_PLATES[key];
+  const plate = HD_PLATES[key] ?? HD_PLATES2[key];
+  if (slot === 'plate' && plate) return plate;
   if (slot === 'cover' && HD_COVERS[key]) return HD_COVERS[key];
   const s = SCENES[key];
   if (!s) return null;
@@ -34,7 +36,7 @@ export function illoFor(slot: IlloSlot, key: string): Illo | null {
 
 export const ILLO_KEYS = {
   deco: Object.keys(ALL_DECOS),
-  scene: [...Object.keys(HD_COVERS), ...Object.keys(HD_PLATES), ...Object.keys(SCENES)],
+  scene: [...Object.keys(HD_COVERS), ...Object.keys(HD_PLATES), ...Object.keys(HD_PLATES2), ...Object.keys(SCENES)],
   effect: Object.keys(ALL_EFFECTS),
   card: Object.keys(ALL_CARDS),
 };

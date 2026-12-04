@@ -370,12 +370,27 @@ const rainy: Illo = {
         { d: GLASS, fill: lin(0, 6, 0, 48, [0, '#081232'], [0.6, '#16307A'], [1, '#34408A']) },
         // far skyline and bokeh
         { d: 'M262 48V36H268V30H274V38H280V26H286V34H292V40H300V28H306V36H316V32H322V24H328V36H336V30H342V38H346V48Z', fill: '#0B1434' },
-        ...Array.from({ length: 14 }, (_, i): Node => {
-          const cols = ['#FFB02E', '#FF4FA0', '#2EC8FF', '#FFD36B', '#B46BFF'];
-          const x = 264 + rnd(i * 4.1) * 82;
-          const y = 14 + rnd(i * 2.3) * 30;
-          const r = 2 + rnd(i * 6.6) * 3.6;
-          return { c: [x, y, r], fill: rad(x, y, r, [0, cols[i % 5] + 'D0'], [0.7, cols[i % 5] + '90'], [1, cols[i % 5] + '00']), a: [{ k: 'twinkle', p: 2.5 + rnd(i) * 3, ph: rnd(i + 1), min: 0.45 }] };
+        // bokeh in two sizes: big soft discs, then small bright lights with white-hot cores
+        ...Array.from({ length: 7 }, (_, i): Node => {
+          const cols = ['#FF5FB0', '#2EC8FF', '#FF9A2E', '#B46BFF'];
+          const x = 266 + rnd(i * 4.1) * 78;
+          const y = 16 + rnd(i * 2.3) * 26;
+          const r = 4.4 + rnd(i * 6.6) * 2;
+          return { c: [x, y, r], fill: rad(x, y, r, [0, cols[i % 4] + '60'], [0.7, cols[i % 4] + '50'], [0.88, cols[i % 4] + '68'], [1, cols[i % 4] + '00']), a: [{ k: 'twinkle', p: 3 + rnd(i) * 3, ph: rnd(i + 1), min: 0.55 }] };
+        }),
+        ...Array.from({ length: 11 }, (_, i): Node => {
+          const cols = ['#FFD36B', '#FF6AB0', '#5FE0FF', '#FFB02E'];
+          const x = 265 + rnd(i * 5.3 + 4) * 80;
+          const y = 18 + rnd(i * 3.7 + 1) * 26;
+          const r = 1.3 + rnd(i * 2.2) * 0.9;
+          const hot = i % 3 === 0;
+          return {
+            a: [{ k: 'twinkle', p: 1.8 + rnd(i + 3) * 2, ph: rnd(i + 6), min: 0.4 }],
+            g: [
+              { c: [x, y, r], fill: rad(x, y, r, [0, hot ? '#FFFFFF' : cols[i % 4]], [0.5, cols[i % 4] + 'E0'], [1, cols[i % 4] + '00']), glow: hot ? 2 : 0 },
+              ...(hot ? [{ c: [x, y, r * 0.35], fill: '#FFFFFF' } as Node] : []),
+            ],
+          };
         }),
         // long, thin, slanted rain outside
         ...emitter({
@@ -402,6 +417,15 @@ const rainy: Illo = {
             ],
           };
         }),
+        // two long drips that always show, creeping down the pane
+        ...[[268, 0.1, 9], [336, 0.6, 11]].map(([x, ph, p]): Node => ({
+          a: [{ k: 'drift', dx: 0.6, dy: 22, p, ph }],
+          g: [
+            { d: `M${x} 6C${x + 0.6} 12 ${x - 0.4} 16 ${x + 0.3} 22`, stroke: lin(0, 6, 0, 22, [0, '#DDE8FF00'], [1, '#DDE8FFA0']), sw: 1.1 },
+            { e: [x + 0.3, 23, 1.5, 1.8], fill: rad(x - 0.2, 22.4, 2.2, [0, '#FFFFFF'], [0.45, '#C8D8FF'], [1, '#5A74C8']), stroke: '#FFFFFF', sw: 0.35 },
+            { c: [x - 0.3, 22.3, 0.5], fill: '#FFFFFF' },
+          ],
+        })),
         // static beads
         ...Array.from({ length: 12 }, (_, i): Node => {
           const x = 264 + rnd(i * 2.9 + 11) * 80;
@@ -437,11 +461,25 @@ const rainy: Illo = {
     { d: 'M252 48H356L354 54H254Z', fill: lin(0, 48, 0, 54, [0, '#B8806A'], [1, '#5A3230']), stroke: OUT, sw: 1.2 },
     { d: 'M253.4 48.8H354.6', stroke: '#FFE0B8', sw: 1, op: 0.9 },
     { r: [252, 48, 70, 6], fill: lin(252, 0, 322, 0, [0, '#FFC27A55'], [1, '#FFC27A00']) },
-    { r: [252, 54, 106, 10], fill: lin(0, 54, 0, 64, [0, '#2E1A22'], [1, '#160C12']) },
-    // steam curling up from the mug
-    ...[0, 0.5].map((ph, i): Node => ({
-      a: [{ k: 'drift', dx: 1.5, dy: -9, p: 3.2, ph }, { k: 'twinkle', p: 3.2, ph, min: 0 }],
-      g: [{ d: `M${284 + i * 3} 42C${281 + i * 3} 39.5 ${287.5 + i * 3} 37.5 ${284.5 + i * 3} 34.5C${282.5 + i * 3} 32.5 ${285 + i * 3} 30.5 ${287 + i * 3} 31.5`, stroke: '#FFFFFFE0', sw: 1.2, cap: 'round', glow: 1 }],
+    // under the sill: an apron board, a soft cast shadow and a warm-lit radiator
+    { d: 'M256 54H352V56.6H256Z', fill: lin(0, 54, 0, 56.6, [0, '#6A4038'], [1, '#3A2228']), stroke: OUT, sw: 0.8 },
+    { d: 'M257 54.6H351', stroke: '#E8A880', sw: 0.5, op: 0.7 },
+    { r: [254, 56.6, 102, 7.4], fill: lin(0, 56.6, 0, 64, [0, '#0E080C'], [0.5, '#22141C'], [1, '#2A1A22']) },
+    { r: [264, 59, 76, 8, 1.6], fill: lin(264, 0, 340, 0, [0, '#8A5A50'], [0.4, '#5A3A3C'], [1, '#3A2630']), stroke: OUT, sw: 0.8 },
+    ...Array.from({ length: 12 }, (_, i): Node => ({ d: `M${269 + i * 6} 60.4V64`, stroke: '#1E1218', sw: 0.6, op: 0.8 })),
+    ...Array.from({ length: 12 }, (_, i): Node => ({ d: `M${267.6 + i * 6} 60.4V64`, stroke: '#FFC28A', sw: 0.4, op: 0.45 - i * 0.03 })),
+    { r: [264, 56.6, 70, 7.4], fill: lin(264, 0, 334, 0, [0, '#FFB45A26'], [1, '#FFB45A00']) },
+    // steam: soft tapering S-wisps that fade out as they rise
+    ...[
+      [284.6, 0, 1.4],
+      [287.4, 0.4, 1.1],
+      [282.6, 0.72, 0.9],
+    ].map(([x, ph, w]): Node => ({
+      a: [{ k: 'drift', dx: 1.2, dy: -6, p: 3.6, ph }, { k: 'sway', a: 6, p: 2.4, o: [x, 42], ph }],
+      g: [
+        { d: `M${x} 41.6C${x - 2.4} 39.4 ${x + 2.4} 37 ${x} 34.6C${x - 2} 32.4 ${x + 1.8} 30.4 ${x + 0.4} 28.4`, stroke: lin(0, 41.6, 0, 28.4, [0, '#FFFFFF00'], [0.2, '#FFFFFFB0'], [0.55, '#FFFFFF70'], [1, '#FFFFFF00']), sw: w, cap: 'round' },
+        { d: `M${x} 41.6C${x - 2.4} 39.4 ${x + 2.4} 37 ${x} 34.6`, stroke: lin(0, 41.6, 0, 34.6, [0, '#FFFFFF00'], [0.4, '#FFFFFF40'], [1, '#FFFFFF00']), sw: w * 2.2, cap: 'round' },
+      ],
     })),
     { d: 'M290.4 44.4C293 44.4 293 47.4 290.4 47.4', stroke: OUT, sw: 2.2 },
     { d: 'M290.4 44.4C293 44.4 293 47.4 290.4 47.4', stroke: '#F2E6D8', sw: 1 },
@@ -470,9 +508,16 @@ const rainy: Illo = {
             { d: 'M314 48C311 44 311 38 314 34C312 31 311.2 27.4 311.8 24.6L311.4 17L316.8 20.8', stroke: '#FFB45A', sw: 1.4 },
             // cool rim from the window on the right
             { d: 'M321.2 20.8L326.6 17L326.2 24.6C326.8 27.4 325.8 31 323.6 34C327 38 327.6 44 324 48', stroke: '#7FB2FF', sw: 1.2 },
-            { e: [319, 27, 4, 2.4], fill: '#FFFFFF', op: 0.06 },
+            // mid-tone planes catching the cool window light: back of the right ear, shoulder and haunch
+            { d: 'M321.2 20.8L326.6 17L326.2 24.6C325 23 323.4 21.6 321.2 20.8Z', fill: '#5A66B0', op: 0.9 },
+            { d: 'M321 34.6C324.4 35 326.4 38 326.6 42C326.6 45 325.6 47 324 48H321.6C323.6 45 323.8 39 321 34.6Z', fill: '#4A5294', op: 0.9 },
+            { d: 'M322.6 25.4C324.6 27.4 324.6 31 322.8 33.2C323.6 30.6 323.6 28 322.6 25.4Z', fill: '#4A5294', op: 0.75 },
+            { d: 'M313 36C315.6 35 318 35.2 319.4 36.4C317.4 36.6 315.2 37.4 313.6 39Z', fill: '#4A3446', op: 0.8 },
           ],
         },
+        // fur notches at the cheek and neck
+        { d: 'M312 28.8L311.3 29.6L312.2 30', stroke: '#FFB45A', sw: 0.45, cap: 'round' },
+        { d: 'M326.1 29L327 30L325.7 30.5', stroke: '#9CC4FF', sw: 0.5, cap: 'round' },
         // inner ears and bright ear tips
         { d: 'M312.2 18.8L315.4 21.2L312.4 22.6Z', fill: '#C86A7A' },
         { d: 'M325.8 18.8L322.6 21.2L325.6 22.6Z', fill: '#6A6AB8' },

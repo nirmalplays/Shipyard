@@ -37,133 +37,133 @@ function feather(b: Pt, t: Pt, w: number) {
   );
 }
 
-/** A long tapered feather ending in a point. */
-function quill(b: Pt, t: Pt, w: number, bend = 0.18) {
+/** A feather with a gently curved shaft: wide vane, tip that sweeps to one side. */
+function quill(b: Pt, t: Pt, w: number, bend = 0.3) {
   const len = Math.hypot(t[0] - b[0], t[1] - b[1]);
   const ux = (t[0] - b[0]) / len;
   const uy = (t[1] - b[1]) / len;
   const px = -uy;
   const py = ux;
-  const m: Pt = [b[0] + ux * len * 0.45 + px * len * bend * 0.2, b[1] + uy * len * 0.45 + py * len * bend * 0.2];
+  const m: Pt = [b[0] + ux * len * 0.5 + px * len * bend * 0.18, b[1] + uy * len * 0.5 + py * len * bend * 0.18];
+  const tip: Pt = [t[0] + px * w * 0.25, t[1] + py * w * 0.25];
   return (
-    `M${P(b[0] + px * w * 0.7, b[1] + py * w * 0.7)}` +
-    `Q${P(m[0] + px * w * 1.25, m[1] + py * w * 1.25)} ${P(t[0], t[1])}` +
-    `Q${P(m[0] - px * w * 1.1, m[1] - py * w * 1.1)} ${P(b[0] - px * w * 0.7, b[1] - py * w * 0.7)}Z`
+    `M${P(b[0] + px * w * 0.6, b[1] + py * w * 0.6)}` +
+    `C${P(m[0] + px * w * 1.3, m[1] + py * w * 1.3)} ${P(tip[0] + px * w * 0.75 - ux * w * 0.9, tip[1] + py * w * 0.75 - uy * w * 0.9)} ${P(tip[0], tip[1])}` +
+    `C${P(tip[0] - px * w * 0.7 - ux * w * 1.1, tip[1] - py * w * 0.7 - uy * w * 1.1)} ${P(m[0] - px * w * 1.1, m[1] - py * w * 1.1)} ${P(b[0] - px * w * 0.6, b[1] - py * w * 0.6)}Z`
   );
 }
 
 type Fe = { b: Pt; t: Pt; w: number; r?: number };
 const lerp = (a: Pt, b: Pt, k: number): Pt => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-// The arm sweeps from the shoulder (beside the avatar) up and out to the wrist at the top left.
+// The arm rises from the shoulder at ten o'clock (just outside the ring) up and out to the wrist.
 const armPt = (t: number): Pt => {
-  const S: Pt = [30, 50];
-  const C: Pt = [27, 17];
-  const W: Pt = [6, 9];
+  const S: Pt = [28, 41];
+  const C: Pt = [20, 21];
+  const W: Pt = [7, 11];
   const u = 1 - t;
   return [u * u * S[0] + 2 * u * t * C[0] + t * t * W[0], u * u * S[1] + 2 * u * t * C[1] + t * t * W[1]];
 };
-// Row 3: long pointed primaries hanging from the outer arm, fanning out at the bottom.
-const PRIM_T: Pt[] = [[2.5, 44], [3, 58], [5.5, 71], [10, 82], [16, 91], [22.5, 96]];
-const PRIMARIES: Fe[] = PRIM_T.map((t, i) => ({ b: armPt(0.98 - i * 0.12), t, w: [3.6, 4.2, 4.6, 4.4, 4, 3.4][i] }));
-// Row 2: medium tapered secondaries along the inner arm.
-const SECONDARIES: Fe[] = [0.1, 0.24, 0.38, 0.52, 0.66, 0.8].map((k, i) => {
+// Row 3: primaries fan round the wing tip, lengths varied.
+const PRIMARIES: Fe[] = (
+  [
+    [1, [3, 2.5], 4.4],
+    [0.9, [1.5, 15], 5.2],
+    [0.8, [2, 29], 5.6],
+    [0.68, [5, 42], 5.4],
+    [0.56, [9.5, 52], 4.8],
+  ] as [number, Pt, number][]
+).map(([k, t, w]) => ({ b: armPt(k), t, w }));
+// Row 2: secondaries hang from the inner arm, shorter, stopping short of the ring.
+const SECONDARIES: Fe[] = (
+  [
+    [0.46, [12.5, 58], 4.6],
+    [0.34, [16.5, 62], 4.4],
+    [0.22, [20.5, 63], 4],
+    [0.1, [24, 60], 3.4],
+  ] as [number, Pt, number][]
+).map(([k, t, w]) => {
   const b = armPt(k);
-  const len = [19, 22, 22, 20, 18, 15][i];
-  const a = ((112 + i * 6) * Math.PI) / 180;
-  return { b: [b[0] - 1, b[1] + 1.5], t: [b[0] - 1 + Math.cos(a) * len, b[1] + 1.5 + Math.sin(a) * len], w: [4, 4.6, 4.8, 4.6, 4.2, 3.8][i] };
+  return { b: [b[0] - 1, b[1] + 1], t, w };
 });
-// Row 1: small round coverts at the wrist and along the arm.
-const COVERTS: Fe[] = [0.04, 0.18, 0.32, 0.46, 0.6, 0.74, 0.88].map((k, i) => {
+// Row 1: small round scapular coverts along the arm.
+const COVERTS: Fe[] = [0.04, 0.2, 0.36, 0.52, 0.68, 0.84].map((k, i) => {
   const b = armPt(k);
-  const len = 6 + hash(i + 2) * 3;
-  const a = ((118 + i * 4) * Math.PI) / 180;
-  return { b, t: [b[0] + Math.cos(a) * len, b[1] + Math.sin(a) * len], w: 3.4 + hash(i + 7) * 1.4 };
+  const len = 6 + hash(i + 2) * 2.6;
+  const a = ((122 + i * 5) * Math.PI) / 180;
+  return { b, t: [b[0] + Math.cos(a) * len, b[1] + Math.sin(a) * len], w: 3.4 + hash(i + 7) * 1.2 };
 });
 
-type Tone = { lit: string; mid: string; inner: string; rows: [string, string, string] };
-const NEAR: Tone = { lit: '#FFFFFF', mid: '#DCD0FC', inner: '#9C86E0', rows: ['#6F5AAE', '#7E6BC0', '#8F7CD0'] };
-const FAR: Tone = { lit: '#E6DDFB', mid: '#BFAEF0', inner: '#9C86E0', rows: ['#5E4A9C', '#6A57AC', '#7766BA'] };
+type Tone = { lit: string; shade: string; ink: string };
+const NEAR: Tone = { lit: '#FFFFFF', shade: '#D6CAF9', ink: '#7A66BC' };
+const FAR: Tone = { lit: '#F1ECFF', shade: '#C3B4F1', ink: '#6A57AC' };
 
-type Ruffle = { row: 0 | 1 | 2; i: number; deg: number };
-const row = (fs: Fe[], kind: 'quill' | 'round', ink: string, tone: Tone, inner: number, quills: boolean): Node[] => {
+const row = (fs: Fe[], kind: 'quill' | 'round', tone: Tone, split: number, quills: boolean): Node[] => {
   const path = (fe: Fe) => (kind === 'quill' ? quill(fe.b, fe.t, fe.w) : feather(fe.b, fe.t, fe.w));
-  const tf = (fe: Fe) => (fe.r ? [{ r: fe.r, o: fe.b }] : undefined);
   return [
-    ...fs.map((fe): Node => ({ d: path(fe), stroke: ink, sw: 2.2, tf: tf(fe) })),
-    // lavender where the feather meets the avatar, mid tone, then lit toward the tip
-    ...fs.map((fe): Node => ({
-      d: path(fe),
-      tf: tf(fe),
-      fill: lin(fe.b[0], fe.b[1], fe.t[0], fe.t[1], [0, tone.inner], [inner, tone.inner], [inner + 0.01, tone.mid], [inner + 0.24, tone.mid], [inner + 0.25, tone.lit], [1, tone.lit]),
-    })),
+    ...fs.map((fe): Node => ({ d: path(fe), stroke: tone.ink, sw: 2 })),
+    // two tones: shaded root (tucked under the row in front), lit vane
+    ...fs.map((fe): Node => ({ d: path(fe), fill: lin(fe.b[0], fe.b[1], fe.t[0], fe.t[1], [0, tone.shade], [split, tone.shade], [split + 0.01, tone.lit], [1, tone.lit]) })),
     ...(quills
       ? fs.map((fe): Node => {
-          const a = lerp(fe.b, fe.t, 0.3);
-          const e = lerp(fe.b, fe.t, 0.9);
-          return { d: `M${P(a[0], a[1])}L${P(e[0], e[1])}`, stroke: '#8E7AD6', sw: 0.8, cap: 'round', tf: tf(fe) };
+          const len = Math.hypot(fe.t[0] - fe.b[0], fe.t[1] - fe.b[1]);
+          const px = -(fe.t[1] - fe.b[1]) / len;
+          const py = (fe.t[0] - fe.b[0]) / len;
+          const a = lerp(fe.b, fe.t, 0.35);
+          const m = lerp(fe.b, fe.t, 0.62);
+          const e = lerp(fe.b, fe.t, 0.88);
+          return { d: `M${P(a[0], a[1])}Q${P(m[0] + px * len * 0.04, m[1] + py * len * 0.04)} ${P(e[0], e[1])}`, stroke: '#A897E4', sw: 0.8, cap: 'round' };
         })
       : []),
   ];
 };
-const ruffled = (fs: Fe[], r: number, rs: Ruffle[]) => fs.map((fe, i) => ({ ...fe, r: rs.find((x) => x.row === r && x.i === i)?.deg }));
-const wing = (tone: Tone, rs: Ruffle[], ph: number): Node => {
-  const p = ruffled(PRIMARIES, 2, rs);
-  const s = ruffled(SECONDARIES, 1, rs);
-  const c = ruffled(COVERTS, 0, rs);
-  const all: [Fe, 'quill' | 'round'][] = [...p.map((x): [Fe, 'quill'] => [x, 'quill']), ...s.map((x): [Fe, 'quill'] => [x, 'quill']), ...c.map((x): [Fe, 'round'] => [x, 'round'])];
+const wing = (tone: Tone, ph: number): Node => {
+  const all: [Fe, 'quill' | 'round'][] = [...PRIMARIES.map((x): [Fe, 'quill'] => [x, 'quill']), ...SECONDARIES.map((x): [Fe, 'quill'] => [x, 'quill']), ...COVERTS.map((x): [Fe, 'round'] => [x, 'round'])];
   return {
-    a: [{ k: 'flap', a: 0.1, p: 2.6, o: [30, 50], ph }, { k: 'sway', a: 3, p: 2.6, o: [30, 52], ph: ph + 0.25 }],
+    a: [{ k: 'flap', a: 0.08, p: 2.6, o: [28, 41], ph }, { k: 'sway', a: 3, p: 2.6, o: [28, 41], ph: ph + 0.25 }],
     g: [
-      // one heavy outline round the whole wing
-      ...all.map(([fe, k]): Node => ({ d: k === 'quill' ? quill(fe.b, fe.t, fe.w) : feather(fe.b, fe.t, fe.w), stroke: OUT, sw: 5, tf: fe.r ? [{ r: fe.r, o: fe.b }] : undefined })),
-      ...row(p, 'quill', tone.rows[0], tone, 0.2, true),
-      ...row(s, 'quill', tone.rows[1], tone, 0.16, true),
-      ...row(c, 'round', tone.rows[2], tone, 0.05, false),
-      // warm white rim light along the top edge
-      { d: 'M25.4 22C21 14 15 10.4 8.6 9.6', stroke: '#FFF3D6', sw: 1.8, cap: 'round' },
+      ...all.map(([fe, k]): Node => ({ d: k === 'quill' ? quill(fe.b, fe.t, fe.w) : feather(fe.b, fe.t, fe.w), stroke: OUT, sw: 5 })),
+      ...row(PRIMARIES, 'quill', tone, 0.42, true),
+      ...row(SECONDARIES, 'quill', tone, 0.4, true),
+      ...row(COVERTS, 'round', tone, 0.12, false),
+      // warm rim light along the leading (top) edge
+      { d: 'M27 34C24.6 27 19 19 11 13', stroke: '#FFE6B0', sw: 1.3, cap: 'round', op: 0.9 },
     ],
   };
 };
 
-const tinyFeather = (x: number, y: number, deg: number, ph: number): Node => {
+// One small loose feather with a visible quill, drifting at an angle.
+const looseFeather = (x: number, y: number, deg: number, ph: number): Node => {
   const a = (deg * Math.PI) / 180;
   const b: Pt = [x, y];
-  const t: Pt = [x + Math.cos(a) * 10, y + Math.sin(a) * 10];
-  const d = quill(b, t, 2.4);
+  const t: Pt = [x + Math.cos(a) * 11, y + Math.sin(a) * 11];
+  const d = quill(b, t, 2.6, 0.5);
   return {
-    a: [{ k: 'drift', dx: 4, dy: 14, p: 4.6, ph }, { k: 'sway', a: 22, p: 2.3, o: [x, y], ph }],
+    a: [{ k: 'drift', dx: -6, dy: 12, p: 5, ph }, { k: 'sway', a: 20, p: 2.5, o: [x, y], ph }],
     g: [
-      { d, stroke: OUT, sw: 2.2 },
-      { d, fill: lin(x, y, t[0], t[1], [0, '#FFFFFF'], [0.55, '#E6DDFB'], [0.56, '#B4AABF'], [1, '#7D7590']) },
-      { d: `M${P(x, y)}L${P(x + Math.cos(a) * 8, y + Math.sin(a) * 8)}`, stroke: '#8E7AD6', sw: 0.7 },
+      { d, stroke: OUT, sw: 2 },
+      { d, fill: lin(x, y, t[0], t[1], [0, '#D6CAF9'], [0.3, '#D6CAF9'], [0.31, '#FFFFFF'], [1, '#FFFFFF']) },
+      { d: `M${P(x - Math.cos(a) * 3, y - Math.sin(a) * 3)}Q${P(x + Math.cos(a) * 5 - Math.sin(a) * 0.6, y + Math.sin(a) * 5 + Math.cos(a) * 0.6)} ${P(t[0] - Math.cos(a) * 1.2, t[1] - Math.sin(a) * 1.2)}`, stroke: OUT, sw: 0.9, cap: 'round' },
+      { d: `M${P(x + Math.cos(a) * 4 + Math.sin(a) * 1.6, y + Math.sin(a) * 4 - Math.cos(a) * 1.6)}l${f(Math.cos(a) * 1.6)} ${f(Math.sin(a) * 1.6)}`, stroke: '#A897E4', sw: 0.6, cap: 'round' },
     ],
   };
 };
 
-const HALO_C: Pt = [63, 12.5];
-const HALO_GOLD = lin(44, 6, 80, 20, [0, '#FFE08A'], [0.3, '#FFC94A'], [1, '#E39A1B']);
+const HALO_C: Pt = [60, 12.5];
 const halo: Node = {
   a: [{ k: 'bob', a: 1.3, p: 3.2 }],
   g: [
-    { c: [HALO_C[0], HALO_C[1] + 2, 27], fill: rad(HALO_C[0], HALO_C[1] + 2, 27, [0, '#FFE9A02A'], [0.5, '#FFD86E1A'], [1, '#FFC94A00']) },
+    { c: [HALO_C[0], HALO_C[1] + 1, 28], fill: rad(HALO_C[0], HALO_C[1] + 1, 28, [0, '#FFE9A030'], [0.5, '#FFD86E1C'], [1, '#FFC94A00']) },
     {
-      tf: [{ r: 15, o: HALO_C }],
+      tf: [{ r: -8, o: HALO_C }],
       g: [
-        { e: [HALO_C[0], HALO_C[1], 20, 5.4], stroke: OUT, sw: 8.4 },
-        { e: [HALO_C[0], HALO_C[1], 20, 5.4], stroke: HALO_GOLD, sw: 5.2 },
-        // far side sits in shadow, near side catches a white specular streak
-        { d: `M${P(46, 10.2)}C${P(53, 7.6)} ${P(73, 7.6)} ${P(80, 10.2)}`, stroke: '#C98012', sw: 1.6, cap: 'round' },
-        { d: `M${P(44.6, 14.6)}C${P(48, 18)} ${P(56, 19.2)} ${P(63, 19.2)}`, stroke: '#FFF6D6', sw: 1.6, cap: 'round' },
-        { d: `M${P(47, 15.4)}C${P(49, 16.6)} ${P(51, 17.2)} ${P(53, 17.6)}`, stroke: '#FFFFFF', sw: 1.2, cap: 'round' },
-        // a crack and a chipped notch on the right
-        { d: `M${P(79.6, 14)}L${P(81.4, 15.6)}L${P(80.4, 16.8)}L${P(81.8, 18.4)}`, stroke: OUT, sw: 1, cap: 'round' },
-        { d: `M${P(84.6, 11.4)}L${P(86, 13.4)}L${P(83.2, 13.6)}Z`, fill: OUT },
+        { e: [HALO_C[0], HALO_C[1], 20, 5.6], stroke: OUT, sw: 8.4 },
+        { e: [HALO_C[0], HALO_C[1], 20, 5.6], stroke: lin(0, 6, 0, 19, [0, '#FFE08A'], [0.35, '#FFC94A'], [1, '#E39A1B']), sw: 5.2 },
+        // inner shadow band on the far side, specular streak on the near side
+        { e: [HALO_C[0], HALO_C[1], 18.2, 4.1], stroke: '#C98012', sw: 1.2, op: 0.8 },
+        { d: `M${P(42, 14)}C${P(46, 17.8)} ${P(54, 19)} ${P(61, 19.2)}`, stroke: '#FFF6D6', sw: 1.6, cap: 'round' },
+        { d: `M${P(44, 15.6)}C${P(46.4, 17)} ${P(49, 17.6)} ${P(51.6, 18)}`, stroke: '#FFFFFF', sw: 1.2, cap: 'round' },
+        { d: `M${P(67, 7.2)}C${P(71, 7.4)} ${P(74.6, 8)} ${P(77, 9)}`, stroke: '#FFF3C4', sw: 0.9, cap: 'round' },
       ],
-    },
-    // the chip that fell off
-    {
-      a: [{ k: 'drift', dx: 2, dy: 10, p: 3.8 }, { k: 'spin', p: 2, o: [88, 22] }],
-      g: [{ d: 'M86.4 21L89.6 20.4L88.6 23.4Z', fill: '#FFC94A', stroke: OUT, sw: 0.9 }],
     },
   ],
 };
@@ -171,17 +171,16 @@ const halo: Node = {
 const angelWings: Illo = {
   vb: V,
   nodes: [
-    // far wing (right, mirrored), darker and lower
-    { tf: [{ s: [-1, 1], o: [60, 0] }], g: [wing(FAR, [{ row: 2, i: 2, deg: -14 }], 0.08)] },
-    // near wing (left), raised a little higher
-    { tf: [{ r: 10, o: [30, 52] }], g: [wing(NEAR, [{ row: 0, i: 2, deg: -40 }, { row: 1, i: 4, deg: 16 }], 0)] },
+    // far wing (right, mirrored), darker
+    { tf: [{ s: [-1, 1], o: [60, 0] }, { r: -3, o: [28, 41] }], g: [wing(FAR, 0.08)] },
+    // near wing (left), lifted a little higher for an uneven V
+    { tf: [{ r: 7, o: [28, 41] }], g: [wing(NEAR, 0)] },
     halo,
-    tinyFeather(102, 98, 70, 0),
-    tinyFeather(14, 98, 110, 0.5),
-    glint(97, 6, 3.2, 0, '#FFF3B0'),
-    glint(38, 3.6, 2.2, 0.5, '#FFFFFF'),
-    glint(112, 104, 2.6, 0.3, '#E7DEFF'),
-    glint(6, 108, 2.2, 0.75, '#FFF3B0'),
+    looseFeather(104, 90, 125, 0.2),
+    glint(96, 5, 3, 0, '#FFF3B0'),
+    glint(36, 4, 2.2, 0.5, '#FFFFFF'),
+    glint(12, 92, 2.6, 0.3, '#E7DEFF'),
+    glint(112, 72, 2, 0.75, '#FFF3B0'),
   ],
 };
 
@@ -312,11 +311,11 @@ const wool = (bs: Blob[], ink = 2.4, seed = 0): Node[] => {
 const polar = (deg: number, r: number): Pt => [60 + Math.cos((deg * Math.PI) / 180) * r, 60 + Math.sin((deg * Math.PI) / 180) * r];
 const LOAF: Blob[] = [
   // outer contour bumps, varied 1:2:3
-  ...([[-104, 50, 5], [-95, 53, 6.5], [-84, 54.5, 4.5], [-75, 54, 7], [-63, 54, 5.5], [-53, 52.5, 6.5], [-43, 50, 5], [-34, 47.5, 5.6], [-26, 44, 4.2]] as Blob[]).map(([a, r, s]): Blob => [...polar(a, r), s] as Blob),
+  ...([[-106, 51, 4.6], [-96, 53, 5.6], [-85, 53.4, 4.2], [-75, 52.6, 6.2], [-63, 53, 5], [-52, 52.6, 6], [-41, 52, 4.6], [-31, 51, 5.4], [-21, 49, 4.4], [-12, 46.4, 3.6]] as Blob[]).map(([a, r, s]): Blob => [...polar(a, r), s] as Blob),
   // body filler
-  ...([[-98, 44, 7.5], [-82, 46, 8.5], [-66, 46, 8.5], [-50, 44, 8], [-36, 42, 6.5], [-28, 40, 4.6]] as Blob[]).map(([a, r, s]): Blob => [...polar(a, r), s] as Blob),
-  // belly bumps resting on the ring
-  ...([[-90, 38.5, 4], [-74, 38.5, 3.2], [-58, 38.5, 4.2], [-44, 37.5, 3]] as Blob[]).map(([a, r, s]): Blob => [...polar(a, r), s] as Blob),
+  ...([[-98, 46.5, 6.4], [-83, 47.5, 7], [-68, 47.5, 7], [-53, 47, 6.8], [-38, 46.5, 6.4], [-25, 45.5, 5.6], [-15, 43.5, 4.4]] as Blob[]).map(([a, r, s]): Blob => [...polar(a, r), s] as Blob),
+  // belly bumps hugging the ring's outer edge
+  ...([[-92, 41.4, 3.6], [-77, 41.6, 4.2], [-61, 41.4, 3.4], [-46, 41.4, 4], [-31, 41, 3.2], [-19, 40.4, 3]] as Blob[]).map(([a, r, s]): Blob => [...polar(a, r), s] as Blob),
 ];
 
 function crescent(cx: number, cy: number, R: number, ox: number, oy: number, r2: number) {
@@ -376,7 +375,7 @@ const zee = (x: number, y: number, s: number, ph: number): Node => {
 };
 // Head at the top-left end of the loaf, tipped down-left, fast asleep.
 const HEADC: Pt = [33, 25];
-const MUZ = '#4A3E52';
+const MUZ = '#9A8E98';
 const FACE_S = 'M26 24C26 17.5 29 14 33 14C37 14 40 17.5 40 24C40 30 37 34 33 34C29 34 26 30 26 24Z';
 const sheepHead: Node = {
   tf: [{ r: 28, o: HEADC }],
@@ -389,13 +388,13 @@ const sheepHead: Node = {
     {
       clip: FACE_S,
       g: [
-        { d: FACE_S, fill: lin(26, 14, 40, 34, [0, '#6E6078'], [0.5, MUZ], [1, '#3A2F42']) },
-        { e: [33, 30.6, 6.4, 4.4], fill: '#5C4F66' },
-        { e: [29.4, 19.4, 2.4, 1.2], fill: '#8C7E96', tf: [{ r: -30, o: [29.4, 19.4] }] },
+        { d: FACE_S, fill: lin(26, 14, 40, 34, [0, '#B4AAB2'], [0.5, MUZ], [1, '#7C707E']) },
+        { e: [33, 30.6, 6.4, 4.4], fill: '#867A86' },
+        { e: [29.4, 19.4, 2.4, 1.2], fill: '#D2CAD0', tf: [{ r: -30, o: [29.4, 19.4] }] },
       ],
     },
     // closed eyes (light lids on the dark face), blush, pink nose
-    { d: 'M27.8 23.6Q29.6 25.6 31.4 23.6M34.6 23.6Q36.4 25.6 38.2 23.6', stroke: '#F3E9FF', sw: 1.2, cap: 'round' },
+    { d: 'M27.8 23.6Q29.6 25.6 31.4 23.6M34.6 23.6Q36.4 25.6 38.2 23.6', stroke: OUT, sw: 1.3, cap: 'round' },
     { e: [28.4, 27.2, 1.8, 1], fill: '#FF8FA899' },
     { e: [37.6, 27.2, 1.8, 1], fill: '#FF8FA899' },
     { d: 'M31.2 29.6Q33 28.6 34.8 29.6Q34.2 31.4 33 31.6Q31.8 31.4 31.2 29.6Z', fill: '#FF9FB8', stroke: OUT, sw: 0.8 },
@@ -409,10 +408,9 @@ const NOSE: Pt = [26.6, 32.2];
 const bubble: Node = {
   a: [{ k: 'pulse', a: 0.45, p: 2.8, o: NOSE }, { k: 'blink', p: 2.8, ph: 0.2, duty: 0.47 }],
   g: [
-    { c: [NOSE[0] - 3.2, NOSE[1] + 1.8, 4.2], fill: rad(NOSE[0] - 3.2, NOSE[1] + 1.8, 4.2, [0, '#FFFFFF22'], [0.65, '#E6F7FF44'], [1, '#FFFFFFAA']) },
-    { c: [NOSE[0] - 3.2, NOSE[1] + 1.8, 4.2], stroke: lin(NOSE[0] - 7, NOSE[1] - 2, NOSE[0] + 1, NOSE[1] + 6, [0, '#9FE3FF'], [0.5, '#FFFFFF'], [1, '#FFA8E0']), sw: 1.2 },
-    { d: `M${P(NOSE[0] - 5.8, NOSE[1] + 0.6)}A2.8 2.8 0 0 1 ${P(NOSE[0] - 3.6, NOSE[1] - 1.6)}`, stroke: '#FFFFFF', sw: 0.9, cap: 'round' },
-    { c: [NOSE[0] - 1.6, NOSE[1] + 3.6, 0.5], fill: '#FFFFFF' },
+    { c: [NOSE[0] - 4.4, NOSE[1] + 2.6, 2.6], fill: rad(NOSE[0] - 4.4, NOSE[1] + 2.6, 2.6, [0, '#EEF8FF70'], [0.65, '#DDF3FF80'], [1, '#FFFFFFD0']) },
+    { c: [NOSE[0] - 4.4, NOSE[1] + 2.6, 2.6], stroke: lin(NOSE[0] - 7, NOSE[1] - 2, NOSE[0] + 1, NOSE[1] + 6, [0, '#9FE3FF'], [0.5, '#FFFFFF'], [1, '#FFA8E0']), sw: 1.2 },
+    { d: `M${P(NOSE[0] - 6.2, NOSE[1] + 2)}A1.8 1.8 0 0 1 ${P(NOSE[0] - 4.8, NOSE[1] + 0.8)}`, stroke: '#FFFFFF', sw: 0.8, cap: 'round' },
   ],
 };
 const nightcap: Node = {
@@ -434,40 +432,6 @@ const hoof = (x: number, y: number, len: number, ph: number): Node => ({
     { r: [x - 1.8, y + len - 1.2, 3.6, 2.4, 1], fill: '#2A2030', stroke: OUT, sw: 0.8 },
   ],
 });
-const mound: Node = {
-  g: [
-    { d: 'M80 120C82 112 92 109 101 109C110 109 118 112 120 116V120Z', fill: lin(0, 108, 0, 120, [0, '#8EE07A'], [1, '#3E9E52']), stroke: OUT, sw: 2 },
-    { d: 'M86 113C90 111 95 110.4 99 110.4', stroke: '#C9F7A8', sw: 1.2, cap: 'round' },
-    { d: 'M88 112L87 109.6M90 111.4L90.4 109M112 111.4L113 109.2M115 112.4L116.6 110.6', stroke: '#3E9E52', sw: 0.9, cap: 'round' },
-  ],
-};
-const fence: Node = {
-  g: [
-    { d: 'M92 104.6H114M92 108.6H114', stroke: OUT, sw: 3, cap: 'round' },
-    { d: 'M92 104.6H114M92 108.6H114', stroke: '#D8A06A', sw: 1.4, cap: 'round' },
-    ...[95, 103, 111].map((x): Node => ({ r: [x - 1.5, 101, 3, 10.4, 1], fill: lin(0, 101, 0, 112, [0, '#F1C08A'], [1, '#B8763E']), stroke: OUT, sw: 1.2 })),
-  ],
-};
-// Little lamb mid-jump, 1.5x, with a dotted hop arc.
-const hopArc: Node = {
-  g: Array.from({ length: 9 }, (_, i): Node => {
-    const t = i / 8;
-    return { c: [78 + t * 40, 104 - Math.sin(t * Math.PI) * 18, 0.7], fill: '#E7DEFF', op: 0.75 };
-  }),
-};
-const LS = 1.5;
-const lamb: Node = {
-  a: [{ k: 'bob', a: 2.6, p: 1.6 }, { k: 'sway', a: 8, p: 1.6, o: [101, 92], ph: 0.25 }],
-  tf: [{ t: [101 - 103 * LS, 92 - 97 * LS] }, { s: [LS, LS] }],
-  g: [
-    { d: 'M99 99L96.5 102.5M101.5 100L100 103.6M106 100L108.5 103M108 99.4L111 102', stroke: OUT, sw: 1.6, cap: 'round' },
-    ...wool([[99.5, 97, 2.8], [103.6, 95.6, 3.4], [107.4, 97.4, 2.6], [102.6, 99.6, 2.4], [96.6, 95.4, 1.6]], 0.9, 12),
-    { e: [110.6, 94.4, 2.8, 2.3], fill: MUZ, stroke: OUT, sw: 1 },
-    { e: [109.2, 92.6, 1.6, 0.8], fill: MUZ, stroke: OUT, sw: 0.6, tf: [{ r: -30, o: [109.2, 92.6] }] },
-    { c: [111.4, 94, 0.5], fill: '#FFFFFF' },
-    { e: [112.6, 95.4, 0.6, 0.4], fill: '#FF9FB8' },
-  ],
-};
 const tinyStar = (x: number, y: number, r: number, ph: number): Node => ({ d: star(x, y, r, r * 0.45), fill: '#FFF3B0', a: [{ k: 'twinkle', p: 2.6, ph, min: 0.2 }] });
 const sleepySheep: Illo = {
   vb: V,
@@ -478,11 +442,9 @@ const sleepySheep: Illo = {
     tinyStar(110, 22, 1.4, 0.4),
     tinyStar(96, 4, 1.1, 0.7),
     tinyStar(18, 48, 1.2, 0.2),
-    // contact shadow where the loaf rests on the ring
-    { d: 'M30 38A36 36 0 0 1 100 46', stroke: '#2A1F5566', sw: 5, cap: 'round' },
     // four hooves dangling over the edge
-    hoof(97.4, 42, 7, 0),
-    hoof(102.4, 46, 6, 0.3),
+    hoof(99.6, 40, 8, 0),
+    hoof(104.4, 45, 7, 0.3),
     hoof(27, 35, 6, 0.15),
     hoof(31.6, 37, 5, 0.45),
     // breathing loaf of wool
@@ -494,8 +456,8 @@ const sleepySheep: Illo = {
         {
           clip: LOAF.map(([x, y, r]) => `M${P(x - r, y)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0Z`).join(''),
           g: [
-            { c: [60, 60, 41], stroke: '#C9BDF5', sw: 7, op: 0.7 },
-            { c: [60, 60, 38.5], stroke: '#9C8EDB', sw: 5, op: 0.75 },
+            { c: [60, 60, 43.6], stroke: '#DDD4FC', sw: 3 },
+            { c: [60, 60, 40], stroke: '#B4A6EE', sw: 5 },
           ],
         },
       ],
@@ -503,17 +465,15 @@ const sleepySheep: Illo = {
     // little tail puff
     { a: [{ k: 'sway', a: 10, p: 2.4, o: [104, 38] }], g: wool([[105.6, 36.6, 2.8], [108, 34.4, 1.8]], 1.1, 3) },
     { a: [{ k: 'bob', a: 0.6, p: 3.2 }], g: [sheepHead, nightcap, bubble] },
-    zee(14, 38, 3.6, 0),
-    zee(7, 26, 5, 0.33),
-    zee(2, 10, 6.4, 0.66),
+    zee(14, 27, 3.2, 0),
+    zee(8, 17.6, 4.2, 0.33),
+    zee(2, 6, 5.4, 0.66),
     moon,
     cloud,
-    mound,
-    hopArc,
-    fence,
-    lamb,
-    glint(116, 60, 2.2, 0.6, '#FFFFFF'),
-    glint(40, 112, 2, 0.4, '#FFF3B0'),
+    tinyStar(104, 96, 1.8, 0.5),
+    tinyStar(112, 80, 1.2, 0.1),
+    glint(96, 108, 2.8, 0.6, '#FFFFFF'),
+    glint(114, 62, 2, 0.4, '#FFF3B0'),
   ],
 };
 
