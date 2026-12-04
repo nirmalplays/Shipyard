@@ -57,7 +57,7 @@ export default function Inbox() {
     .map((cv) => {
       const other = cv.kind === 'dm' ? state.users[cv.memberIds.find((x) => x !== me.id) ?? ''] : undefined;
       const m = last(cv.id);
-      const unread = !!m && m.createdAt > cv.lastReadAt && m.senderId !== me.id;
+      const unread = state.messages.some((x) => x.conversationId === cv.id && x.createdAt > cv.lastReadAt && x.senderId !== me.id && x.senderId !== 'bot' && !x.parentId);
       return { cv, other, m, unread, title: other?.username ?? cv.title, at: m?.createdAt ?? 0 };
     })
     .sort((a, b) => b.at - a.at);

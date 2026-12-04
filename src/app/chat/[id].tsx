@@ -85,7 +85,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
         out.push({ kind: 'day', id: `d-${m.id}`, label: dayLabel(m.createdAt) });
         lastDay = day;
       }
-      if (!divided && readAt > 0 && m.createdAt > readAt && m.senderId !== meId && i > 0) {
+      if (!divided && readAt > 0 && m.createdAt > readAt && m.senderId !== meId && m.senderId !== 'bot' && i > 0) {
         out.push({ kind: 'unread', id: 'unread', label: 'New messages' });
         divided = true;
       }

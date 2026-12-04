@@ -19,7 +19,7 @@ export function useBadges() {
   const unread = mine.filter(
     (cv) =>
       cv.accepted !== false &&
-      state.messages.some((m) => m.conversationId === cv.id && m.createdAt > cv.lastReadAt && m.senderId !== meId && !m.parentId),
+      state.messages.some((m) => m.conversationId === cv.id && m.createdAt > cv.lastReadAt && m.senderId !== meId && m.senderId !== 'bot' && !m.parentId),
   ).length;
   const messageRequests = mine.filter((cv) => cv.kind === 'dm' && cv.accepted === false).length;
   const friendRequests = state.friendships.filter((f) => f.addresseeId === meId && f.status === 'pending').length;
