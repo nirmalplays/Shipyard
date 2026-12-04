@@ -66,7 +66,7 @@ const armPt = (t: number): Pt => {
 // Row 3: primaries fan round the wing tip, lengths varied.
 const PRIMARIES: Fe[] = (
   [
-    [1, [3, 2.5], 4.4],
+    [1, [5, 4.5], 4],
     [0.9, [1.5, 15], 5.2],
     [0.8, [2, 29], 5.6],
     [0.68, [5, 42], 5.4],
@@ -408,7 +408,7 @@ const NOSE: Pt = [26.6, 32.2];
 const bubble: Node = {
   a: [{ k: 'pulse', a: 0.45, p: 2.8, o: NOSE }, { k: 'blink', p: 2.8, ph: 0.2, duty: 0.47 }],
   g: [
-    { c: [NOSE[0] - 4.4, NOSE[1] + 2.6, 2.6], fill: rad(NOSE[0] - 4.4, NOSE[1] + 2.6, 2.6, [0, '#EEF8FF70'], [0.65, '#DDF3FF80'], [1, '#FFFFFFD0']) },
+    { c: [NOSE[0] - 4.4, NOSE[1] + 2.6, 2.6], fill: rad(NOSE[0] - 4.4, NOSE[1] + 2.6, 2.6, [0, '#F4FBFFD8'], [0.65, '#E4F5FFE0'], [1, '#FFFFFF']) },
     { c: [NOSE[0] - 4.4, NOSE[1] + 2.6, 2.6], stroke: lin(NOSE[0] - 7, NOSE[1] - 2, NOSE[0] + 1, NOSE[1] + 6, [0, '#9FE3FF'], [0.5, '#FFFFFF'], [1, '#FFA8E0']), sw: 1.2 },
     { d: `M${P(NOSE[0] - 6.2, NOSE[1] + 2)}A1.8 1.8 0 0 1 ${P(NOSE[0] - 4.8, NOSE[1] + 0.8)}`, stroke: '#FFFFFF', sw: 0.8, cap: 'round' },
   ],
