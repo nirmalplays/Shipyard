@@ -27,8 +27,11 @@ export const TAGS: { key: MessageTag | 'all'; label: string }[] = [
   { key: 'job', label: 'Jobs' },
   { key: 'collab', label: 'Collab' },
 ];
-/** Text reactions (the UI uses words, not emoji). */
-export const REACTIONS = ['helpful', 'same', 'lol', 'ship it', 'cheer'];
+/** Quick reactions on long-press (Instagram-style). 'helpful' is extra in group chats: it earns the sender Rep. */
+export const REACTIONS = ['❤️', '😂', '😮', '😢', '🔥', '👍'];
+/** Older word reactions, shown as emoji. */
+const LEGACY: Record<string, string> = { same: '👍', lol: '😂', 'ship it': '🚀', cheer: '🎉', helpful: '✅' };
+export const reactionLabel = (k: string) => LEGACY[k] ?? k;
 
 export function dayLabel(ts: number) {
   const d = new Date(ts);
@@ -315,6 +318,7 @@ export function MessageItem({
 
   const sender = state.users[m.senderId];
   const reactions = Object.entries(m.reactions).filter(([k, v]) => v.length && k !== 'cheer' && k !== '');
+  const edited = !!m.editedAt && !m.deletedAt;
   const role = conv?.captainIds.includes(m.senderId) ? 'captain' : sender?.isPoolMod && conv?.kind === 'pool' ? 'mod' : undefined;
   const label = [sender?.username ?? nameOf(state, m.senderId), m.tag ?? role].filter(Boolean).join(' · ');
   const isCard = m.type === 'code' || !!m.media;
@@ -379,6 +383,7 @@ export function MessageItem({
           {m.media && m.body && m.type !== 'voice' ? (
             <View style={bubble}>
               <Text style={{ fontSize: 16, lineHeight: 21, color: mine ? c.bg : c.tx }}>{m.body}</Text>
+              {edited ? <Text style={{ fontSize: 11, marginTop: 2, color: mine ? 'rgba(0,0,0,0.5)' : c.sub }}>Edited</Text> : null}
             </View>
           ) : null}
         </Pressable>
@@ -394,7 +399,7 @@ export function MessageItem({
                 style={{ backgroundColor: c.s1, borderWidth: 0.5, borderColor: users.includes(meId) ? c.ac : c.bd, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2 }}
               >
                 <Text style={[type.caption, { color: users.includes(meId) ? c.ac : c.tx }]}>
-                  {k} {users.length}
+                  {reactionLabel(k)}{users.length > 1 ? ` ${users.length}` : ''}
                 </Text>
               </Pressable>
             ))}

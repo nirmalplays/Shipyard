@@ -180,6 +180,7 @@ export default function Customize() {
       title={shown('title')}
       effect={shown('profile_effect')}
       card={shown('card_frame')}
+      slot={tab}
     />
   );
 
@@ -219,16 +220,13 @@ export default function Customize() {
     </View>
   ) : null;
 
-  const tile = (x: Cosmetic) => (
-    <Tile
-      key={x.id}
-      item={x}
-      width={tileW}
-      trying={focus?.item?.id === x.id}
-      onPress={() => tryOn(x.type, x)}
-      me={me}
-    />
-  );
+  // Stable tap handler so memoized tiles don't all re-render on every state change.
+  const tryRef = useRef(tryOn);
+  useEffect(() => {
+    tryRef.current = tryOn;
+  });
+  const onTry = useCallback((x: Cosmetic) => tryRef.current(x.type, x), []);
+  const tile = (x: Cosmetic) => <Tile key={x.id} item={x} width={tileW} trying={focus?.item?.id === x.id} onTry={onTry} me={me} />;
 
   const body = (
     <ScrollView ref={scrollRef} style={{ backgroundColor: D.bg }} contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: 80 }} showsVerticalScrollIndicator={!wide}>
@@ -333,8 +331,12 @@ const tabLabel = (t: CosmeticType) => TABS.find((x) => x.type === t)?.label ?? '
 
 type Me = { id: string; name: string; username: string };
 
-/** Your live profile card (Discord-popout style) plus how your row looks in a member list. */
-function Preview({
+/**
+ * Your live profile card (Discord-popout style) plus how your row looks in a member list. Only the slot you're browsing
+ * animates (each live layer is a GPU canvas; five at once made the page lag on phones); the rest show still frames.
+ */
+const Preview = React.memo(PreviewImpl);
+function PreviewImpl({
   me,
   rp,
   bannerColor,
@@ -346,7 +348,9 @@ function Preview({
   title,
   effect,
   card,
+  slot,
 }: {
+  slot: CosmeticType;
   me: Me;
   rp: RewardProfile | null;
   bannerColor: string | null;
@@ -366,14 +370,14 @@ function Preview({
     <View>
       <View style={{ marginTop: card?.art.illo && w ? cardFrameOverhang(w) : 0 }}>
       <View onLayout={(e) => { setW(e.nativeEvent.layout.width); setH(e.nativeEvent.layout.height); }} style={{ borderRadius: 24, overflow: 'hidden', backgroundColor: D.card, borderWidth: 1, borderColor: D.bd }}>
-        <ProfileCover art={cover?.art} height={128} bannerColor={bannerColor} live />
+        <ProfileCover art={cover?.art} height={128} bannerColor={bannerColor} live={slot === 'profile_cover'} />
         <View style={{ paddingHorizontal: 16, paddingBottom: 18 }}>
           <View style={{ marginTop: -(AV / 2 + 10), alignSelf: 'flex-start', borderRadius: 999, backgroundColor: D.card, padding: 5 }}>
-            <AvatarWithFrame userId={me.id} name={me.name} size={AV} frame={frame?.art ?? null} live />
+            <AvatarWithFrame userId={me.id} name={me.name} size={AV} frame={frame?.art ?? null} live={slot === 'avatar_frame'} />
           </View>
           {banner?.art.illo ? (
             <View style={{ marginTop: 8 }}>
-              <PlateRow art={banner.art} live>
+              <PlateRow art={banner.art} live={slot === 'name_banner'}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '62%' }}>
                   <View style={{ flexShrink: 1 }}>
                     <DisplayName name={me.name} font={font?.art} textStyle={[{ fontSize: 22, lineHeight: 28, letterSpacing: -0.5, textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } }, weight(600)]} baseColor="#FFFFFF" live />
@@ -392,13 +396,13 @@ function Preview({
           <Text style={{ fontFamily: mono, fontSize: 12, color: D.sub, marginTop: 2 }}>@{me.username}</Text>
           {title ? <Text style={[type.footnote, weight(500), { color: D.tx, marginTop: 8 }]}>{title.name}</Text> : null}
         </View>
-        <ProfileEffect art={effect?.art} width={w} height={h || 260} />
+        <ProfileEffect art={effect?.art} width={w} height={h || 260} live={slot === 'profile_effect'} />
       </View>
-      <CardFrame art={card?.art} width={w} height={h} />
+      <CardFrame art={card?.art} width={w} height={h} live={slot === 'card_frame'} />
       </View>
       {card?.art.illo && w ? <View style={{ height: wrapFrameUnderhang(card.art.illo, w) }} /> : null}
       <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.5, color: D.faint, marginTop: 14, marginBottom: 6 }}>IN MEMBER LISTS AND CHAT</Text>
-      <MemberRow me={me} banner={banner} colour={colour} font={font} frame={frame} live />
+      <MemberRow me={me} banner={banner} colour={colour} font={font} frame={frame} live={slot === 'name_banner'} />
     </View>
   );
 }
@@ -459,7 +463,9 @@ function TileFrame({ width, height, trying, equipped, locked, onPress, children,
   );
 }
 
-function Tile({ item, width, trying, onPress, me }: { item: Cosmetic; width: number; trying: boolean; onPress: () => void; me: Me }) {
+const Tile = React.memo(TileImpl, (p, n) => p.item === n.item && p.width === n.width && p.trying === n.trying && p.onTry === n.onTry && p.me.id === n.me.id && p.me.name === n.me.name);
+function TileImpl({ item, width, trying, onTry, me }: { item: Cosmetic; width: number; trying: boolean; onTry: (x: Cosmetic) => void; me: Me }) {
+  const onPress = () => onTry(item);
   const r = RARITY[item.rarity];
   const moving = !!(item.art.illo || item.art.fx || item.art.animated);
   const footer = (

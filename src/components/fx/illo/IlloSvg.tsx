@@ -105,7 +105,11 @@ function draw(n: Node, key: string, ctx: Ctx): React.ReactNode {
   );
 }
 
-export function IlloSvg({ illo, width, height, colors = [] }: { illo: Illo; width: number; height: number; colors?: string[] }) {
+const NO_COLORS: string[] = [];
+const sameColors = (a?: string[], b?: string[]) => a === b || ((a ?? NO_COLORS).length === (b ?? NO_COLORS).length && (a ?? NO_COLORS).every((x, i) => x === (b ?? NO_COLORS)[i]));
+/** Static vector frame of an illustration. Memoized: lists of tiles re-render only the tile that changed. */
+export const IlloSvg = React.memo(IlloSvgImpl, (p, n) => p.illo === n.illo && p.width === n.width && p.height === n.height && sameColors(p.colors, n.colors));
+function IlloSvgImpl({ illo, width, height, colors = NO_COLORS }: { illo: Illo; width: number; height: number; colors?: string[] }) {
   const id = `il${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   if (width <= 0 || height <= 0) return null;
   const ctx: Ctx = { colors, id, defs: [], n: 0 };

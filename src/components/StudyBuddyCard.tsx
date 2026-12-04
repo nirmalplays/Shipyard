@@ -7,7 +7,7 @@ import { Pressable, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { haptic } from '../theme/haptics';
-import { mono, serifItalic, sig, weight } from '../theme/tokens';
+import { c, mono, serifItalic, sig, weight } from '../theme/tokens';
 import { Avatar, Icon } from './ui';
 
 const IW = 140;
@@ -55,13 +55,13 @@ export function StudyBuddyCard({ meId, meName, compact }: { meId: string; meName
       <Svg style={{ position: 'absolute' }} width="100%" height="100%">
         <Defs>
           <LinearGradient id="sbcard" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor="#0E0C2A" />
-            <Stop offset="0.55" stopColor="#1C1660" />
-            <Stop offset="1" stopColor="#3424B0" />
+            <Stop offset="0" stopColor={c.s1} />
+            <Stop offset="0.55" stopColor={c.s1} />
+            <Stop offset="1" stopColor="#2A1F55" />
           </LinearGradient>
           <RadialGradient id="sbglow" cx="82%" cy="50%" r="45%">
-            <Stop offset="0" stopColor={sig.lime} stopOpacity="0.28" />
-            <Stop offset="1" stopColor={sig.lime} stopOpacity="0" />
+            <Stop offset="0" stopColor={c.ac} stopOpacity="0.28" />
+            <Stop offset="1" stopColor={c.ac} stopOpacity="0" />
           </RadialGradient>
         </Defs>
         <Rect width="100%" height="100%" fill="url(#sbcard)" />
@@ -70,40 +70,40 @@ export function StudyBuddyCard({ meId, meName, compact }: { meId: string; meName
       <View style={{ flexDirection: 'row', alignItems: 'center', padding: 18, gap: 6 }}>
         <View style={{ flex: 1, gap: 7 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 7, backgroundColor: sig.lime }}>
-              <Text style={[{ fontFamily: mono, fontSize: 10, letterSpacing: 1, color: '#0B0A12' }, weight(600)]}>NEW</Text>
+            <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 7, backgroundColor: c.ac }}>
+              <Text style={[{ fontFamily: mono, fontSize: 10, letterSpacing: 1, color: '#FFFFFF' }, weight(600)]}>NEW</Text>
             </View>
             <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.2, color: 'rgba(255,255,255,0.8)' }}>PICKS EVERY MONDAY</Text>
           </View>
           <Text style={[{ fontSize: 26, lineHeight: 30, letterSpacing: -0.8, color: '#FFFFFF' }, weight(500)]}>
-            Find your <Text style={[serifItalic, { fontSize: 31, color: sig.lime }]}>study buddy.</Text>
+            Find your <Text style={[serifItalic, { fontSize: 31, color: c.ac }]}>study buddy.</Text>
           </Text>
           <Text style={{ fontSize: 13, lineHeight: 18, color: 'rgba(255,255,255,0.78)' }}>{"Matched on what you study and when you're free."}</Text>
-          <View style={{ flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 6, marginTop: 4, height: 36, paddingHorizontal: 16, borderRadius: 18, backgroundColor: sig.lime }}>
-            <Text style={[{ fontSize: 14, color: '#0B0A12' }, weight(600)]}>Start matching</Text>
-            <Icon as={ArrowRight} size={15} color="#0B0A12" />
+          <View style={{ flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 6, marginTop: 4, height: 36, paddingHorizontal: 16, borderRadius: 18, backgroundColor: c.ac }}>
+            <Text style={[{ fontSize: 14, color: '#FFFFFF' }, weight(600)]}>Start matching</Text>
+            <Icon as={ArrowRight} size={15} color="#FFFFFF" />
           </View>
         </View>
         <View style={{ width: IW, height: IH }}>
           <Svg style={{ position: 'absolute' }} width={IW} height={IH}>
-            <Path d={ARC} stroke={sig.lime} strokeWidth={2} strokeDasharray="4 6" fill="none" opacity={0.75} strokeLinecap="round" />
+            <Path d={ARC} stroke={c.ac} strokeWidth={2} strokeDasharray="4 6" fill="none" opacity={0.75} strokeLinecap="round" />
             <Circle cx={18} cy={30} r={2.5} fill="#B9A8FF" opacity={0.8} />
-            <Circle cx={124} cy={104} r={3} fill={sig.lime} opacity={0.7} />
+            <Circle cx={124} cy={104} r={3} fill={c.ac} opacity={0.7} />
             <Circle cx={96} cy={118} r={2} fill="#FFFFFF" opacity={0.6} />
           </Svg>
-          <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: 12, height: 12, borderRadius: 6, backgroundColor: '#FFFFFF', shadowColor: sig.lime, shadowOpacity: 1, shadowRadius: 8 }, sparkStyle]} />
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: 12, height: 12, borderRadius: 6, backgroundColor: '#FFFFFF', shadowColor: c.ac, shadowOpacity: 1, shadowRadius: 8 }, sparkStyle]} />
           {/* the book */}
           <View style={{ position: 'absolute', left: IW / 2 - 24, top: IH / 2 - 18, width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
-            <Animated.View style={[{ position: 'absolute', width: 48, height: 48, borderRadius: 24, borderWidth: 2, borderColor: sig.lime }, ring]} />
-            <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: sig.lime, alignItems: 'center', justifyContent: 'center', shadowColor: sig.lime, shadowOpacity: 0.9, shadowRadius: 14 }}>
-              <Icon as={BookOpen} size={20} color="#0B0A12" />
+            <Animated.View style={[{ position: 'absolute', width: 48, height: 48, borderRadius: 24, borderWidth: 2, borderColor: c.ac }, ring]} />
+            <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: c.ac, alignItems: 'center', justifyContent: 'center', shadowColor: c.ac, shadowOpacity: 0.9, shadowRadius: 14 }}>
+              <Icon as={BookOpen} size={20} color="#FFFFFF" />
             </View>
           </View>
           <Animated.View style={[{ position: 'absolute', left: A.x - 24, top: A.y - 24, borderRadius: 26, borderWidth: 2.5, borderColor: '#FFFFFF' }, meBob]}>
             <Avatar name={meName} userId={meId} size={44} />
           </Animated.View>
-          <Animated.View style={[{ position: 'absolute', left: B.x - 24, top: B.y - 24, width: 48, height: 48, borderRadius: 24, borderWidth: 2.5, borderColor: sig.lime, borderStyle: 'dashed', backgroundColor: '#1D1748', alignItems: 'center', justifyContent: 'center' }, themBob]}>
-            <Text style={[serifItalic, { fontSize: 26, color: sig.lime }]}>?</Text>
+          <Animated.View style={[{ position: 'absolute', left: B.x - 24, top: B.y - 24, width: 48, height: 48, borderRadius: 24, borderWidth: 2.5, borderColor: c.ac, borderStyle: 'dashed', backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center' }, themBob]}>
+            <Text style={[serifItalic, { fontSize: 26, color: c.ac }]}>?</Text>
           </Animated.View>
         </View>
       </View>

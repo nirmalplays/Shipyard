@@ -2,7 +2,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { BarChart3, ChevronLeft, Code2, Ellipsis, FileText, Phone, Trophy, Video } from 'lucide-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { FlatList, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { KAV } from '../../components/KAV';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Composer, dayLabel, MessageItem, pickFile, REACTIONS, TAGS } from '../../components/chat';
@@ -13,7 +13,8 @@ import { Avatar, Button, Chip, Empty, Icon, Input, MonoLabel, Tile, useWide, Wra
 import { WinComposer } from '../../components/WinComposer';
 import { cloud } from '../../data/cloud';
 import { CallKind, placeCall } from '../../data/calls';
-import { unsendMessage } from '../../data/social';
+import * as Clipboard from 'expo-clipboard';
+import { editMessage, hideMessage, loadHiddenMessages, unsendMessage } from '../../data/social';
 import { useStore } from '../../data/store';
 import type { Message, MessageTag } from '../../data/types';
 import { haptic } from '../../theme/haptics';
@@ -59,12 +60,20 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
   const isPool = conv?.kind === 'pool';
   const hasTags = isPool || (conv && conv.kind !== 'dm' && conv.kind !== 'squad');
 
+  // Delete for me (server list) and unsent messages are left out of the thread.
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    if (mode === 'cloud') loadHiddenMessages().then((ids) => setHidden(new Set(ids))).catch(() => undefined);
+  }, [mode]);
+  const [editing, setEditing] = useState<Message | null>(null);
+  const [selAt, setSelAt] = useState(0);
+  const [editText, setEditText] = useState('');
   const messages = useMemo(
     () =>
       state.messages.filter(
-        (m) => m.conversationId === id && !m.parentId && !state.blocked.includes(m.senderId) && (filter === 'all' || m.tag === filter || (filter === 'win' && m.type === 'win')),
+        (m) => m.conversationId === id && !m.parentId && !m.deletedAt && !hidden.has(m.id) && !state.blocked.includes(m.senderId) && (filter === 'all' || m.tag === filter || (filter === 'win' && m.type === 'win')),
       ),
-    [state.messages, state.blocked, id, filter],
+    [state.messages, state.blocked, id, filter, hidden],
   );
   const rows = useMemo(() => {
     const out: Row[] = [];
@@ -263,7 +272,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
                 <View style={{ flex: 1, height: 0.5, backgroundColor: c.ac }} />
               </View>
             ) : (
-              <MessageItem m={item.m} prev={item.prev} onLongPress={setSelected} onOpenThread={setThread} onReply={(msg) => setReplyTo(msg)} />
+              <MessageItem m={item.m} prev={item.prev} onLongPress={(msg) => { setSelected(msg); setSelAt(Date.now()); }} onOpenThread={setThread} onReply={(msg) => setReplyTo(msg)} />
             )
           }
         />
@@ -317,65 +326,114 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
         )}
       </KAV>
 
-      {/* message actions */}
+      {/* message actions (Instagram-style): reactions on top, then actions */}
       <Sheet
-        visible={!!selected && sheet === null}
+        visible={!!selected && sheet === null && !editing}
         onClose={() => setSelected(null)}
         options={
           selected
-            ? [
-                { label: 'Reply', onPress: () => setReplyTo(selected) },
-                ...(isPool || conv.kind !== 'dm' ? [{ label: 'Reply in thread', onPress: () => setThread(selected) }] : []),
-                ...(selected.senderId === meId && mode === 'cloud' && !selected.deletedAt && selected.type !== 'system'
-                  ? [
-                      {
-                        label: 'Delete for everyone',
-                        destructive: true,
-                        onPress: () => unsendMessage(selected.id).catch((e) => flash(e instanceof Error ? e.message : String(e))),
-                      },
-                    ]
-                  : []),
-                ...(selected.senderId !== meId && state.users[selected.senderId]
-                  ? [
-                      { label: `View ${state.users[selected.senderId].username}`, onPress: () => router.push(`/profile/${selected.senderId}`) },
-                      ...(canModerate && mode === 'cloud'
-                        ? [
-                            {
-                              label: 'Time out for 10 minutes',
-                              destructive: true,
-                              onPress: () =>
-                                cloud.run('timeout', cloud.chatModAction(conv.id, 'timeout', selected.senderId, 10)).then((err) => flash(err ?? 'Timed out for 10 minutes.')),
-                            },
-                          ]
-                        : []),
-                      { label: 'Report message', destructive: true, onPress: () => setSheet('report') },
-                      {
-                        label: `Block ${state.users[selected.senderId].username}`,
-                        destructive: true,
-                        onPress: () => {
-                          actions.toggleBlock(selected.senderId);
-                          setSelected(null);
+            ? (() => {
+                const mine = selected.senderId === meId;
+                const live = mode === 'cloud' && !selected.deletedAt && selected.type !== 'system';
+                const canEdit = mine && live && selected.type === 'text' && !selected.media && selAt - selected.createdAt < 15 * 60 * 1000;
+                const other = state.users[selected.senderId];
+                return [
+                  { label: 'Reply', onPress: () => setReplyTo(selected) },
+                  ...(selected.body && !selected.media
+                    ? [{ label: 'Copy', onPress: () => { Clipboard.setStringAsync(selected.body).catch(() => undefined); flash('Copied'); } }]
+                    : []),
+                  ...(canEdit ? [{ label: 'Edit', onPress: () => { setEditing(selected); setEditText(selected.body); } }] : []),
+                  ...(isPool || conv.kind !== 'dm' ? [{ label: 'Reply in thread', onPress: () => setThread(selected) }] : []),
+                  ...(mine && live
+                    ? [{ label: 'Unsend', destructive: true, onPress: () => unsendMessage(selected.id).catch((e) => flash(e instanceof Error ? e.message : String(e))) }]
+                    : []),
+                  ...(mode === 'cloud'
+                    ? [
+                        {
+                          label: 'Delete for me',
+                          destructive: true,
+                          onPress: () => {
+                            const mid = selected.id;
+                            setHidden((h) => new Set(h).add(mid));
+                            hideMessage(mid).catch((e) => flash(e instanceof Error ? e.message : String(e)));
+                          },
                         },
-                      },
-                    ]
-                  : []),
-              ]
+                      ]
+                    : []),
+                  ...(!mine && other
+                    ? [
+                        { label: `View ${other.username}`, onPress: () => router.push(`/profile/${selected.senderId}`) },
+                        ...(canModerate && mode === 'cloud'
+                          ? [
+                              {
+                                label: 'Time out for 10 minutes',
+                                destructive: true,
+                                onPress: () => cloud.run('timeout', cloud.chatModAction(conv.id, 'timeout', selected.senderId, 10)).then((err) => flash(err ?? 'Timed out for 10 minutes.')),
+                              },
+                            ]
+                          : []),
+                        { label: 'Report message', destructive: true, onPress: () => setSheet('report') },
+                        { label: `Block ${other.username}`, destructive: true, onPress: () => { actions.toggleBlock(selected.senderId); setSelected(null); } },
+                      ]
+                    : []),
+                ];
+              })()
             : []
         }
       >
-        <Wrap>
-          {REACTIONS.filter((r) => r !== 'cheer').map((r) => (
-            <Chip
-              key={r}
-              label={r}
-              onPress={() => {
-                if (selected) actions.reactMessage(selected.id, r);
-                setSelected(null);
-              }}
-            />
-          ))}
-        </Wrap>
+        {selected && !selected.deletedAt ? (
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 6, paddingVertical: 6, borderRadius: 28, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd }}>
+            {[...REACTIONS, ...(conv.kind !== 'dm' && selected.senderId !== meId ? ['helpful'] : [])].map((r) => {
+              const on = (selected.reactions[r] ?? []).includes(meId);
+              return (
+                <Pressable
+                  key={r}
+                  accessibilityRole="button"
+                  accessibilityLabel={r === 'helpful' ? 'Mark helpful' : `React ${r}`}
+                  onPress={() => {
+                    haptic('tick');
+                    // One emoji per person (Instagram): switching removes the previous one. Helpful is separate.
+                    if (r !== 'helpful') {
+                      for (const k of REACTIONS) if (k !== r && (selected.reactions[k] ?? []).includes(meId)) actions.reactMessage(selected.id, k);
+                    }
+                    actions.reactMessage(selected.id, r);
+                    setSelected(null);
+                  }}
+                  style={{ minWidth: 40, height: 40, paddingHorizontal: r === 'helpful' ? 10 : 0, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.s2 : 'transparent' }}
+                >
+                  <Text style={{ fontSize: r === 'helpful' ? 13 : 24, color: c.tx }}>{r === 'helpful' ? '✅ Helpful' : r}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
         <View style={{ height: 8 }} />
+      </Sheet>
+
+      {/* edit a message */}
+      <Sheet visible={!!editing} onClose={() => setEditing(null)} title="Edit message">
+        <TextInput
+          value={editText}
+          onChangeText={setEditText}
+          autoFocus
+          multiline
+          maxLength={4000}
+          accessibilityLabel="Edited message"
+          style={[type.body, { minHeight: 48, maxHeight: 160, borderRadius: 16, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd, paddingHorizontal: 14, paddingVertical: 12, color: c.tx }]}
+        />
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+          <Button title="Cancel" variant="secondary" style={{ flex: 1 }} onPress={() => setEditing(null)} />
+          <Button
+            title="Save"
+            style={{ flex: 1 }}
+            disabled={!editText.trim() || editText.trim() === editing?.body}
+            onPress={() => {
+              const m = editing;
+              setEditing(null);
+              if (m) editMessage(m.id, editText.trim()).catch((e) => flash(e instanceof Error ? e.message : String(e)));
+            }}
+          />
+        </View>
       </Sheet>
 
       <Sheet visible={sheet === 'menu'} onClose={() => setSheet(null)} title={title} options={menu} />

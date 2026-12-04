@@ -97,6 +97,7 @@ export function mapMessage(r: Row): Message {
     replyCount: r.reply_count ?? 0,
     media: r.media ?? undefined,
     deletedAt: r.deleted_at ? t(r.deleted_at) : undefined,
+    editedAt: r.edited_at ? t(r.edited_at) : undefined,
   };
 }
 
@@ -422,6 +423,7 @@ export const cloud = {
   reactPost: (post: string, r: string) => supabase.rpc('toggle_post_reaction', { post, r }),
   comment: (id: string, postId: string, uid: string, body: string) =>
     supabase.from('comments').insert({ id, post_id: postId, author_id: uid, body }),
+  deleteComment: (id: string) => supabase.from('comments').delete().eq('id', id).select('id'),
   postWin: (w: Win) => supabase.from('wins').insert({ id: w.id, user_id: w.userId, type: w.type, text: w.text }),
   cheerWin: (win: string) => supabase.rpc('toggle_win_cheer', { win }),
   follow: (me: string, other: string, on: boolean) =>

@@ -926,6 +926,18 @@ function useStoreValue() {
           });
         }
       },
+      /** Deletes a comment: its author, the post's author or an admin. */
+      deleteComment(postId: string, commentId: string) {
+        const before = stateRef.current?.posts.find((p) => p.id === postId)?.comments;
+        update((s) => ({ ...s, posts: s.posts.map((p) => (p.id === postId ? { ...p, comments: p.comments.filter((x) => x.id !== commentId) } : p)) }));
+        if (isCloud()) {
+          cloud.deleteComment(commentId).then(({ data, error }) => {
+            if (!error && data?.length) return;
+            if (before) update((s) => ({ ...s, posts: s.posts.map((p) => (p.id === postId ? { ...p, comments: before } : p)) }));
+            showToast(error?.message ?? "You can't delete that comment.");
+          });
+        }
+      },
       follow(userId: string) {
         const on = !stateRef.current?.users[meId]?.following.includes(userId);
         update((s) => ({

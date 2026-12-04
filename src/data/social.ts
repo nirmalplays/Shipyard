@@ -88,6 +88,13 @@ export async function uploadPostMedia(uid: string, files: Picked[]): Promise<Pos
 export const editPost = (id: string, title: string | undefined, body: string) => rpc<void>('edit_post', { p_id: id, p_title: title ?? null, p_body: body });
 export const deletePost = (id: string) => rpc<void>('delete_post', { p_id: id });
 export const unsendMessage = (id: string) => rpc<void>('unsend_message', { p_id: id });
+export const editMessage = (id: string, body: string) => rpc<void>('edit_message', { p_id: id, p_body: body });
+/** Delete for me: hides the message only for the signed-in member. */
+export const hideMessage = (id: string) => rpc<void>('hide_message', { p_id: id });
+export async function loadHiddenMessages(): Promise<string[]> {
+  const { data } = await supabase.from('message_hidden').select('message_id');
+  return (data ?? []).map((r: { message_id: string }) => r.message_id);
+}
 
 // ---------------------------------------------------------------- stories
 export interface Story {

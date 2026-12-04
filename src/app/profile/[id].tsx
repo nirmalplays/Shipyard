@@ -308,12 +308,29 @@ export default function Profile() {
     </View>
   );
 
+  // Shortcut tiles: one even row (icon over label) instead of pills wrapping onto a ragged second line.
+  const shortcuts = [
+    { label: 'Badges', icon: Award, go: () => router.push(isMe ? '/badges' : `/badges?user=${u.id}`) },
+    { label: 'Leaderboard', icon: Trophy, go: () => router.push('/leaderboard') },
+    ...(isMe ? [{ label: 'Customize', icon: Palette, go: () => router.push('/customize') }] : []),
+    { label: isMe ? 'Career' : 'Resume', icon: BriefcaseBusiness, go: () => router.push(isMe ? '/career' : { pathname: '/career/resume', params: { u: u.username } }) },
+  ];
   const links = (
-    <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, marginHorizontal: 16, flexWrap: 'wrap' }}>
-      <Button title="Badges" small variant="secondary" icon={Award} onPress={() => router.push(isMe ? '/badges' : `/badges?user=${u.id}`)} />
-      <Button title="Leaderboard" small variant="secondary" icon={Trophy} onPress={() => router.push('/leaderboard')} />
-      {isMe ? <Button title="Customize" small variant="secondary" icon={Palette} onPress={() => router.push('/customize')} /> : null}
-      <Button title={isMe ? 'Career' : 'Resume'} small variant="secondary" icon={BriefcaseBusiness} onPress={() => router.push(isMe ? '/career' : { pathname: '/career/resume', params: { u: u.username } })} />
+    <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, marginHorizontal: 16 }}>
+      {shortcuts.map((x) => (
+        <Pressable
+          key={x.label}
+          onPress={x.go}
+          accessibilityRole="button"
+          accessibilityLabel={x.label}
+          style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 12, borderRadius: 16, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd, opacity: pressed ? 0.7 : 1 })}
+        >
+          <Icon as={x.icon} size={20} color={c.tx} />
+          <Text style={[type.caption, weight(500), { color: c.tx }]} numberOfLines={1}>
+            {x.label}
+          </Text>
+        </Pressable>
+      ))}
     </View>
   );
 

@@ -45,11 +45,11 @@ import {
   type StudyToday,
 } from '../data/studyBuddy';
 import { haptic } from '../theme/haptics';
-import { mono, serifItalic, sig, type, weight } from '../theme/tokens';
+import { c, mono, serifItalic, sig, type, weight } from '../theme/tokens';
 
-const BG = '#0D0B1A';
-const INK = '#F5F3FF';
-const SUB = '#A9A4C7';
+const BG = c.bg;
+const INK = c.tx;
+const SUB = c.sub;
 const CARD_COLS: [string, string][] = [
   ['#5B3DF5', '#2A1C8F'],
   ['#0E8F74', '#06483B'],
@@ -200,10 +200,10 @@ export default function StudyBuddy() {
         ) : (
           <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 60 }}>
             <Animated.View entering={FadeInDown.duration(420)} style={{ marginTop: 4 }}>
-              <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.5, color: sig.lime }}>{locked ? 'PAIRED THIS WEEK' : 'NEW SUGGESTIONS EVERY DAY'}</Text>
+              <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.5, color: c.ac }}>{locked ? 'PAIRED THIS WEEK' : 'NEW SUGGESTIONS EVERY DAY'}</Text>
               <Text style={{ fontSize: 34, lineHeight: 40, letterSpacing: -1.3, color: INK, marginTop: 6, ...weight(400) }}>
                 {locked ? 'You have a ' : 'Pick your '}
-                <Text style={[serifItalic, { fontSize: 40, color: sig.lime }]}>study buddy.</Text>
+                <Text style={[serifItalic, { fontSize: 40, color: c.ac }]}>study buddy.</Text>
               </Text>
               <Text style={[type.callout, { color: SUB, marginTop: 6 }]}>
                 {locked
@@ -279,8 +279,8 @@ function Backdrop() {
     <Svg style={{ position: 'absolute', left: 0, top: 0 }} width="100%" height="100%">
       <Defs>
         <RadialGradient id="sbglow" cx="50%" cy="22%" r="70%">
-          <Stop offset="0" stopColor="#3B2A9E" stopOpacity="0.85" />
-          <Stop offset="0.55" stopColor="#1A1440" stopOpacity="0.6" />
+          <Stop offset="0" stopColor={c.ac} stopOpacity="0.22" />
+          <Stop offset="0.55" stopColor={c.bg} stopOpacity="0" />
           <Stop offset="1" stopColor={BG} stopOpacity="0" />
         </RadialGradient>
       </Defs>
@@ -327,12 +327,12 @@ function Chip({ label, on, onPress, small }: { label: string; on?: boolean; onPr
         height: small ? 28 : 36,
         borderRadius: 18,
         justifyContent: 'center',
-        backgroundColor: on ? sig.lime : 'rgba(255,255,255,0.08)',
+        backgroundColor: on ? c.ac : 'rgba(255,255,255,0.08)',
         borderWidth: 1,
-        borderColor: on ? sig.lime : 'rgba(255,255,255,0.14)',
+        borderColor: on ? c.ac : 'rgba(255,255,255,0.14)',
       }}
     >
-      <Text style={[small ? type.caption : type.callout, weight(500), { color: on ? '#0B0A12' : INK }]}>{label}</Text>
+      <Text style={[small ? type.caption : type.callout, weight(500), { color: on ? '#FFFFFF' : INK }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -381,7 +381,7 @@ function Setup({ initial, first, onSaved, onCancel }: { initial: StudyPrefs; fir
             <Animated.View entering={FadeIn.duration(500)}>
               <MonoLabel color={SUB}>STUDY BUDDY · NEW EVERY WEEK</MonoLabel>
               <Text style={{ fontSize: 38, lineHeight: 42, letterSpacing: -1.4, color: INK, marginTop: 8, ...weight(400) }}>
-                Study with <Text style={[serifItalic, { fontSize: 44, color: sig.lime }]}>someone.</Text>
+                Study with <Text style={[serifItalic, { fontSize: 44, color: c.ac }]}>someone.</Text>
               </Text>
               <Text style={[type.body, { color: SUB, marginTop: 8 }]}>
                 {"Tell us what you're learning. Every Monday you get a few people studying the same thing at the same times. Both tap Study together and you're buddies."}
@@ -451,9 +451,9 @@ function Setup({ initial, first, onSaved, onCancel }: { initial: StudyPrefs; fir
             disabled={!ready || busy}
             onPress={save}
             accessibilityRole="button"
-            style={{ height: 54, borderRadius: 27, backgroundColor: ready ? sig.lime : 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}
+            style={{ height: 54, borderRadius: 27, backgroundColor: ready ? c.ac : 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}
           >
-            <Text style={[{ fontSize: 16, color: ready ? '#0B0A12' : SUB }, weight(600)]}>{busy ? 'Saving…' : first ? 'Find my study buddy' : 'Save'}</Text>
+            <Text style={[{ fontSize: 16, color: ready ? '#FFFFFF' : SUB }, weight(600)]}>{busy ? 'Saving…' : first ? 'Find my study buddy' : 'Save'}</Text>
           </Pressable>
         </View>
       </SafeAreaView>
@@ -530,21 +530,21 @@ function Scanner({ me, picks, goal, pool, onDone }: { me: { id: string; name: st
   return (
     <View style={{ flex: 1 }}>
       <View style={{ alignItems: 'center', paddingHorizontal: 20, marginTop: 4 }}>
-        <Animated.Text key={`l${locked}`} entering={FadeIn.duration(300)} style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.5, color: locked ? sig.lime : SUB }}>
+        <Animated.Text key={`l${locked}`} entering={FadeIn.duration(300)} style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.5, color: locked ? c.ac : SUB }}>
           {locked ? 'PICKED FOR WHAT YOU STUDY' : 'LOOKING FOR YOUR PEOPLE'}
         </Animated.Text>
         <Animated.View key={`t${locked}`} entering={locked ? FadeInDown.duration(380).springify().damping(14) : FadeIn.duration(300)}>
           <Text style={{ marginTop: 8, fontSize: 34, lineHeight: 40, letterSpacing: -1.3, color: INK, textAlign: 'center', ...weight(400) }}>
             {locked ? (
               <>
-                <Text style={[serifItalic, { fontSize: 42, color: sig.lime }]}>
+                <Text style={[serifItalic, { fontSize: 42, color: c.ac }]}>
                   {picks.length} {picks.length === 1 ? 'person' : 'people'}
                 </Text>{' '}
                 for you today.
               </>
             ) : (
               <>
-                Finding your <Text style={[serifItalic, { fontSize: 42, color: sig.lime }]}>study buddy.</Text>
+                Finding your <Text style={[serifItalic, { fontSize: 42, color: c.ac }]}>study buddy.</Text>
               </>
             )}
           </Text>
@@ -573,9 +573,9 @@ function Scanner({ me, picks, goal, pool, onDone }: { me: { id: string; name: st
               {Array.from({ length: 14 }, (_, i) => {
                 const a1 = (-i * 4 * Math.PI) / 180;
                 const a0 = a1 - (4.4 * Math.PI) / 180;
-                return <Path key={i} d={wedge(C, C, S * 0.47, a0, a1)} fill={sig.lime} opacity={0.3 * (1 - i / 14) ** 1.6} />;
+                return <Path key={i} d={wedge(C, C, S * 0.47, a0, a1)} fill={c.ac} opacity={0.3 * (1 - i / 14) ** 1.6} />;
               })}
-              <Line x1={C} y1={C} x2={C + S * 0.47} y2={C} stroke={sig.lime} strokeWidth={2.5} strokeLinecap="round" />
+              <Line x1={C} y1={C} x2={C + S * 0.47} y2={C} stroke={c.ac} strokeWidth={2.5} strokeLinecap="round" />
             </Svg>
           </Animated.View>
           {!reduced && !locked ? [0, 1].map((i) => <Pulse key={i} size={S * 0.9} delay={i * 1100} reduced={reduced} />) : null}
@@ -608,13 +608,13 @@ function Scanner({ me, picks, goal, pool, onDone }: { me: { id: string; name: st
               <Animated.View entering={FadeIn.duration(260)} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0 }}>
                 <Svg width={S} height={S}>
                   {top3.map((p, i) => (
-                    <Line key={p.id} x1={C} y1={C} x2={C + Math.cos(LOCK[i]) * lockR} y2={C + Math.sin(LOCK[i]) * lockR} stroke={sig.lime} strokeWidth={2} strokeDasharray="5 6" opacity={0.85} />
+                    <Line key={p.id} x1={C} y1={C} x2={C + Math.cos(LOCK[i]) * lockR} y2={C + Math.sin(LOCK[i]) * lockR} stroke={c.ac} strokeWidth={2} strokeDasharray="5 6" opacity={0.85} />
                   ))}
                 </Svg>
               </Animated.View>
               {reduced ? null : (
                 <>
-                  <Shock size={S * 0.95} delay={0} color={sig.lime} />
+                  <Shock size={S * 0.95} delay={0} color={c.ac} />
                   <Shock size={S * 0.95} delay={170} color="#B9A8FF" />
                 </>
               )}
@@ -627,7 +627,7 @@ function Scanner({ me, picks, goal, pool, onDone }: { me: { id: string; name: st
           {chips.map((t, i) => (
             <TopicPop key={t} label={t} x={S * CHIP_AT[i][0]} y={S * CHIP_AT[i][1]} delay={reduced ? 0 : 250 + i * 420} gone={locked} />
           ))}
-          <Animated.View style={[{ position: 'absolute', left: C - 48, top: C - 48, width: 96, height: 96, borderRadius: 48, padding: 4, backgroundColor: sig.lime, shadowColor: sig.lime, shadowOpacity: 0.9, shadowRadius: 26 }, coreStyle]}>
+          <Animated.View style={[{ position: 'absolute', left: C - 48, top: C - 48, width: 96, height: 96, borderRadius: 48, padding: 4, backgroundColor: c.ac, shadowColor: c.ac, shadowOpacity: 0.9, shadowRadius: 26 }, coreStyle]}>
             <Avatar name={me.name} userId={me.id} size={88} />
           </Animated.View>
         </View>
@@ -639,12 +639,12 @@ function Scanner({ me, picks, goal, pool, onDone }: { me: { id: string; name: st
           const active = step === i;
           return (
             <View key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? sig.lime : 'transparent', borderWidth: done ? 0 : 1.5, borderColor: active ? sig.lime : 'rgba(255,255,255,0.25)' }}>
-                {done ? <Icon as={Check} size={14} color="#0B0A12" /> : active ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: sig.lime }} /> : null}
+              <View style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? c.ac : 'transparent', borderWidth: done ? 0 : 1.5, borderColor: active ? c.ac : 'rgba(255,255,255,0.25)' }}>
+                {done ? <Icon as={Check} size={14} color="#FFFFFF" /> : active ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.ac }} /> : null}
               </View>
               <Text style={[type.callout, weight(done || active ? 500 : 400), { color: done ? INK : active ? INK : SUB, flex: 1 }]}>{s}</Text>
               {done ? (
-                <Animated.Text entering={FadeIn.duration(250)} style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1, color: sig.lime }}>
+                <Animated.Text entering={FadeIn.duration(250)} style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1, color: c.ac }}>
                   {i === 0 ? goalLabel(goal).split(' ')[0].toUpperCase() : i === 1 ? `${chips.length} TOPICS` : `${picks.length} PEOPLE`}
                 </Animated.Text>
               ) : null}
@@ -652,7 +652,7 @@ function Scanner({ me, picks, goal, pool, onDone }: { me: { id: string; name: st
           );
         })}
         <View style={{ height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.1)', overflow: 'hidden', marginTop: 2 }}>
-          <Animated.View style={[{ height: 4, borderRadius: 2, backgroundColor: sig.lime }, progStyle]} />
+          <Animated.View style={[{ height: 4, borderRadius: 2, backgroundColor: c.ac }, progStyle]} />
         </View>
         <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.1, color: SUB }}>
           {locked ? `${Math.max(pool, picks.length)} SUGGESTIONS · NEW ONES TOMORROW` : 'MATCHING ON TOPICS, FREE TIMES AND LEVEL'}
@@ -672,7 +672,7 @@ function Pulse({ size, delay, reduced }: { size: number; delay: number; reduced:
     if (!reduced) t.value = withDelay(delay, withRepeat(withTiming(1, { duration: 2200, easing: Easing.out(Easing.quad) }), -1));
   }, [delay, reduced, t]);
   const st = useAnimatedStyle(() => ({ opacity: 0.45 * (1 - t.value), transform: [{ scale: 0.2 + t.value * 0.9 }] }));
-  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: '50%', top: '50%', width: size, height: size, marginLeft: -size / 2, marginTop: -size / 2, borderRadius: size, borderWidth: 1.5, borderColor: sig.lime }, st]} />;
+  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: '50%', top: '50%', width: size, height: size, marginLeft: -size / 2, marginTop: -size / 2, borderRadius: size, borderWidth: 1.5, borderColor: c.ac }, st]} />;
 }
 /** One-shot ring that blasts out from the centre. */
 function Shock({ size, delay, color }: { size: number; delay: number; color: string }) {
@@ -693,10 +693,10 @@ function LockedPick({ p, x, y, delay }: { p: StudyPick; x: number; y: number; de
   const st = useAnimatedStyle(() => ({ opacity: Math.min(1, t.value * 1.6), transform: [{ scale: 0.3 + 0.7 * t.value }] }));
   return (
     <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: x - 50, top: y - 32, width: 100, alignItems: 'center' }, st]}>
-      <View style={{ borderRadius: 34, borderWidth: 3, borderColor: sig.lime, shadowColor: sig.lime, shadowOpacity: 0.8, shadowRadius: 14 }}>
+      <View style={{ borderRadius: 34, borderWidth: 3, borderColor: c.ac, shadowColor: c.ac, shadowOpacity: 0.8, shadowRadius: 14 }}>
         <Avatar name={p.name} userId={p.id} size={58} />
-        <View style={{ position: 'absolute', right: -4, bottom: -2, width: 22, height: 22, borderRadius: 11, backgroundColor: sig.lime, borderWidth: 2, borderColor: BG, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon as={Check} size={12} color="#0B0A12" />
+        <View style={{ position: 'absolute', right: -4, bottom: -2, width: 22, height: 22, borderRadius: 11, backgroundColor: c.ac, borderWidth: 2, borderColor: BG, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon as={Check} size={12} color="#FFFFFF" />
         </View>
       </View>
       <View style={{ marginTop: 6, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 9, backgroundColor: 'rgba(8,6,20,0.85)', borderWidth: 1, borderColor: 'rgba(200,255,77,0.45)' }}>
@@ -715,8 +715,8 @@ function TopicPop({ label, x, y, delay, gone }: { label: string; x: number; y: n
   const st = useAnimatedStyle(() => ({ opacity: Math.min(1, t.value), transform: [{ translateY: -5 * bob.value }, { scale: 0.5 + 0.5 * t.value }] }));
   return (
     <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: x - 60, top: y - 15, width: 120, alignItems: 'center' }, st]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, height: 30, borderRadius: 15, backgroundColor: '#1D1748', borderWidth: 1.5, borderColor: sig.lime, shadowColor: sig.lime, shadowOpacity: 0.45, shadowRadius: 10 }}>
-        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: sig.lime }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, height: 30, borderRadius: 15, backgroundColor: c.s2, borderWidth: 1.5, borderColor: c.ac, shadowColor: c.ac, shadowOpacity: 0.45, shadowRadius: 10 }}>
+        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.ac }} />
         <Text style={[type.caption, weight(600), { color: '#FFFFFF' }]} numberOfLines={1}>
           {label}
         </Text>
@@ -736,8 +736,8 @@ function SectionHead({ label, right, lime }: { label: string; right?: string; li
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        {lime ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: sig.lime }} /> : null}
-        <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.4, color: lime ? sig.lime : SUB }}>{label}</Text>
+        {lime ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.ac }} /> : null}
+        <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.4, color: lime ? c.ac : SUB }}>{label}</Text>
       </View>
       {right ? <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1, color: SUB }}>{right.toUpperCase()}</Text> : null}
     </View>
@@ -746,12 +746,12 @@ function SectionHead({ label, right, lime }: { label: string; right?: string; li
 function SetupNudge({ onPress }: { onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" style={{ marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, padding: 14, backgroundColor: 'rgba(200,255,77,0.1)', borderWidth: 1, borderColor: 'rgba(200,255,77,0.4)' }}>
-      <Icon as={Sparkles} size={20} color={sig.lime} />
+      <Icon as={Sparkles} size={20} color={c.ac} />
       <View style={{ flex: 1 }}>
         <Text style={[type.bodyMedium, { color: INK }]}>Get better suggestions</Text>
         <Text style={[type.footnote, { color: SUB }]}>Add what you study and when you are free. Takes 20 seconds.</Text>
       </View>
-      <Icon as={ChevronRight} size={18} color={sig.lime} />
+      <Icon as={ChevronRight} size={18} color={c.ac} />
     </Pressable>
   );
 }
@@ -767,8 +767,8 @@ function HowItWorks() {
       <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.4, color: SUB }}>HOW IT WORKS</Text>
       {rows.map(([icon, text]) => (
         <View key={text} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-          <Icon as={icon} size={16} color={sig.lime} />
-          <Text style={[type.footnote, { color: '#D6D1F2', flex: 1 }]}>{text}</Text>
+          <Icon as={icon} size={16} color={c.ac} />
+          <Text style={[type.footnote, { color: c.sub, flex: 1 }]}>{text}</Text>
         </View>
       ))}
       <Text style={[type.caption, { color: SUB }]}>Study Buddy is for studying. Anything creepy gets you removed. Report from any profile or chat.</Text>
@@ -789,7 +789,7 @@ function PersonCard({ p, i, busy, locked, noneLeft, onChoose, onDecline }: { p: 
   const fit = Math.max(1, Math.min(5, Math.round((p.chose_me ? p.score - 20 : p.score) / 4) + 1));
   return (
     <Animated.View entering={FadeInDown.delay(80 * i).duration(420).springify().damping(16)} style={[{ borderRadius: 26, backgroundColor: c2, shadowColor: c1, shadowOpacity: 0.45, shadowRadius: 22, shadowOffset: { width: 0, height: 10 }, elevation: 8 }, popStyle]}>
-      <View style={{ borderRadius: 26, overflow: 'hidden', borderWidth: p.chose_me ? 2 : 1, borderColor: p.chose_me ? sig.lime : 'rgba(255,255,255,0.16)' }}>
+      <View style={{ borderRadius: 26, overflow: 'hidden', borderWidth: p.chose_me ? 2 : 1, borderColor: p.chose_me ? c.ac : 'rgba(255,255,255,0.16)' }}>
         <Svg style={{ position: 'absolute' }} width="100%" height="100%">
           <Defs>
             <LinearGradient id={`pc${gid}`} x1="0" y1="0" x2="0.5" y2="1">
@@ -809,9 +809,9 @@ function PersonCard({ p, i, busy, locked, noneLeft, onChoose, onDecline }: { p: 
         </Text>
         <View style={{ padding: 18, gap: 12 }}>
           {p.chose_me ? (
-            <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: 26, borderRadius: 13, backgroundColor: sig.lime }}>
-              <Icon as={Heart} size={13} color="#0B0A12" fill="#0B0A12" />
-              <Text style={[{ fontFamily: mono, fontSize: 10, letterSpacing: 1, color: '#0B0A12' }, weight(600)]}>{first.toUpperCase()} CHOSE YOU</Text>
+            <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: 26, borderRadius: 13, backgroundColor: c.ac }}>
+              <Icon as={Heart} size={13} color="#FFFFFF" fill="#FFFFFF" />
+              <Text style={[{ fontFamily: mono, fontSize: 10, letterSpacing: 1, color: '#FFFFFF' }, weight(600)]}>{first.toUpperCase()} CHOSE YOU</Text>
             </View>
           ) : null}
           <Pressable onPress={() => !p.id.startsWith('sample_') && router.push(`/profile/${p.id}`)} accessibilityRole="button" accessibilityLabel={`Open ${p.name}'s profile`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -854,13 +854,13 @@ function PersonCard({ p, i, busy, locked, noneLeft, onChoose, onDecline }: { p: 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
             <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.2, color: 'rgba(255,255,255,0.75)', marginRight: 3 }}>STUDY FIT</Text>
             {[0, 1, 2, 3, 4].map((k) => (
-              <View key={k} style={{ flex: 1, maxWidth: 24, height: 6, borderRadius: 3, backgroundColor: k < fit ? sig.lime : 'rgba(255,255,255,0.22)' }} />
+              <View key={k} style={{ flex: 1, maxWidth: 24, height: 6, borderRadius: 3, backgroundColor: k < fit ? c.ac : 'rgba(255,255,255,0.22)' }} />
             ))}
           </View>
 
           {p.i_chose ? (
             <Animated.View entering={FadeIn.duration(250)} style={{ height: 50, borderRadius: 25, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.25)', borderWidth: 1, borderColor: 'rgba(200,255,77,0.5)' }}>
-              <Icon as={Check} size={17} color={sig.lime} />
+              <Icon as={Check} size={17} color={c.ac} />
               <Text style={[type.callout, weight(600), { color: INK }]}>Chosen · waiting for {first}</Text>
             </Animated.View>
           ) : (
@@ -869,10 +869,10 @@ function PersonCard({ p, i, busy, locked, noneLeft, onChoose, onDecline }: { p: 
                 onPress={press}
                 disabled={busy || locked || (noneLeft && !p.chose_me)}
                 accessibilityRole="button"
-                style={{ flex: 1, height: 50, borderRadius: 25, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: locked || (noneLeft && !p.chose_me) ? 'rgba(255,255,255,0.14)' : sig.lime, opacity: busy ? 0.7 : 1 }}
+                style={{ flex: 1, height: 50, borderRadius: 25, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: locked || (noneLeft && !p.chose_me) ? 'rgba(255,255,255,0.14)' : c.ac, opacity: busy ? 0.7 : 1 }}
               >
-                <Icon as={p.chose_me ? Heart : BookOpen} size={18} color={locked || (noneLeft && !p.chose_me) ? SUB : '#0B0A12'} />
-                <Text style={[{ fontSize: 15, color: locked || (noneLeft && !p.chose_me) ? SUB : '#0B0A12' }, weight(600)]}>
+                <Icon as={p.chose_me ? Heart : BookOpen} size={18} color={locked || (noneLeft && !p.chose_me) ? SUB : '#FFFFFF'} />
+                <Text style={[{ fontSize: 15, color: locked || (noneLeft && !p.chose_me) ? SUB : '#FFFFFF' }, weight(600)]}>
                   {busy ? 'Sending…' : p.chose_me ? `Choose ${first} back` : noneLeft ? 'No choices left today' : `Choose ${first}`}
                 </Text>
               </Pressable>
@@ -890,8 +890,8 @@ function PersonCard({ p, i, busy, locked, noneLeft, onChoose, onDecline }: { p: 
 }
 function Pill({ label, primary, onPress }: { label: string; primary?: boolean; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={{ height: 40, paddingHorizontal: 16, borderRadius: 20, justifyContent: 'center', backgroundColor: primary ? sig.lime : 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: primary ? sig.lime : 'rgba(255,255,255,0.2)' }}>
-      <Text style={[type.callout, weight(600), { color: primary ? '#0B0A12' : INK }]}>{label}</Text>
+    <Pressable onPress={onPress} accessibilityRole="button" style={{ height: 40, paddingHorizontal: 16, borderRadius: 20, justifyContent: 'center', backgroundColor: primary ? c.ac : 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: primary ? c.ac : 'rgba(255,255,255,0.2)' }}>
+      <Text style={[type.callout, weight(600), { color: primary ? '#FFFFFF' : INK }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -899,15 +899,15 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 function Badge({ text, lime }: { text: string; lime?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: lime ? 'rgba(200,255,77,0.2)' : 'rgba(0,0,0,0.24)', borderWidth: 1, borderColor: lime ? 'rgba(200,255,77,0.7)' : 'rgba(255,255,255,0.18)' }}>
-      {lime ? <Icon as={Check} size={11} color={sig.lime} /> : null}
-      <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 0.8, color: lime ? sig.lime : '#FFFFFF' }}>{text.toUpperCase()}</Text>
+      {lime ? <Icon as={Check} size={11} color={c.ac} /> : null}
+      <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 0.8, color: lime ? c.ac : '#FFFFFF' }}>{text.toUpperCase()}</Text>
     </View>
   );
 }
 function Tag({ label, strong, lime }: { label: string; strong?: boolean; lime?: boolean }) {
   return (
-    <View style={{ borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: lime ? sig.lime : strong ? 'rgba(255,255,255,0.24)' : 'rgba(0,0,0,0.2)', borderWidth: lime || strong ? 0 : 1, borderColor: 'rgba(255,255,255,0.3)' }}>
-      <Text style={[type.caption, weight(lime ? 600 : 500), { color: lime ? '#0B0A12' : '#FFFFFF' }]}>{lime ? `✓ ${label}` : label}</Text>
+    <View style={{ borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: lime ? c.ac : strong ? 'rgba(255,255,255,0.24)' : 'rgba(0,0,0,0.2)', borderWidth: lime || strong ? 0 : 1, borderColor: 'rgba(255,255,255,0.3)' }}>
+      <Text style={[type.caption, weight(lime ? 600 : 500), { color: lime ? '#FFFFFF' : '#FFFFFF' }]}>{lime ? `✓ ${label}` : label}</Text>
     </View>
   );
 }
@@ -948,9 +948,9 @@ function Buddies({ rows, onMessage, onLog, onEnd }: { rows: StudyState['buddies'
               </View>
             </View>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Pressable onPress={() => onMessage(b.buddy)} accessibilityRole="button" style={{ flex: 1, height: 40, borderRadius: 20, backgroundColor: sig.lime, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon as={MessageCircle} size={16} color="#0B0A12" />
-                <Text style={[type.callout, weight(600), { color: '#0B0A12' }]}>Message</Text>
+              <Pressable onPress={() => onMessage(b.buddy)} accessibilityRole="button" style={{ flex: 1, height: 40, borderRadius: 20, backgroundColor: c.ac, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon as={MessageCircle} size={16} color="#FFFFFF" />
+                <Text style={[type.callout, weight(600), { color: '#FFFFFF' }]}>Message</Text>
               </Pressable>
               <Pressable
                 onPress={() => !done && onLog(b.id)}
@@ -958,8 +958,8 @@ function Buddies({ rows, onMessage, onLog, onEnd }: { rows: StudyState['buddies'
                 accessibilityState={{ disabled: done }}
                 style={{ flex: 1, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.1)', flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Icon as={Check} size={16} color={done ? sig.lime : INK} />
-                <Text style={[type.callout, weight(500), { color: done ? sig.lime : INK }]}>{done ? 'Studied today' : 'We studied today'}</Text>
+                <Icon as={Check} size={16} color={done ? c.ac : INK} />
+                <Text style={[type.callout, weight(500), { color: done ? c.ac : INK }]}>{done ? 'Studied today' : 'We studied today'}</Text>
               </Pressable>
             </View>
             {confirm === b.id ? (
@@ -1043,7 +1043,7 @@ function MatchMoment({ me, buddy, onMessage, onClose }: { me: { id: string; name
           <IconBtn icon={X} label="Close" onPress={onClose} />
         </View>
         <Animated.View style={[{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22 }, shakeStyle]}>
-          <Animated.Text entering={FadeIn.delay(560).duration(300)} style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.6, color: sig.lime }}>
+          <Animated.Text entering={FadeIn.delay(560).duration(300)} style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.6, color: c.ac }}>
             MATCHED ON {goalLabel(buddy.goal).toUpperCase()}
           </Animated.Text>
           <View style={{ height: 220, width: '100%', alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>
@@ -1051,13 +1051,13 @@ function MatchMoment({ me, buddy, onMessage, onClose }: { me: { id: string; name
               <Svg width={RAY} height={RAY}>
                 {Array.from({ length: 16 }, (_, i) => {
                   const a0 = (i / 16) * Math.PI * 2;
-                  return <Path key={i} d={wedge(RAY / 2, RAY / 2, RAY / 2, a0, a0 + Math.PI / 22)} fill={i % 2 ? '#B9A8FF' : sig.lime} opacity={i % 2 ? 0.07 : 0.06} />;
+                  return <Path key={i} d={wedge(RAY / 2, RAY / 2, RAY / 2, a0, a0 + Math.PI / 22)} fill={i % 2 ? '#B9A8FF' : c.ac} opacity={i % 2 ? 0.07 : 0.06} />;
                 })}
               </Svg>
             </Animated.View>
             {burst && !reduced ? (
               <>
-                <Shock size={200} delay={0} color={sig.lime} />
+                <Shock size={200} delay={0} color={c.ac} />
                 <Shock size={200} delay={150} color="#B9A8FF" />
                 {bits.map((i) => (
                   <Confetto key={i} i={i} />
@@ -1071,12 +1071,12 @@ function MatchMoment({ me, buddy, onMessage, onClose }: { me: { id: string; name
               </View>
             </Animated.View>
             <Animated.View style={[{ position: 'absolute' }, rStyle]}>
-              <View style={{ borderRadius: 66, borderWidth: 5, borderColor: sig.lime, shadowColor: sig.lime, shadowOpacity: 0.9, shadowRadius: 24 }}>
+              <View style={{ borderRadius: 66, borderWidth: 5, borderColor: c.ac, shadowColor: c.ac, shadowOpacity: 0.9, shadowRadius: 24 }}>
                 <Avatar name={buddy.name} userId={buddy.id} size={118} />
               </View>
             </Animated.View>
-            <Animated.View style={[{ position: 'absolute', bottom: 14, width: 54, height: 54, borderRadius: 27, backgroundColor: sig.lime, alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: '#0A0818', shadowColor: sig.lime, shadowOpacity: 0.9, shadowRadius: 16 }, badgeStyle]}>
-              <Icon as={BookOpen} size={24} color="#0B0A12" />
+            <Animated.View style={[{ position: 'absolute', bottom: 14, width: 54, height: 54, borderRadius: 27, backgroundColor: c.ac, alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: '#0A0818', shadowColor: c.ac, shadowOpacity: 0.9, shadowRadius: 16 }, badgeStyle]}>
+              <Icon as={BookOpen} size={24} color="#FFFFFF" />
             </Animated.View>
           </View>
           <View style={{ alignItems: 'center', marginTop: 6 }}>
@@ -1087,11 +1087,11 @@ function MatchMoment({ me, buddy, onMessage, onClose }: { me: { id: string; name
                 </Animated.Text>
               ))}
             </View>
-            <Animated.Text entering={FadeInDown.delay(940).duration(460).springify().damping(11)} style={[serifItalic, { fontSize: 52, lineHeight: 58, color: sig.lime, textShadowColor: 'rgba(200,255,77,0.55)', textShadowRadius: 22 }]}>
+            <Animated.Text entering={FadeInDown.delay(940).duration(460).springify().damping(11)} style={[serifItalic, { fontSize: 52, lineHeight: 58, color: c.ac, textShadowColor: 'rgba(200,255,77,0.55)', textShadowRadius: 22 }]}>
               study buddies.
             </Animated.Text>
           </View>
-          <Animated.Text entering={FadeIn.delay(1150).duration(400)} style={[type.body, { color: '#D6D1F2', textAlign: 'center', marginTop: 8 }]}>
+          <Animated.Text entering={FadeIn.delay(1150).duration(400)} style={[type.body, { color: c.sub, textAlign: 'center', marginTop: 8 }]}>
             {cap(fitReason({ ...buddy, chose_me: false } as StudyPerson))}.
           </Animated.Text>
         </Animated.View>
@@ -1125,13 +1125,13 @@ function MatchMoment({ me, buddy, onMessage, onClose }: { me: { id: string; name
             </View>
           ) : null}
           {topic ? (
-            <Text style={[type.callout, { color: '#D6D1F2' }]}>
+            <Text style={[type.callout, { color: c.sub }]}>
               Start with <Text style={[weight(600), { color: INK }]}>2 problems on {topic}</Text>, 45 minutes, then explain one to each other.
             </Text>
           ) : null}
-          <Pressable onPress={onMessage} accessibilityRole="button" style={({ pressed }) => ({ height: 54, borderRadius: 27, backgroundColor: sig.lime, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.97 : 1 }], shadowColor: sig.lime, shadowOpacity: 0.5, shadowRadius: 16 })}>
-            <Icon as={MessageCircle} size={18} color="#0B0A12" />
-            <Text style={[{ fontSize: 16, color: '#0B0A12' }, weight(600)]}>
+          <Pressable onPress={onMessage} accessibilityRole="button" style={({ pressed }) => ({ height: 54, borderRadius: 27, backgroundColor: c.ac, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.97 : 1 }], shadowColor: c.ac, shadowOpacity: 0.5, shadowRadius: 16 })}>
+            <Icon as={MessageCircle} size={18} color="#FFFFFF" />
+            <Text style={[{ fontSize: 16, color: '#FFFFFF' }, weight(600)]}>
               Message {first}
               {slot ? ` about ${slotLabel(slot).toLowerCase()}` : ''}
             </Text>
@@ -1150,7 +1150,7 @@ function MatchMoment({ me, buddy, onMessage, onClose }: { me: { id: string; name
     </Animated.View>
   );
 }
-const CONFETTI_COLS = [sig.lime, '#FFFFFF', '#B9A8FF', '#7CF5D2', '#FF8AC8', '#FFD25A'];
+const CONFETTI_COLS = [c.ac, '#FFFFFF', '#B9A8FF', '#7CF5D2', '#FF8AC8', '#FFD25A'];
 /** A code tile or a scrap of confetti flung out of the collision, falling with gravity. */
 function Confetto({ i }: { i: number }) {
   const t = useSharedValue(0);
@@ -1179,7 +1179,7 @@ function Confetto({ i }: { i: number }) {
   if (m.tile) {
     return (
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', paddingHorizontal: 8, height: 28, borderRadius: 8, justifyContent: 'center', backgroundColor: m.col, shadowColor: m.col, shadowOpacity: 0.8, shadowRadius: 8 }, st]}>
-        <Text style={{ fontFamily: mono, fontSize: 13, color: '#0B0A12', ...weight(600) }}>{m.text}</Text>
+        <Text style={{ fontFamily: mono, fontSize: 13, color: '#FFFFFF', ...weight(600) }}>{m.text}</Text>
       </Animated.View>
     );
   }

@@ -128,8 +128,10 @@ export interface Message {
   parentId?: string;
   replyCount?: number;
   media?: MediaInfo;
-  /** Set when the sender unsent it ("This message was deleted"). */
+  /** Set when the sender unsent it (hidden from the chat). */
   deletedAt?: number;
+  /** Set when the sender edited the text. */
+  editedAt?: number;
   failed?: boolean;
 }
 

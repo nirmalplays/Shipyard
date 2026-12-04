@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Send } from 'lucide-react-native';
+import { Ellipsis, Send } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { KAV } from '../../components/KAV';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PostCard, RankDot } from '../../components/PostCard';
 import { RightRail } from '../../components/RightRail';
+import { Sheet } from '../../components/Sheet';
 import { Avatar, Empty, Header, Icon, MonoLabel, useWide, timeAgo } from '../../components/ui';
 import { useMe, useStore } from '../../data/store';
 import { haptic } from '../../theme/haptics';
@@ -18,6 +19,7 @@ export default function PostDetail() {
   const wide = useWide();
   const post = state.posts.find((p) => p.id === id);
   const [text, setText] = useState('');
+  const [del, setDel] = useState<string | null>(null);
 
   if (!post) {
     return (
@@ -59,6 +61,17 @@ export default function PostDetail() {
                 </View>
                 <Text style={[type.body, { color: c.tx }]}>{cm.body}</Text>
               </View>
+              {cm.authorId === me.id || post.authorId === me.id || me.isAdmin ? (
+                <Pressable
+                  onPress={() => setDel(cm.id)}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Comment options"
+                  style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Icon as={Ellipsis} size={16} color={c.sub} />
+                </Pressable>
+              ) : null}
             </View>
           );
         })}
@@ -85,6 +98,21 @@ export default function PostDetail() {
           <Icon as={Send} size={18} color={text.trim() ? c.bg : c.sub} />
         </Pressable>
       </View>
+      <Sheet
+        visible={!!del}
+        onClose={() => setDel(null)}
+        title="Comment"
+        options={[
+          {
+            label: 'Delete comment',
+            destructive: true,
+            onPress: () => {
+              if (del) actions.deleteComment(post.id, del);
+              setDel(null);
+            },
+          },
+        ]}
+      />
     </KAV>
   );
 
