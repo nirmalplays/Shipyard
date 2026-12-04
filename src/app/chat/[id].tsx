@@ -2,7 +2,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { BarChart3, ChevronLeft, Code2, Ellipsis, FileText, Phone, Trophy, Video } from 'lucide-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
+import { FlatList, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { KAV } from '../../components/KAV';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Composer, dayLabel, MessageItem, pickFile, REACTIONS, TAGS } from '../../components/chat';
@@ -245,7 +245,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
           initialNumToRender={24}
           maxToRenderPerBatch={24}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 6, width: '100%', maxWidth: 760, alignSelf: 'center' }}
+          contentContainerStyle={{ paddingHorizontal: Platform.OS === 'web' ? 24 : 14, paddingTop: 10, paddingBottom: 6, width: '100%' }}
           onScrollToIndexFailed={(info) => {
             list.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
             setTimeout(() => list.current?.scrollToIndex({ index: info.index, viewPosition: 0.8, animated: false }), 300);

@@ -5,7 +5,8 @@ import { LayoutChangeEvent, StyleProp, Text, TextStyle, View, ViewStyle } from '
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useReducedMotion } from '../../theme/motion';
 import { FxView } from './FxView';
-import { CARD_EDGE, CARD_VB, DECO_SCALE, illoFor, IlloSlot } from './illo';
+import { CARD_EDGE, CARD_VB, DECO_SCALE, illoFor, IlloSlot, WRAP_BOTTOM_EDGE, WRAP_BOTTOM_VB, WRAP_SIDE_VB, wrapFor } from './illo';
+import type { Illo } from './illo/kit';
 import { IlloSvg } from './illo/IlloSvg';
 import type { FxKind } from './shaders';
 
@@ -192,6 +193,49 @@ export function IlloCard({ illo, colors, width, live }: { illo: string; colors?:
     </View>
   );
 }
+/**
+ * Whole-card frame: top piece over the card's top edge, bottom piece over its bottom edge, and the side rail tile
+ * repeated between them. Place it like IlloCard; 'height' is the card's height in px.
+ */
+export function IlloWrap({ illo, colors, width, height, live }: { illo: string; colors?: string[]; width: number; height: number; live?: boolean }) {
+  const reduced = useReducedMotion();
+  const wrap = wrapFor(illo);
+  if (!wrap || width <= 0 || height <= 0) return null;
+  const k = width / (CARD_EDGE.right - CARD_EDGE.left);
+  const w = Math.round(CARD_VB[0] * k);
+  const left = -CARD_EDGE.left * k;
+  const cols = colors ?? [];
+  const piece = (art: Illo, top: number, h: number, animate: boolean, key: string) => {
+    const still = <IlloSvg illo={art} width={w} height={h} colors={cols} />;
+    return (
+      <View key={key} style={{ position: 'absolute', left, top, width: w, height: h }} pointerEvents="none">
+        {animate ? <FxView kind="bg" fx="" illo={art} colors={cols} width={w} height={h} live={!reduced} fallback={still} /> : still}
+      </View>
+    );
+  };
+  const topH = Math.round(CARD_VB[1] * k);
+  const topY = -CARD_EDGE.top * k;
+  const botH = Math.round(WRAP_BOTTOM_VB[1] * k);
+  const botY = height - WRAP_BOTTOM_EDGE * k;
+  // Side tiles fill from the top piece's lower edge to the bottom piece's upper edge (static: they repeat).
+  const tiles: React.ReactNode[] = [];
+  if (wrap.side) {
+    const tileH = WRAP_SIDE_VB[1] * k;
+    const from = topY + topH;
+    for (let y = from, i = 0; y < botY && i < 40; y += tileH, i++) tiles.push(piece(wrap.side, Math.round(y), Math.ceil(tileH) + 1, false, 's' + i));
+  }
+  return (
+    <View style={{ position: 'absolute', left: 0, top: 0, width: 0, height: 0, overflow: 'visible' }} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {tiles}
+      {piece(wrap.bottom, Math.round(botY), botH, !!live, 'b')}
+      {piece(wrap.top, Math.round(topY), topH, !!live, 't')}
+    </View>
+  );
+}
+/** How far (px) a whole-card frame hangs below the card. */
+export const wrapFrameUnderhang = (illo: string | undefined, width: number) =>
+  illo && wrapFor(illo) ? ((WRAP_BOTTOM_VB[1] - WRAP_BOTTOM_EDGE) * width) / (CARD_EDGE.right - CARD_EDGE.left) : 0;
+
 /** How far (px) a card frame rises above a card of 'width' px. */
 export const cardFrameOverhang = (width: number) => (CARD_EDGE.top * width) / (CARD_EDGE.right - CARD_EDGE.left);
 

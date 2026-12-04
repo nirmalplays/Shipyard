@@ -8,7 +8,8 @@ import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { CosmeticArt, Flair, Rank, useFlair } from '../data/rewards';
 import { useReducedMotion } from '../theme/motion';
 import { c, mono, scheme, serifItalic, sig, swatches, type, weight } from '../theme/tokens';
-import { cardFrameOverhang, FxDeco, FxLayer, FxName, fxColors, IlloCard, IlloDeco, IlloLayer } from './fx';
+import { cardFrameOverhang, FxDeco, FxLayer, FxName, fxColors, IlloCard, IlloDeco, IlloLayer, IlloWrap, wrapFrameUnderhang } from './fx';
+import { illoFor, wrapFor } from './fx/illo';
 import { Avatar } from './ui';
 import { VerifiedMark } from './VerifiedMark';
 
@@ -559,14 +560,15 @@ function Particle({ i, art, width, height }: { i: number; art: CosmeticArt; widt
   );
 }
 
-export { cardFrameOverhang };
+export { cardFrameOverhang, wrapFrameUnderhang };
 
 /**
  * Card frame (skull crown, sleeping fox...) hanging over the top of a profile card `width` px wide. Render it as a sibling
  * after the card, inside a wrapper whose top-left is the card's top-left, and leave cardFrameOverhang(width) of room above.
  */
-export function CardFrame({ art, width, live = true }: { art?: CosmeticArt | null; width: number; live?: boolean }) {
+export function CardFrame({ art, width, height, live = true }: { art?: CosmeticArt | null; width: number; height?: number; live?: boolean }) {
   if (!art?.illo || width <= 0) return null;
+  if (height && wrapFor(art.illo)) return <IlloWrap illo={art.illo} colors={art.colors} width={width} height={height} live={live} />;
   return <IlloCard illo={art.illo} colors={art.colors} width={width} live={live} />;
 }
 
@@ -576,8 +578,10 @@ export function ProfileEffect({ art, width, height, live = true }: { art?: Cosme
   if (!art || width <= 0) return null;
   if (art.illo) {
     if (live && reduced) return null;
+    const vb = illoFor('effect', art.illo)?.vb;
+    const h = vb ? Math.min(height, Math.round((width * vb[1]) / vb[0])) : height;
     return (
-      <View style={{ position: 'absolute', left: 0, top: 0, width, height, overflow: 'hidden' }} pointerEvents="none">
+      <View style={{ position: 'absolute', left: 0, top: 0, width, height: h, overflow: 'hidden' }} pointerEvents="none">
         <IlloLayer slot="effect" illo={art.illo} colors={art.colors} live={live} />
       </View>
     );

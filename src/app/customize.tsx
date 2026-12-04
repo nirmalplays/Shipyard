@@ -6,7 +6,7 @@ import { Award, Check, ChevronLeft, Lock, Sparkles } from 'lucide-react-native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AvatarWithFrame, CardFrame, cardFrameOverhang, DisplayName, PlateFill, PlateRow, ProfileCover, ProfileEffect, ProTag, RankPill, styledName } from '../components/Flair';
+import { AvatarWithFrame, CardFrame, cardFrameOverhang, wrapFrameUnderhang, DisplayName, PlateFill, PlateRow, ProfileCover, ProfileEffect, ProTag, RankPill, styledName } from '../components/Flair';
 import { Button, Icon, useWide } from '../components/ui';
 import { Cosmetic, CosmeticType, equipCosmetic, invalidateFlair, loadMyCosmetics, loadRewardProfile, Rarity, RewardProfile } from '../data/rewards';
 import { supabase } from '../lib/supabase';
@@ -360,11 +360,12 @@ function Preview({
   card: Cosmetic | null;
 }) {
   const [w, setW] = useState(0);
+  const [h, setH] = useState(0);
   const AV = 88;
   return (
     <View>
       <View style={{ marginTop: card?.art.illo && w ? cardFrameOverhang(w) : 0 }}>
-      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ borderRadius: 24, overflow: 'hidden', backgroundColor: D.card, borderWidth: 1, borderColor: D.bd }}>
+      <View onLayout={(e) => { setW(e.nativeEvent.layout.width); setH(e.nativeEvent.layout.height); }} style={{ borderRadius: 24, overflow: 'hidden', backgroundColor: D.card, borderWidth: 1, borderColor: D.bd }}>
         <ProfileCover art={cover?.art} height={128} bannerColor={bannerColor} live />
         <View style={{ paddingHorizontal: 16, paddingBottom: 18 }}>
           <View style={{ marginTop: -(AV / 2 + 10), alignSelf: 'flex-start', borderRadius: 999, backgroundColor: D.card, padding: 5 }}>
@@ -391,10 +392,11 @@ function Preview({
           <Text style={{ fontFamily: mono, fontSize: 12, color: D.sub, marginTop: 2 }}>@{me.username}</Text>
           {title ? <Text style={[type.footnote, weight(500), { color: D.tx, marginTop: 8 }]}>{title.name}</Text> : null}
         </View>
-        <ProfileEffect art={effect?.art} width={w} height={260} />
+        <ProfileEffect art={effect?.art} width={w} height={h || 260} />
       </View>
-      <CardFrame art={card?.art} width={w} />
+      <CardFrame art={card?.art} width={w} height={h} />
       </View>
+      {card?.art.illo && w ? <View style={{ height: wrapFrameUnderhang(card.art.illo, w) }} /> : null}
       <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.5, color: D.faint, marginTop: 14, marginBottom: 6 }}>IN MEMBER LISTS AND CHAT</Text>
       <MemberRow me={me} banner={banner} colour={colour} font={font} frame={frame} live />
     </View>
@@ -511,7 +513,7 @@ function Tile({ item, width, trying, onPress, me }: { item: Cosmetic; width: num
         <TileFrame {...common} height={cardTileH(width)}>
           <View style={{ width: cw, height: cw * 0.5, marginTop: oh }}>
             <CardSilhouette />
-            <CardFrame art={item.art} width={cw} live={false} />
+            <CardFrame art={item.art} width={cw} height={cw * 0.5} live={false} />
           </View>
         </TileFrame>
       );

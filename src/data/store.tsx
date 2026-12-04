@@ -482,6 +482,7 @@ function useStoreValue() {
             message.media.uri,
             message.media.name ?? `${message.media.kind}`,
             message.media.mime ?? 'application/octet-stream',
+            !!message.media.once,
           );
           row = { ...message, media: { ...message.media, path, uploading: false } };
           patchMessage(message.id, { media: row.media, failed: false });
@@ -620,6 +621,19 @@ function useStoreValue() {
       discardMessage(messageId: string) {
         const msg = stateRef.current?.messages.find((x) => x.id === messageId);
         update((s) => bumpReplies({ ...s, messages: s.messages.filter((x) => x.id !== messageId) }, msg?.parentId, -1));
+      },
+      /** View once: open it (one time only) and get a short-lived URL. Marks it opened locally too. */
+      async openViewOnce(message: Message): Promise<string | null> {
+        const media = message.media;
+        if (!media) return null;
+        const mark = () => patchMessage(message.id, { media: { ...media, openedBy: [...(media.openedBy ?? []), meId] } });
+        if (!isCloud() || !media.path) {
+          mark();
+          return media.uri ?? null;
+        }
+        const url = await cloud.openViewOnce(message.id, media.path);
+        mark();
+        return url;
       },
       /** Signed URL for a private chat-media file (cloud), or the local URI (demo). */
       async mediaUrl(media: MediaInfo): Promise<string | null> {

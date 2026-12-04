@@ -501,12 +501,19 @@ export const cloud = {
   feedFeedback: (kind: 'hide_post' | 'less_thread' | 'less_author', target: string) =>
     supabase.rpc('feed_feedback_add', { p_kind: kind, p_target: target }),
   /** Uploads a local file to the private chat-media bucket at <conversation>/<user>/<name>. */
-  async uploadMedia(conv: string, uid: string, uri: string, name: string, mime: string) {
-    const path = `${conv}/${uid}/${Date.now()}-${name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+  async uploadMedia(conv: string, uid: string, uri: string, name: string, mime: string, once = false) {
+    const path = `${conv}/${uid}/${once ? 'once/' : ''}${Date.now()}-${name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
     const body = await (await fetch(uri)).arrayBuffer();
     const { error } = await supabase.storage.from('chat-media').upload(path, body, { contentType: mime, upsert: false });
     if (error) throw new Error(error.message);
     return path;
+  },
+  /** View once: records the caller's single open, then signs a short-lived URL (storage only allows it for 60 s). */
+  async openViewOnce(messageId: string, path: string) {
+    const { error } = await supabase.rpc('open_view_once', { p_msg: messageId });
+    if (error) throw new Error(error.message);
+    const { data } = await supabase.storage.from('chat-media').createSignedUrl(path, 60);
+    return data?.signedUrl ?? null;
   },
   async mediaUrl(path: string) {
     const { data } = await supabase.storage.from('chat-media').createSignedUrl(path, 60 * 60);

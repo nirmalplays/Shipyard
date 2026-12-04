@@ -105,6 +105,10 @@ export interface MediaInfo {
   mime?: string;
   uploading?: boolean;
   failed?: boolean;
+  /** View once: the recipient can open it a single time; stored under <conv>/<user>/once/. */
+  once?: boolean;
+  /** View once: members who have opened it. */
+  openedBy?: string[];
 }
 
 export interface Message {

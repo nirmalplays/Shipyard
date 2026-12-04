@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { BadgeChip, BadgeGrid } from '../../components/Badges';
 import { VerifiedLine, VerifiedMark } from '../../components/VerifiedMark';
-import { AvatarWithFrame, CardFrame, cardFrameOverhang, DisplayName, PlateRow, ProfileCover, ProfileEffect, ProTag, RANK_COLOUR, RankPill } from '../../components/Flair';
+import { AvatarWithFrame, CardFrame, cardFrameOverhang, wrapFrameUnderhang, DisplayName, PlateRow, ProfileCover, ProfileEffect, ProTag, RANK_COLOUR, RankPill } from '../../components/Flair';
 import { PostCard } from '../../components/PostCard';
 import { RightRail } from '../../components/RightRail';
 import { ReportSheet } from '../../components/ReportSheet';
@@ -47,6 +47,7 @@ export default function Profile() {
   const [badges, setBadges] = useState<BadgeItem[] | null>(null);
   const [days, setDays] = useState<Record<string, number> | null>(null);
   const [cardW, setCardW] = useState(0);
+  const [cardH, setCardH] = useState(0);
   const [fc, setFc] = useState<{ followers: number; following: number } | null>(null);
   const myFollowing = state.users[state.meId!]?.following.length ?? 0;
   useEffect(() => {
@@ -150,10 +151,10 @@ export default function Profile() {
   );
 
   const card = (
-    <View style={{ marginTop: 4 + (flair?.card?.art?.illo && cardW ? cardFrameOverhang(cardW) : 0), marginHorizontal: 16 }}>
-    <View onLayout={(e) => setCardW(e.nativeEvent.layout.width)} style={{ borderRadius: 22, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd, overflow: 'hidden' }}>
+    <View style={{ marginTop: 4 + (flair?.card?.art?.illo && cardW ? cardFrameOverhang(cardW) : 0), marginBottom: wrapFrameUnderhang(flair?.card?.art?.illo, cardW), marginHorizontal: 16 }}>
+    <View onLayout={(e) => { setCardW(e.nativeEvent.layout.width); setCardH(e.nativeEvent.layout.height); }} style={{ borderRadius: 22, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd, overflow: 'hidden' }}>
       <ProfileCover art={flair?.cover?.art} height={96} bannerColor={flair?.bannerColor} live />
-      <ProfileEffect art={flair?.effect?.art} width={cardW} height={260} />
+      <ProfileEffect art={flair?.effect?.art} width={cardW} height={cardH || 260} />
       <View style={{ paddingHorizontal: 16, paddingBottom: 16, marginTop: -40 }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
           <View style={{ borderRadius: 28, backgroundColor: c.s1, padding: 2 }}>
@@ -239,7 +240,7 @@ export default function Profile() {
         ) : null}
       </View>
     </View>
-    <CardFrame art={flair?.card?.art} width={cardW} />
+    <CardFrame art={flair?.card?.art} width={cardW} height={cardH} />
     </View>
   );
 

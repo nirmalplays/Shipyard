@@ -7,7 +7,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { AlertCircle, Camera, FileText, Image as ImageIcon, Mic, Play, Pause, Plus, RotateCw, Send, Square, X } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { BOT } from '../data/seed';
 import { effectiveLang, highlightCode, langLabel } from '../lib/code';
 import { NewMessage, useStore } from '../data/store';
@@ -111,10 +111,10 @@ function fmtSecs(ms: number) {
 
 function useMediaUrl(media?: MediaInfo) {
   const { actions } = useStore();
-  const [url, setUrl] = useState<string | null>(media?.uri ?? null);
+  const [url, setUrl] = useState<string | null>(media?.once ? null : (media?.uri ?? null));
   useEffect(() => {
     let live = true;
-    if (media && !media.uri) actions.mediaUrl(media).then((u) => live && setUrl(u));
+    if (media && !media.uri && !media.once) actions.mediaUrl(media).then((u) => live && setUrl(u));
     return () => {
       live = false;
     };
@@ -158,7 +158,59 @@ function VoiceNote({ m, mine }: { m: Message; mine: boolean }) {
   );
 }
 
+/** View once (Instagram-style): a chip instead of the photo. The recipient can open it a single time. */
+function ViewOnce({ m, onLongPress }: { m: Message; onLongPress?: () => void }) {
+  const { state, actions, showToast } = useStore();
+  const media = m.media!;
+  const mine = m.senderId === state.meId;
+  const opened = (media.openedBy ?? []).length > 0;
+  const openedByMe = !!state.meId && (media.openedBy ?? []).includes(state.meId);
+  const [url, setUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const label = media.kind === 'video' ? 'Video' : 'Photo';
+  const canOpen = !mine && !openedByMe && !media.uploading;
+  const open = async () => {
+    if (!canOpen || busy) return;
+    setBusy(true);
+    try {
+      const u = await actions.openViewOnce(m);
+      if (u) setUrl(u);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not open it');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const status = mine ? (opened ? 'Opened' : media.uploading ? 'Sending...' : 'Delivered') : openedByMe ? 'Opened' : 'Tap to view';
+  return (
+    <Pressable
+      onPress={open}
+      onLongPress={onLongPress}
+      delayLongPress={350}
+      accessibilityRole="button"
+      accessibilityLabel={`View once ${label.toLowerCase()}. ${status}`}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 22, backgroundColor: canOpen ? c.ac : c.s1, borderWidth: canOpen ? 0 : 0.5, borderColor: c.bd }}
+    >
+      <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1.6, borderColor: canOpen ? '#FFFFFF' : c.sub, borderStyle: opened || openedByMe ? 'dashed' : 'solid', alignItems: 'center', justifyContent: 'center' }}>
+        {busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={[type.caption, weight(600), { color: canOpen ? '#FFFFFF' : c.sub }]}>1</Text>}
+      </View>
+      <View>
+        <Text style={[type.footnote, weight(600), { color: canOpen ? '#FFFFFF' : c.tx }]}>{label}</Text>
+        <Text style={[type.caption, { color: canOpen ? 'rgba(255,255,255,0.85)' : c.sub }]}>{status}</Text>
+      </View>
+      {url && (media.kind === 'image' || media.kind === 'video') ? (
+        <MediaViewer media={{ kind: media.kind, url, name: media.name, mime: media.mime }} onClose={() => setUrl(null)} />
+      ) : null}
+    </Pressable>
+  );
+}
+
 function MediaView({ m, onLongPress }: { m: Message; onLongPress?: () => void }) {
+  if (m.media?.once) return <ViewOnce m={m} onLongPress={onLongPress} />;
+  return <MediaBody m={m} onLongPress={onLongPress} />;
+}
+
+function MediaBody({ m, onLongPress }: { m: Message; onLongPress?: () => void }) {
   const url = useMediaUrl(m.media);
   const media = m.media!;
   const [open, setOpen] = useState(false);
@@ -238,6 +290,9 @@ export function MessageItem({
   const { state, actions } = useStore();
   const meId = state.meId!;
   const mine = m.senderId === meId;
+  // Bubbles use most of a phone's width but cap like Instagram's on wide screens.
+  const { width: winW } = useWindowDimensions();
+  const bubbleMax = Math.min(winW * 0.78, 560);
   const conv = state.conversations.find((cv) => cv.id === m.conversationId);
   const grouped = !!prev && prev.senderId === m.senderId && m.createdAt - prev.createdAt < 5 * 60_000 && prev.type !== 'system' && prev.type !== 'win';
 
@@ -282,7 +337,7 @@ export function MessageItem({
           {!grouped && sender ? <AvatarWithFrame name={sender.name} userId={sender.id} size={26} onPress={() => router.push(`/profile/${sender.id}`)} /> : null}
         </View>
       ) : null}
-      <View style={{ maxWidth: '78%', alignItems: mine ? 'flex-end' : 'flex-start' }}>
+      <View style={{ maxWidth: bubbleMax, alignItems: mine ? 'flex-end' : 'flex-start' }}>
         {!mine && !grouped && conv?.kind !== 'dm' ? <Text style={[type.caption, { color: c.sub, marginLeft: 12, marginBottom: 3 }]}>{label}</Text> : null}
         <Pressable
           onLongPress={() => {
@@ -434,11 +489,13 @@ export function Composer({
   const canRecord = Platform.OS !== 'web';
 
   const [pending, setPending] = useState<MediaInfo | null>(null);
+  const [once, setOnce] = useState(false);
   const send = (extra?: Partial<NewMessage>) => {
     const body = text.trim();
     if (!extra && pending) {
-      extra = { type: pending.kind === 'video' ? 'video' : 'image', media: pending };
+      extra = { type: pending.kind === 'video' ? 'video' : 'image', media: once ? { ...pending, once: true } : pending };
       setPending(null);
+      setOnce(false);
     }
     if (!body && !extra) return;
     haptic('tap');
@@ -529,8 +586,18 @@ export function Composer({
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[type.footnote, weight(500), { color: c.tx }]}>{pending.kind === 'video' ? 'Video ready to send' : 'Photo ready to send'}</Text>
-            <Text style={[type.caption, { color: c.sub }]}>Add a caption below, then tap send.</Text>
+            <Text style={[type.caption, { color: c.sub }]}>{once ? 'View once: they can open it one time.' : 'Add a caption below, then tap send.'}</Text>
           </View>
+          <Pressable
+            onPress={() => { haptic('tick'); setOnce((v) => !v); }}
+            hitSlop={8}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: once }}
+            accessibilityLabel="View once"
+            style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: once ? c.ac : c.s2, borderWidth: 1.5, borderColor: once ? c.ac : c.sub, borderStyle: once ? 'solid' : 'dashed', alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Text style={[type.caption, weight(600), { color: once ? '#FFFFFF' : c.sub }]}>1</Text>
+          </Pressable>
           <Pressable onPress={() => setPending(null)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Remove attachment" style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center' }}>
             <Icon as={X} size={16} color={c.tx} />
           </Pressable>
