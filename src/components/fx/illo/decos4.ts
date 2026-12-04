@@ -290,106 +290,139 @@ const astroHelmet: Illo = {
 };
 
 // ================================================================ game controller
-// A pastel gamepad at the bottom left. Its cable loops up round the ring to a HUD of lives and a +1 coin.
+// A pastel gamepad hanging off the bottom left of the ring. Its cable loops up round the ring into a tiny console,
+// which has just spat out a +1 coin next to a HUD plate of lives.
 const PAD =
   'M-14 -10H14C22 -10 26 -6 27 0L29 10C30 16 26 19 22 17L16 12H-16L-22 17C-26 19 -30 16 -29 10L-27 0C-26 -6 -22 -10 -14 -10Z';
 const glossBtn = (x: number, y: number, r: number, hi: string, mid: string, lo: string): Node[] => [
-  { c: [x, y + 0.8, r], fill: lo, stroke: OUT, sw: 1.4 },
+  { c: [x, y + 0.9, r], fill: lo, stroke: OUT, sw: 1.4 },
   { c: [x, y, r], fill: rad(x - r * 0.4, y - r * 0.4, r * 1.5, [0, hi], [0.6, mid], [1, lo]), stroke: OUT, sw: 1.4 },
   { e: [x - r * 0.35, y - r * 0.38, r * 0.4, r * 0.24], fill: '#FFFFFF', tf: [{ r: -35, o: [x - r * 0.35, y - r * 0.38] }] },
 ];
 const controller: Node = {
-  tf: [{ t: [29, 96] }, { r: -16 }, { s: [0.74, 0.74] }],
-  a: [{ k: 'sway', a: 3, p: 3.2, o: [0, 10] }],
+  tf: [{ t: [26.5, 97.5] }, { r: 26 }, { s: [0.66, 0.66] }],
+  a: [{ k: 'sway', a: 2.5, p: 3.2, o: [0, -10] }],
   g: [
     // shoulder buttons
-    { r: [-23, -14, 13, 6, 3], fill: '#FF9DC4', stroke: OUT, sw: 2.4 },
-    { r: [10, -14, 13, 6, 3], fill: '#FF9DC4', stroke: OUT, sw: 2.4 },
+    { r: [-23, -14, 13, 6, 3], fill: lin(0, -14, 0, -8, [0, '#FFC2DA'], [1, '#E5649A']), stroke: OUT, sw: 2.4 },
+    { r: [10, -14, 13, 6, 3], fill: lin(0, -14, 0, -8, [0, '#FFC2DA'], [1, '#E5649A']), stroke: OUT, sw: 2.4 },
+    // underside plane: the pad's thickness
+    { d: PAD, tf: [{ t: [0, 3.4] }], fill: '#6F57C2', stroke: OUT, sw: 4.2 },
     { d: PAD, stroke: OUT, sw: 4.2 },
     { clip: PAD, g: [
       { d: PAD, fill: '#C3B1FF' },
-      { d: 'M-30 2C-22 8 -10 9 0 9C10 9 22 8 30 2V20H-30Z', fill: '#9A84EC' },
-      { d: 'M-27 -2C-25 -7 -20 -8.6 -14 -8.6H8C-4 -8 -14 -6 -22 -1Z', fill: '#EEE7FF' },
-      { d: 'M-27.4 8C-27 12 -26 14 -24 15', stroke: '#E2D8FF', sw: 1.4, cap: 'round' },
-      { e: [-17, -6.6, 5, 1.4], fill: '#FFFFFF' },
+      // lower face and grips in shade
+      { d: 'M-30 2C-22 8 -10 9 0 9C10 9 22 8 30 2V20H-30Z', fill: '#9F89EE' },
+      { e: [-23.5, 12, 6, 7], fill: '#8A72E0', tf: [{ r: 20, o: [-23.5, 12] }] },
+      { e: [23.5, 12, 6, 7], fill: '#7F66D8', tf: [{ r: -20, o: [23.5, 12] }] },
+      { d: 'M-27.6 6C-27 11 -25.6 14.6 -23.6 16', stroke: '#D9CCFF', sw: 1.4, cap: 'round' },
+      { d: 'M27.6 4C28.4 9 28.2 13 26.4 15.6', stroke: '#B9A6FF', sw: 1, cap: 'round' },
+      // top-left light plane and rim light on the top edge
+      { d: 'M-27 -2C-25 -7 -20 -8.6 -14 -8.6H8C-4 -8 -14 -6 -22 -1Z', fill: '#E4DAFF' },
+      { d: 'M-24.6 -5.6C-22 -8.4 -18 -9 -14 -9H14C18 -9 21.6 -8.2 24 -6', stroke: '#FFFFFF', sw: 1.4, cap: 'round' },
+      { e: [-18, -6.4, 4.4, 1.2], fill: '#FFFFFF' },
     ] },
-    // d-pad
-    { c: [-15, -1, 7.2], fill: '#A995F0', stroke: '#8A74DC', sw: 1 },
-    { d: 'M-17 -6.5h4v3.5h3.5v4h-3.5v3.5h-4v-3.5h-3.5v-4h3.5Z', fill: '#5E4E99', stroke: OUT, sw: 1.4 },
-    { d: 'M-16.4 -5.6h2.8v1.8', stroke: '#8E7FD0', sw: 0.9, cap: 'round' },
+    // recessed well round the d-pad
+    { c: [-15, -1, 7.6], fill: '#8D77E0', stroke: OUT, sw: 1.1 },
+    { d: arc(-15, -1, 6.4, 190, 330), stroke: '#6A52C0', sw: 1.6, cap: 'round' },
+    { d: arc(-15, -1, 6.6, 20, 160), stroke: '#E2D8FF', sw: 0.9, cap: 'round' },
+    { d: 'M-17 -6.5h4v3.5h3.5v4h-3.5v3.5h-4v-3.5h-3.5v-4h3.5Z', tf: [{ t: [0, 0.9] }], fill: '#2E2452' },
+    { d: 'M-17 -6.5h4v3.5h3.5v4h-3.5v3.5h-4v-3.5h-3.5v-4h3.5Z', fill: lin(0, -6.5, 0, 4.5, [0, '#7564B8'], [1, '#4A3B85']), stroke: OUT, sw: 1.3 },
+    { d: 'M-16.4 -5.6h2.8M-19.8 -2.2h2.6', stroke: '#A898E6', sw: 0.9, cap: 'round' },
     // start / select and a heart logo
     { r: [-5.4, -4.4, 4.2, 1.9, 0.95], fill: '#7C6BC0', stroke: OUT, sw: 0.9 },
     { r: [1.2, -4.4, 4.2, 1.9, 0.95], fill: '#7C6BC0', stroke: OUT, sw: 0.9 },
     { d: heart(0, 3, 2.4), fill: '#FF7AA8', stroke: OUT, sw: 0.8 },
-    // big glossy A / B buttons
+    // recessed capsule well under the A / B buttons
+    { r: [7, -3, 18, 8.8, 4.4], tf: [{ r: -38, o: [15.7, 1.4] }], fill: '#8D77E0', stroke: OUT, sw: 1.1 },
+    { r: [7.8, -2.2, 16.4, 7.2, 3.6], tf: [{ r: -38, o: [15.7, 1.4] }], stroke: '#6A52C0', sw: 1.2 },
     ...glossBtn(19.4, -3.4, 3.8, '#FFD1E3', '#FF6F9F', '#C93A6C'),
     ...glossBtn(12, 2.6, 3.8, '#D2FFF1', '#5BE0B5', '#25A07C'),
   ],
 };
-// Cable: out of the top of the pad, a little coil, then up and over the top of the ring.
-const CABLE_RING = wavy(168, 282, 49, 2.6, 2.5);
-const [cx0, cy0] = P(168, 49);
-const CABLE = `M27.6 87.4C24 84 18.6 84.4 17 80C15.4 75.6 20.6 72.6 22.4 75.6C24 78.4 19 80.6 15.4 78C12.4 75.8 11 71.6 ${cx0} ${cy0}` + CABLE_RING.replace(/^M/, 'L');
-const plugAt = P(282, 49 + Math.sin(Math.PI * 5) * 2.6);
-const PX = 1.55;
-const HEART_ROWS = ['.OO.OO.', 'OwhOrrO', 'OhrrrrO', 'OrrrrdO', '.OrrdO.', '..OdO..', '...O...'];
-const HALF_ROWS = ['.OO.OO.', 'OwhOeeO', 'OhreeeO', 'OrreeeO', '.OreeO.', '..OeO..', '...O...'];
-const pxHeart = (rows: string[], x: number, y: number, ph: number): Node => ({
-  a: [{ k: 'bob', a: 0.8, p: 2, ph }],
-  g: ([['O', OUT], ['r', '#FF4F7B'], ['d', '#C42456'], ['h', '#FF9DB8'], ['w', '#FFFFFF'], ['e', '#4A3A78']] as const).map(
-    ([ch, col]): Node => ({ d: pixels(rows, x, y, PX, ch), fill: col }),
-  ),
-});
-const PLUS1 = ['.....#.', '.#..##.', '###..#.', '.#...#.', '....###'];
+// Cable: out of the top of the pad, a little coil, then up the left of the ring and into the console.
+const CABLE_RING = wavy(170, 272, 49, 2.4, 2);
+const [cx0, cy0] = P(170, 49);
+const CABLE = `M29.4 91.6C27 86 20 82.6 19.4 79C18.8 75.6 23.6 74.4 24 77.4C24.4 80 19.4 80.6 16.6 78C14 75.6 12.4 72.6 ${cx0} ${cy0}` + CABLE_RING.replace(/^M/, 'L') + 'L64 9.6';
+const CONSOLE = 'M65 6C65 4.3 66.3 3 68 3H82C83.7 3 85 4.3 85 6V13C85 14.7 83.7 16 82 16H68C66.3 16 65 14.7 65 13Z';
+const consoleBox: Node = {
+  g: [
+    { d: CONSOLE, tf: [{ t: [0, 2] }], fill: '#6F57C2', stroke: OUT, sw: 2.2 },
+    { d: CONSOLE, stroke: OUT, sw: 2.2 },
+    { clip: CONSOLE, g: [
+      { d: CONSOLE, fill: '#C3B1FF' },
+      { r: [65, 11, 20, 6], fill: '#9F89EE' },
+      { d: 'M66.4 5C67 4.2 68 4 69 4H81', stroke: '#FFFFFF', sw: 1, cap: 'round' },
+    ] },
+    // cartridge slot + power light
+    { r: [69, 6.4, 9, 2.4, 1.2], fill: '#2E2452' },
+    { c: [81.6, 12.6, 1.1], fill: '#7CF5FF', glow: 2, a: [{ k: 'twinkle', p: 1.4, min: 0.5 }] },
+    { r: [68.6, 11.6, 3.4, 1.6, 0.8], fill: '#FF9DC4', stroke: OUT, sw: 0.6 },
+    // port where the cable plugs in
+    { r: [62.6, 7.6, 3.4, 4, 1], fill: '#E6E9F8', stroke: OUT, sw: 1.1 },
+  ],
+};
+const lifeHeart = (x: number, y: number, s: number, half: boolean, ph: number): Node => {
+  const d = heart(x, y, s);
+  return {
+    a: [{ k: 'pulse', a: 0.07, p: 1.6, o: [x, y], ph }],
+    g: [
+      { d, stroke: OUT, sw: 2.2 },
+      { d, fill: '#4A3A78' },
+      { clip: half ? `M${x - 6} ${y - 6}H${x}V${y + 6}H${x - 6}Z` : `M${x - 6} ${y - 6}h12v12h-12Z`, g: [
+        { d, fill: rad(x - s * 0.5, y - s * 0.5, s * 2, [0, '#FFB3C8'], [0.5, '#FF4F7B'], [1, '#C42456']) },
+      ] },
+      { e: [x - s * 0.5, y - s * 0.25, s * 0.32, s * 0.2], fill: '#FFFFFF', tf: [{ r: -35, o: [x - s * 0.5, y - s * 0.25] }] },
+    ],
+  };
+};
+// HUD plate with three lives: two full, one half.
+const hud: Node = {
+  g: [
+    { r: [85, 23.6, 33, 13, 4.8], fill: '#1E1840E6', stroke: OUT, sw: 1.8 },
+    { r: [86.3, 24.9, 30.4, 10.4, 3.8], stroke: '#C3B1FF', sw: 0.9, op: 0.9 },
+    lifeHeart(91.6, 30, 3.7, false, 0),
+    lifeHeart(101.5, 30, 3.7, false, 0.2),
+    lifeHeart(111.4, 30, 3.7, true, 0.4),
+  ],
+};
 const coin: Node = {
-  tf: [{ t: [104, 14] }],
+  tf: [{ t: [93, 11] }],
   a: [{ k: 'bob', a: 1.4, p: 1.8 }],
   g: [
     { a: [{ k: 'flip', p: 2.4, o: [0, 0] }], g: [
-      { c: [0, 0, 6.4], fill: '#E89A2A', stroke: OUT, sw: 1.8 },
-      { c: [0, 0, 5], fill: rad(-1.6, -1.6, 7, [0, '#FFF3A8'], [0.6, '#FFC83A'], [1, '#E08A12']) },
-      { r: [-1, -3.2, 2, 6.4, 0.6], fill: '#E08A12' },
-      { r: [-1.6, -3.6, 1.4, 5.2, 0.6], fill: '#FFF7C8' },
+      { c: [0, 0, 6], fill: '#E89A2A', stroke: OUT, sw: 1.8 },
+      { c: [0, 0, 4.7], fill: rad(-1.6, -1.6, 7, [0, '#FFF3A8'], [0.6, '#FFC83A'], [1, '#E08A12']) },
+      { r: [-1, -3, 2, 6, 0.6], fill: '#E08A12' },
+      { r: [-1.6, -3.4, 1.4, 4.8, 0.6], fill: '#FFF7C8' },
     ] },
   ],
 };
+const PLUS1 = 'M101.6 9.4H106.4M104 7V11.8M108.8 6.6L110.8 5V13M108.6 13H112.8';
 const plus1: Node = {
   a: [{ k: 'bob', a: 1.2, p: 1.8, ph: 0.25 }],
   g: [
-    { d: pixels(PLUS1, 85, 3, 1.6), fill: OUT, tf: [{ t: [0.8, 0.8] }] },
-    { d: pixels(PLUS1, 85, 3, 1.6), fill: '#FFE066' },
+    { d: PLUS1, stroke: OUT, sw: 3.6, cap: 'round' },
+    { d: PLUS1, stroke: '#FFE066', sw: 1.7, cap: 'round' },
   ],
 };
-const PX_SPARK = ['..#..', '.###.', '#####', '.###.', '..#..'];
-const pxSpark = (x: number, y: number, px: number, col: string, ph: number): Node => ({
-  a: [{ k: 'twinkle', p: 2, ph, min: 0.3 }],
-  g: [{ d: pixels(PX_SPARK, x, y, px), fill: col }],
-});
 const gameController: Illo = {
   vb: V,
   nodes: [
     { c: [60, 60, 56], fill: rad(60, 60, 56, [0.6, '#B79CFF00'], [0.78, '#B79CFF44'], [1, '#B79CFF00']) },
     // cable
     { d: CABLE, stroke: OUT, sw: 5, cap: 'round' },
-    { d: CABLE, stroke: lin(10, 90, 80, 10, [0, '#FF9DC4'], [1, '#C3B1FF']), sw: 2.8, cap: 'round' },
+    { d: CABLE, stroke: lin(10, 90, 70, 6, [0, '#FF9DC4'], [1, '#C3B1FF']), sw: 2.8, cap: 'round' },
     { d: CABLE_RING, stroke: '#FFFFFF88', sw: 0.8, cap: 'round', tf: [{ t: [-0.6, -0.6] }] },
-    // plug at the cable's end
-    { tf: [{ t: plugAt }, { r: 14 }], g: [
-      { r: [-2, -2.6, 7, 5.2, 1.6], fill: '#C3B1FF', stroke: OUT, sw: 1.6 },
-      { r: [5, -1.6, 3.4, 3.2, 0.6], fill: '#E6E9F8', stroke: OUT, sw: 1.2 },
-      { d: 'M-0.6 -1.2H3.4', stroke: '#EEE7FF', sw: 0.9, cap: 'round' },
-    ] },
-    // lives: two full, one half
-    pxHeart(HEART_ROWS, 101, 29, 0),
-    pxHeart(HEART_ROWS, 106, 41.6, 0.2),
-    pxHeart(HALF_ROWS, 108.2, 54.4, 0.4),
+    consoleBox,
+    hud,
     coin,
     plus1,
+    glint(114, 18, 3, 0, '#FFF3B0'),
+    glint(84, 19, 1.8, 0.5, '#FFFFFF'),
     controller,
-    pxSpark(54, 110, 1, '#7CF5FF', 0),
-    pxSpark(110, 84, 1.3, '#FFE066', 0.5),
-    pxSpark(36, 6, 1, '#FF9DC4', 0.25),
-    glint(72, 114, 2.2, 0.7, '#E6DEFF'),
+    glint(48, 112, 2.2, 0.7, '#E6DEFF'),
+    glint(8, 60, 1.8, 0.3, '#FFC2DA'),
   ],
 };
 
