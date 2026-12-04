@@ -585,6 +585,51 @@ half4 main(float2 xy) {
   col += step(0.985, hash(g + floor(t * 4.0))) * 0.8;
   return half4(col, 1.0);
 }`,
+  // Moonlit: cool silver-to-blue, a slow moonbeam sweep and a few twinkling stars inside the letters.
+  moon: `
+half4 main(float2 xy) {
+  float2 uv = xy / res;
+  float3 col = mix(c1, c2, smoothstep(0.15, 0.95, uv.y + 0.04 * sin(uv.x * 7.0 + t)));
+  col = mix(col, c3, smoothstep(0.7, 1.0, uv.y) * 0.5);
+  col += smoothstep(0.1, 0.0, abs(fract(uv.x * 0.4 - t * 0.12) - 0.5)) * 0.45;
+  float2 g = floor(xy / 3.0);
+  float s = step(0.992, hash(g));
+  col += s * (0.5 + 0.5 * sin(t * 3.0 + hash(g + 3.1) * 6.28)) * 0.9;
+  return half4(col, 1.0);
+}`,
+  // Jade Leaf: deep jade to pale celadon with diagonal leaf veins drifting through and a gold glint.
+  jade: `
+half4 main(float2 xy) {
+  float2 uv = xy / res;
+  float vein = 0.5 + 0.5 * sin((uv.x * 3.0 + uv.y * 1.4 - t * 0.35) * 6.28318);
+  float3 col = mix(c2, c1, smoothstep(0.25, 0.85, vein * 0.6 + (1.0 - uv.y) * 0.5));
+  col = mix(col, c2 * 0.7, smoothstep(0.02, 0.0, abs(fract(uv.x * 2.2 + uv.y * 0.9 - t * 0.2) - 0.5)) * 0.5);
+  col += c3 * smoothstep(0.045, 0.0, abs(fract(uv.x * 0.6 - uv.y * 0.25 - t * 0.28) - 0.5)) * 0.9;
+  return half4(col, 1.0);
+}`,
+  // Sakura Bloom: blush pink to white with soft petals drifting across the letters.
+  sakura: `
+half4 main(float2 xy) {
+  float2 uv = xy / res;
+  float3 col = mix(c1, c2, 0.5 + 0.5 * sin((uv.x * 1.2 - t * 0.2) * 6.28318));
+  float2 p = float2(xy.x * 0.11 - t * 1.4, xy.y * 0.16 + t * 0.6);
+  float2 cell = floor(p);
+  float2 f = fract(p) - 0.5 - (hash2(cell) - 0.5) * 0.5;
+  float petal = smoothstep(0.24, 0.12, length(f * float2(1.0, 1.7))) * step(0.55, hash(cell + 7.0));
+  col = mix(col, c3, petal * 0.85);
+  col += smoothstep(0.07, 0.0, abs(fract(uv.x * 0.5 - t * 0.18) - 0.5)) * 0.25;
+  return half4(col, 1.0);
+}`,
+  // Terminal: phosphor green with scanlines, a faint flicker and a slow refresh band.
+  term: `
+half4 main(float2 xy) {
+  float2 uv = xy / res;
+  float scan = 0.88 + 0.12 * step(0.5, fract(xy.y * 0.5));
+  float flick = 0.94 + 0.06 * hash(float2(floor(t * 12.0), 1.0));
+  float band = smoothstep(0.12, 0.0, abs(fract(uv.y - t * 0.35) - 0.5)) * 0.35;
+  float3 col = c1 * scan * flick + c2 * band;
+  return half4(col, 1.0);
+}`,
 };
 
 export type FxKind = 'bg' | 'deco' | 'effect' | 'text';

@@ -127,9 +127,12 @@ export function FxName({
   maxWidth = 320,
   fallbackStyle,
   numberOfLines = 1,
+  stillColor,
 }: {
   text: string;
   fx: string;
+  /** Colour of the still (non-live) name; defaults to the first shader colour. */
+  stillColor?: string;
   colors?: string[];
   live?: boolean;
   glow?: boolean;
@@ -142,7 +145,7 @@ export function FxName({
   const [a, b] = fxColors(colors);
   const still = (
     <Text
-      style={[fallbackStyle, { color: a }, glow ? { textShadowColor: b, textShadowRadius: fontSize * 0.5, textShadowOffset: { width: 0, height: 0 } } : null]}
+      style={[fallbackStyle, { color: stillColor ?? a }, glow ? { textShadowColor: b, textShadowRadius: fontSize * 0.5, textShadowOffset: { width: 0, height: 0 } } : null]}
       numberOfLines={numberOfLines}
     >
       {text}

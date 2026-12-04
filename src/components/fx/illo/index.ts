@@ -9,6 +9,7 @@ import { DECOS5 } from './decos5';
 import { HD_DECOS } from './decosHd';
 import { HD_EFFECTS } from './effectsHd';
 import { HD_WRAPS } from './wrapsHd';
+import { BUNDLE_COVERS, BUNDLE_DECOS, BUNDLE_EFFECTS, BUNDLE_PLATES } from './bundles';
 import type { Illo } from './kit';
 import { HD_PLATES2 } from './plates2';
 import { HD_PLATES3 } from './plates3';
@@ -16,21 +17,21 @@ import { HD_PLATES } from './platesHd';
 
 export type IlloSlot = 'deco' | 'cover' | 'plate' | 'effect' | 'card';
 
-const ALL_DECOS: Record<string, Illo> = { ...DECOS5, ...DECOS4, ...DECOS3, ...DECOS2, ...HD_DECOS };
+const ALL_DECOS: Record<string, Illo> = { ...BUNDLE_DECOS, ...DECOS5, ...DECOS4, ...DECOS3, ...DECOS2, ...HD_DECOS };
 const ALL_CARDS: Record<string, Illo> = { ...HD_CARDS, ...HD_CARDS2 };
-const ALL_EFFECTS: Record<string, Illo> = { ...HD_EFFECTS };
+const ALL_EFFECTS: Record<string, Illo> = { ...BUNDLE_EFFECTS, ...HD_EFFECTS };
 
 export function illoFor(slot: IlloSlot, key: string): Illo | null {
   if (slot === 'deco') return ALL_DECOS[key] ?? null;
   if (slot === 'effect') return ALL_EFFECTS[key] ?? null;
   if (slot === 'card') return ALL_CARDS[key] ?? HD_WRAPS[key]?.top ?? null;
-  if (slot === 'plate') return HD_PLATES[key] ?? HD_PLATES2[key] ?? HD_PLATES3[key] ?? null;
-  return HD_COVERS[key] ?? null;
+  if (slot === 'plate') return BUNDLE_PLATES[key] ?? HD_PLATES[key] ?? HD_PLATES2[key] ?? HD_PLATES3[key] ?? null;
+  return BUNDLE_COVERS[key] ?? HD_COVERS[key] ?? null;
 }
 
 export const ILLO_KEYS = {
   deco: Object.keys(ALL_DECOS),
-  scene: [...Object.keys(HD_COVERS), ...Object.keys(HD_PLATES), ...Object.keys(HD_PLATES2), ...Object.keys(HD_PLATES3)],
+  scene: [...Object.keys(BUNDLE_COVERS), ...Object.keys(BUNDLE_PLATES), ...Object.keys(HD_COVERS), ...Object.keys(HD_PLATES), ...Object.keys(HD_PLATES2), ...Object.keys(HD_PLATES3)],
   effect: Object.keys(ALL_EFFECTS),
   card: [...Object.keys(ALL_CARDS), ...Object.keys(HD_WRAPS)],
 };
