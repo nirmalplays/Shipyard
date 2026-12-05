@@ -24,7 +24,9 @@ export function StoriesRow() {
   const me = useMe();
   const [stories, setStories] = useState<Story[]>([]);
   const [seen, setSeen] = useState<Set<string>>(new Set());
-  const [open, setOpen] = useState<number | null>(null);
+  // The viewer gets a snapshot of the groups taken when it opens. The live list re-sorts as stories are marked seen
+  // (unseen first), which used to move a different person under the open viewer and skip through everyone's stories.
+  const [open, setOpen] = useState<{ groups: Group[]; start: number } | null>(null);
   const [adding, setAdding] = useState<'menu' | Picked | null>(null);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -103,7 +105,7 @@ export function StoriesRow() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingHorizontal: 16, paddingVertical: 12 }}>
         <View style={{ alignItems: 'center', width: 72 }}>
           <Pressable
-            onPress={() => (mine.length ? setOpen(0) : setAdding('menu'))}
+            onPress={() => (mine.length ? setOpen({ groups, start: 0 }) : setAdding('menu'))}
             accessibilityRole="button"
             accessibilityLabel={mine.length ? 'View your story' : 'Add to your story'}
             style={{ borderRadius: 40, borderWidth: 2, borderColor: mine.length ? c.bd : 'transparent', padding: 3 }}
@@ -125,7 +127,7 @@ export function StoriesRow() {
           const u = state.users[g.userId];
           const idx = groups.indexOf(g);
           return (
-            <Pressable key={g.userId} onPress={() => setOpen(idx)} style={{ alignItems: 'center', width: 72 }} accessibilityRole="button" accessibilityLabel={`${u?.name ?? 'Member'}'s story`}>
+            <Pressable key={g.userId} onPress={() => setOpen({ groups, start: idx })} style={{ alignItems: 'center', width: 72 }} accessibilityRole="button" accessibilityLabel={`${u?.name ?? 'Member'}'s story`}>
               <View style={{ borderRadius: 40, borderWidth: 2, borderColor: ring(g), padding: 3 }}>
                 <Avatar name={u?.name ?? '?'} userId={g.userId} size={62} />
               </View>
@@ -147,10 +149,10 @@ export function StoriesRow() {
         ]}
       />
       {adding && adding !== 'menu' ? <StoryComposer file={adding} busy={busy} onCancel={() => setAdding(null)} onPost={publish} /> : null}
-      {open !== null && groups[open] ? (
+      {open && open.groups[open.start] ? (
         <StoryViewer
-          groups={groups}
-          start={open}
+          groups={open.groups}
+          start={open.start}
           meId={me.id}
           onSeen={markSeen}
           onClose={() => setOpen(null)}

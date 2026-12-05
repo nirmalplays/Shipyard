@@ -376,7 +376,7 @@ export default function Profile() {
               const n = t === 'Projects' ? projects.length : t === 'Badges' ? (badges ? earned.length : u.badges.length) : t === 'Posts' ? posts.length : null;
               return (
                 <Pressable key={t} onPress={() => { haptic('tick'); setTab(t); }} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} style={{ flex: 1, height: 40, alignItems: 'center', justifyContent: 'center', borderBottomWidth: tab === t ? 1.5 : 0, borderBottomColor: c.tx }}>
-                  <Text style={[type.callout, tab === t ? weight(500) : null, { color: tab === t ? c.tx : c.sub }]}>
+                  <Text style={[type.callout, tab === t ? weight(500) : null, { color: tab === t ? c.tx : c.sub }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                     {t}
                     {n != null ? ` ${n}` : ''}
                   </Text>

@@ -444,7 +444,7 @@ function Matching({ p, onDone, onBack, error }: { p: OnboardingProfile; onDone: 
 
           <Animated.View style={[{ position: 'absolute', zIndex: 1, left: 8, right: 8, top: 28, height: 330, borderRadius: 28, backgroundColor: sig.violet, padding: 22 }, cardStyle]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.2, color: 'rgba(255,255,255,0.8)' }}>POD Â· 10 MEMBERS</Text>
+              <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.2, color: 'rgba(255,255,255,0.8)' }}>YOUR POD</Text>
               <View style={{ backgroundColor: sig.lime, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}>
                 <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.2, color: '#0B0A12' }}>MATCHED</Text>
               </View>
@@ -454,13 +454,14 @@ function Matching({ p, onDone, onBack, error }: { p: OnboardingProfile; onDone: 
             </Text>
             <View style={{ position: 'absolute', left: 22, right: 22, bottom: 22 }}>
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-                {[...(p.role ? [p.role] : []), ...p.stack.slice(0, 2), ...GOALS.filter((g) => p.goals.includes(g.key)).map((g) => g.label), ...(p.gradYear ? [`Class of ${p.gradYear}`] : [])].filter(Boolean).map((t) => (
+                {/* At most four short tags so they stay on one or two lines, clear of the matched avatars above. */}
+                {[p.role.split(' + ')[0], p.stack[0], GOALS.find((g) => g.key === p.goal)?.label, p.gradYear ? `Class of ${p.gradYear}` : null].filter((t): t is string => Boolean(t)).map((t) => (
                   <View key={t} style={{ borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 3 }}>
                     <Text style={[type.caption, { color: '#FFFFFF' }]}>{t}</Text>
                   </View>
                 ))}
               </View>
-              <Text style={[type.footnote, { color: 'rgba(255,255,255,0.85)' }]}>Your Captain says hi first Â· {p.city}</Text>
+              <Text style={[type.footnote, { color: 'rgba(255,255,255,0.85)' }]}>Your Captain says hi first · {p.city}</Text>
             </View>
           </Animated.View>
 

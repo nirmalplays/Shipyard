@@ -1,7 +1,7 @@
 // Avatar decorations, round 4. View box 120 x 120; the avatar is the circle at (60, 60), radius 35.
 // Same house style as decosHd: one chunky focal object breaking out of the ring, bold dark outline,
 // 3-tone cel shading clipped to each silhouette, a connecting ribbon round the ring, light motion. Original designs.
-import { arc, heart, Illo, leaf, lin, Node, pixels, rad, sparkle, star } from './kit';
+import { arc, heart, Illo, leaf, lin, Node, rad, sparkle, star } from './kit';
 
 const V: [number, number] = [120, 120];
 const OUT = '#24163A';

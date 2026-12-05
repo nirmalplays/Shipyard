@@ -75,12 +75,39 @@ export function ClipsFeed({ inTab }: { inTab?: boolean }) {
     };
   }, [mode, postIds]);
   const start = useLocalSearchParams<{ start?: string }>().start;
-  const clips = useMemo(() => {
+  const [active, setActive] = useState(0);
+  // The order is fixed once ranked. Firing or saving a clip changes its score, and re-ranking on every change moved a
+  // different clip under the viewer's finger. New posts are appended; a full re-rank happens only for a new ?start= link
+  // or when the share/join stats arrive before the member has swiped.
+  const ranked = useMemo(() => {
     const list = rankClips(state.posts, state.blocked, stats);
     const i = start ? list.findIndex((p) => p.id === start) : -1;
-    return i > 0 ? [list[i], ...list.slice(0, i), ...list.slice(i + 1)] : list;
+    return (i > 0 ? [list[i], ...list.slice(0, i), ...list.slice(i + 1)] : list).map((p) => p.id);
   }, [state.posts, state.blocked, start, stats]);
-  const [active, setActive] = useState(0);
+  const [order, setOrder] = useState<{ start?: string; stats: Stats; ids: string[] } | null>(null);
+  let ids = order?.ids ?? ranked;
+  if (!order || order.start !== start || (order.stats !== stats && active === 0)) {
+    ids = ranked;
+    if (order && order.start !== start) setActive(0);
+    setOrder({ start, stats, ids });
+  } else if (ids.length !== ranked.length || ids.some((id, k) => id !== ranked[k])) {
+    const keep = new Set(ranked);
+    const kept = ids.filter((id) => keep.has(id));
+    const have = new Set(kept);
+    const merged = [...kept, ...ranked.filter((id) => !have.has(id))];
+    if (merged.length !== ids.length || merged.some((id, k) => id !== ids[k])) {
+      ids = merged;
+      setOrder({ start, stats, ids });
+    }
+  }
+  const byId = useMemo(() => new Map(state.posts.map((p) => [p.id, p])), [state.posts]);
+  const clips = ids.map((id) => byId.get(id)).filter((p): p is Post => !!p);
+  // A /clips?start=<id> link while the tab is already open: jump back to the top, where that clip now is.
+  const list = useRef<FlatList<Post>>(null);
+  useEffect(() => {
+    if (!start) return;
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [start]);
   const [muted, setMuted] = useState(false);
   const [onViewable] = useState(() => ({ viewableItems }: { viewableItems: { index?: number | null; isViewable: boolean }[] }) => {
     const v = viewableItems.find((x) => x.isViewable);
@@ -92,6 +119,7 @@ export function ClipsFeed({ inTab }: { inTab?: boolean }) {
   return (
     <View style={{ flex: 1, backgroundColor: BG }} onLayout={(e) => setFeedH(Math.round(e.nativeEvent.layout.height))}>
       <FlatList
+        ref={list}
         data={clips}
         keyExtractor={(p) => p.id}
         pagingEnabled

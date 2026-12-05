@@ -1,5 +1,5 @@
 // Counting Sheep bundle: a sleepy sheep in a nightcap, clouds, a crescent moon and stars on strings.
-import { arc, emitter, Illo, lin, mirror, Node, rad, rnd, sparkle, star } from './kit';
+import { Illo, lin, mirror, Node, rad, rnd, sparkle, star } from './kit';
 
 const INK = '#24163A';
 const S = {
@@ -218,6 +218,7 @@ export function sheepPlate(): Illo {
 
 // ================================================================== WHOLE-CARD FRAME
 /** A satin ribbon running down a card edge from y0 to y1, gently waving, with little star charms. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- spare art helper, kept for upcoming pieces
 function ribbon(x: number, y0: number, y1: number, seed: number): Node[] {
   let d = `M${x - 3} ${y0}`;
   let e = '';

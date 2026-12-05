@@ -51,18 +51,21 @@ export function TwoFactorPrompt() {
     if (code6.length !== 6 || busy) return;
     setBusy(true);
     setMsg('');
-    const f = await verifiedTotp();
-    if (!f) {
+    try {
+      const f = await verifiedTotp();
+      if (!f) return setMsg('No authenticator is set up on this account.');
+      const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: f.id, code: code6 });
+      if (error) {
+        haptic('error');
+        setCode('');
+        setMsg(nice(error.message));
+      } else haptic('success');
+    } catch (e) {
+      // Offline or a network error: without this the Verify button stayed spinning forever.
+      setMsg(nice(e instanceof Error ? e.message : undefined));
+    } finally {
       setBusy(false);
-      return setMsg('No authenticator is set up on this account.');
     }
-    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: f.id, code: code6 });
-    setBusy(false);
-    if (error) {
-      haptic('error');
-      setCode('');
-      setMsg(nice(error.message));
-    } else haptic('success');
   }, [code, busy]);
   // Submit as soon as the sixth digit is typed (or pasted / autofilled).
   const onChange = (v: string) => {
@@ -98,17 +101,28 @@ export function TwoFactorSettings() {
     setStep(f ? { kind: 'on', factorId: f.id } : { kind: 'off' });
   }, []);
   useEffect(() => {
-    verifiedTotp().then((f) => setStep(f ? { kind: 'on', factorId: f.id } : { kind: 'off' }));
+    verifiedTotp()
+      .then((f) => setStep(f ? { kind: 'on', factorId: f.id } : { kind: 'off' }))
+      .catch(() => {
+        setStep({ kind: 'off' });
+        setMsg("Couldn't check your two-factor status. Check your connection and reopen this page.");
+      });
   }, []);
 
   const start = async () => {
     setBusy(true);
     setMsg('');
-    // Drop half-finished set-ups first, or a second enroll fails on the duplicate name.
-    const { data: all } = await supabase.auth.mfa.listFactors();
-    for (const f of all?.all ?? []) if (f.status !== 'verified') await supabase.auth.mfa.unenroll({ factorId: f.id });
-    const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: `Authenticator ${Date.now().toString(36)}` });
-    setBusy(false);
+    let data, error;
+    try {
+      // Drop half-finished set-ups first, or a second enroll fails on the duplicate name.
+      const { data: all } = await supabase.auth.mfa.listFactors();
+      for (const f of all?.all ?? []) if (f.status !== 'verified') await supabase.auth.mfa.unenroll({ factorId: f.id });
+      ({ data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: `Authenticator ${Date.now().toString(36)}` }));
+    } catch (e) {
+      error = e instanceof Error ? e : null;
+    } finally {
+      setBusy(false);
+    }
     if (error || !data) return setMsg(nice(error?.message));
     const raw = data.totp.qr_code;
     const qr = raw.startsWith('data:') ? decodeURIComponent(raw.slice(raw.indexOf(',') + 1)) : raw;
@@ -121,25 +135,26 @@ export function TwoFactorSettings() {
     if (code.length !== 6) return;
     setBusy(true);
     setMsg('');
-    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: step.factorId, code });
-    if (error) {
-      setBusy(false);
-      haptic('error');
-      setCode('');
-      return setMsg(nice(error.message));
-    }
-    if (step.kind === 'on') {
-      // Turning off: the fresh code raised this session to aal2, which Supabase requires to remove a factor.
-      const { error: e2 } = await supabase.auth.mfa.unenroll({ factorId: step.factorId });
-      if (e2) {
-        setBusy(false);
-        return setMsg(nice(e2.message));
+    try {
+      const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: step.factorId, code });
+      if (error) {
+        haptic('error');
+        setCode('');
+        return setMsg(nice(error.message));
       }
+      if (step.kind === 'on') {
+        // Turning off: the fresh code raised this session to aal2, which Supabase requires to remove a factor.
+        const { error: e2 } = await supabase.auth.mfa.unenroll({ factorId: step.factorId });
+        if (e2) return setMsg(nice(e2.message));
+      }
+      haptic('success');
+      setCode('');
+      await refresh();
+    } catch (e) {
+      setMsg(nice(e instanceof Error ? e.message : undefined));
+    } finally {
+      setBusy(false);
     }
-    haptic('success');
-    setBusy(false);
-    setCode('');
-    await refresh();
   };
 
   if (step.kind === 'loading') return <ActivityIndicator color={c.sub} style={{ marginTop: 40 }} />;
@@ -177,7 +192,7 @@ export function TwoFactorSettings() {
           <Text style={[type.callout, weight(500), { color: c.tx }]}>2. Type the 6-digit code it shows</Text>
           <CodeInput value={code} onChange={setCode} onDone={confirm} />
           <Button title="Confirm and turn on" onPress={confirm} loading={busy} disabled={code.length !== 6} />
-          <Button title="Cancel" variant="secondary" onPress={async () => { await supabase.auth.mfa.unenroll({ factorId: step.factorId }); refresh(); }} />
+          <Button title="Cancel" variant="secondary" onPress={async () => { await supabase.auth.mfa.unenroll({ factorId: step.factorId }).catch(() => {}); refresh().catch(() => setStep({ kind: 'off' })); }} />
         </>
       ) : (
         <>

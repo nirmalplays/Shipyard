@@ -1,9 +1,10 @@
 // Cosmetics engine entry points. `live` draws the real GPU shader (profile header, Customize preview); otherwise a cheap
 // static stand-in is drawn (feeds, chat, lists), because a page can only hold a handful of live GPU canvases.
 import React, { useId, useState } from 'react';
-import { LayoutChangeEvent, StyleProp, Text, TextStyle, View, ViewStyle } from 'react-native';
+import { LayoutChangeEvent, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useReducedMotion } from '../../theme/motion';
+import { mono } from '../../theme/tokens';
 import { FxView } from './FxView';
 import { CARD_EDGE, CARD_VB, DECO_SCALE, illoFor, IlloSlot, WRAP_BOTTOM_EDGE, WRAP_BOTTOM_VB, WRAP_SIDE_VB, wrapFor } from './illo';
 import type { Illo } from './illo/kit';
@@ -153,9 +154,12 @@ export function FxName({
   );
   if (!live) return still;
   const h = Math.round(fontSize * 1.5);
+  // The live canvas draws the text itself, so carry over the name style's mono font and upper case (Terminal, Caps).
+  const flat = StyleSheet.flatten(fallbackStyle) ?? {};
+  const drawn = flat.textTransform === 'uppercase' ? text.toUpperCase() : text;
   return (
     <View accessibilityRole="text" accessibilityLabel={text}>
-      <FxView kind="text" fx={fx} colors={fxColors(colors)} width={maxWidth} height={h} live={!reduced} text={text} fontSize={fontSize} glow={glow} fallback={still} />
+      <FxView kind="text" fx={fx} colors={fxColors(colors)} width={maxWidth} height={h} live={!reduced} text={drawn} mono={flat.fontFamily === mono} fontSize={fontSize} glow={glow} fallback={still} />
     </View>
   );
 }

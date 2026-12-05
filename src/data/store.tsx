@@ -15,6 +15,7 @@ import { REP } from './rep';
 import { createSeedState, STATE_VERSION, uid } from './seed';
 import { Ranked, rankForYou } from './feed';
 import { pointsFor, scoreStackle, todaysPuzzles } from './games';
+import { inAppBrowser, openInRealBrowser } from './inAppBrowser';
 import type {
   AppState,
   Conversation,
@@ -453,6 +454,11 @@ function useStoreValue() {
         setError(null);
         await AsyncStorage.setItem(MODE_KEY, 'cloud');
         if (Platform.OS === 'web') {
+          // Google blocks sign-in inside Instagram/WhatsApp/LinkedIn/Gmail browsers. Move to the real browser first.
+          if (inAppBrowser()) {
+            if (openInRealBrowser()) return;
+            throw new Error('Google sign-in does not work inside this app\'s browser. Tap ⋯ and choose "Open in Safari" (or your browser), then sign in.');
+          }
           const { error: e } = await supabase.auth.signInWithOAuth({
             provider: 'google',
             options: { redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined },

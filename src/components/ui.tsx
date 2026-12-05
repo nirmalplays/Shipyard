@@ -2,8 +2,8 @@
 // spring press feedback on the UI thread. All colours, sizes and weights come from theme/tokens.
 import { router } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
-import { ChevronLeft, ChevronRight } from 'lucide-react-native';
-import React from 'react';
+import { ChevronLeft, ChevronRight, Eye, EyeOff } from 'lucide-react-native';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -623,11 +623,28 @@ export function LevelBadge({ rep }: { rep: number }) {
 
 // ---------------------------------------------------------------- inputs and content
 export function Input(props: TextInputProps & { label?: string }) {
-  const { label, style, ...rest } = props;
+  const { label, style, secureTextEntry, ...rest } = props;
+  // Password fields get a show/hide eye (phone and web).
+  const [shown, setShown] = useState(false);
   return (
     <View style={{ gap: 6 }}>
       {label ? <T variant="label">{label}</T> : null}
-      <TextInput placeholderTextColor={c.textTertiary} style={[styles.input, style]} {...rest} />
+      {secureTextEntry ? (
+        <View style={{ justifyContent: 'center' }}>
+          <TextInput placeholderTextColor={c.textTertiary} style={[styles.input, { paddingRight: 46 }, style]} secureTextEntry={!shown} autoCorrect={false} autoCapitalize="none" {...rest} />
+          <Pressable
+            onPress={() => setShown((v) => !v)}
+            accessibilityRole="button"
+            accessibilityLabel={shown ? 'Hide password' : 'Show password'}
+            hitSlop={8}
+            style={{ position: 'absolute', right: 4, width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Icon as={shown ? EyeOff : Eye} size={19} color={c.sub} />
+          </Pressable>
+        </View>
+      ) : (
+        <TextInput placeholderTextColor={c.textTertiary} style={[styles.input, style]} {...rest} />
+      )}
     </View>
   );
 }

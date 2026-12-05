@@ -381,7 +381,7 @@ export function styledName(name: string, art?: CosmeticArt | null): { text: stri
   const s = art.style ?? 'sans';
   const style: TextStyle =
     s === 'mono' ? { fontFamily: mono } :
-    s === 'serif' ? { ...serifItalic, fontSize: undefined } :
+    s === 'serif' ? { ...serifItalic } :
     s === 'heavy' ? { ...weight(600), letterSpacing: -0.4 } :
     s === 'light' ? { ...weight(300) } :
     s === 'spaced' ? { letterSpacing: 2, textTransform: 'uppercase' } :

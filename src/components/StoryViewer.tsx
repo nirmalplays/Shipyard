@@ -79,10 +79,20 @@ export function StoryViewer({
   const paused = viewers !== null || confirmDelete || held || zoomed || loading;
   const mine = group?.userId === meId;
 
+  // Likes changed in this viewer win over the initial load, so a slow load can't flip a heart the member just tapped.
+  const touched = useRef(new Set<string>());
+  // One like request at a time per story, in tap order, so like / unlike / like can't land on the server out of order.
+  const likeQueue = useRef(new Map<string, Promise<unknown>>());
   useEffect(() => {
     const ids = groups.flatMap((x) => (x.userId === meId ? [] : x.stories.map((st) => st.id)));
     myStoryLikes(meId, ids)
-      .then(setLiked)
+      .then((server) =>
+        setLiked((cur) => {
+          const n = new Set([...server].filter((id) => !touched.current.has(id)));
+          for (const id of touched.current) if (cur.has(id)) n.add(id);
+          return n;
+        }),
+      )
       .catch(() => {});
   }, [groups, meId]);
   useEffect(
@@ -155,13 +165,24 @@ export function StoryViewer({
     } else haptic('tick');
     if (on === liked.has(story.id)) return;
     const id = story.id;
-    setLiked((s0) => {
-      const n = new Set(s0);
-      if (on) n.add(id);
-      else n.delete(id);
-      return n;
-    });
-    likeStory(id, on).catch((e) => showToast(e instanceof Error ? e.message : String(e)));
+    const set = (v: boolean) =>
+      setLiked((s0) => {
+        const n = new Set(s0);
+        if (v) n.add(id);
+        else n.delete(id);
+        return n;
+      });
+    touched.current.add(id);
+    set(on);
+    const run = (likeQueue.current.get(id) ?? Promise.resolve())
+      .catch(() => {})
+      .then(() => likeStory(id, on))
+      .catch((e) => {
+        // Put the heart back the way the server has it, unless a newer tap is already queued.
+        if (likeQueue.current.get(id) === run) set(!on);
+        showToast(e instanceof Error ? e.message : String(e));
+      });
+    likeQueue.current.set(id, run);
   };
 
   // One layer handles every one-finger touch: tap = previous / next (by side), double-tap = like, hold = pause.

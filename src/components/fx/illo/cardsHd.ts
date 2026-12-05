@@ -29,6 +29,7 @@ interface CatLook {
 
 
 /** A tapered tabby stripe: thick at the spine, curling round the body to a point. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- spare art helper, kept for upcoming pieces
 const stripe = (x: number, top: number, len: number, w: number, bend: number) =>
   `M${x - w} ${top}Q${x + bend} ${top + len * 0.55} ${x + bend * 0.4} ${top + len}Q${x + bend * 0.6 + w * 0.3} ${top + len * 0.5} ${x + w} ${top}Z`;
 /** A puffy outlined "Z" (filled, not a font glyph). */

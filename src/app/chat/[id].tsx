@@ -382,7 +382,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
         }
       >
         {selected && !selected.deletedAt ? (
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 6, paddingVertical: 6, borderRadius: 28, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 6, paddingVertical: 6, borderRadius: 28, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd }}>
             {[...REACTIONS, ...(conv.kind !== 'dm' && selected.senderId !== meId ? ['helpful'] : [])].map((r) => {
               const on = (selected.reactions[r] ?? []).includes(meId);
               return (
@@ -399,7 +399,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
                     actions.reactMessage(selected.id, r);
                     setSelected(null);
                   }}
-                  style={{ minWidth: 40, height: 40, paddingHorizontal: r === 'helpful' ? 10 : 0, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.s2 : 'transparent' }}
+                  style={{ minWidth: 36, height: 40, paddingHorizontal: r === 'helpful' ? 10 : 0, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.s2 : 'transparent' }}
                 >
                   <Text style={{ fontSize: r === 'helpful' ? 13 : 24, color: c.tx }}>{r === 'helpful' ? '✅ Helpful' : r}</Text>
                 </Pressable>

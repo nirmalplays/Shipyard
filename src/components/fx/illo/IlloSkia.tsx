@@ -88,16 +88,19 @@ function Shape({ n, style, f, colors, blur, sw }: { n: Node; style: 'fill' | 'st
 
 function Body({ n, colors, clock }: { n: Node; colors: string[]; clock: SharedValue<number> | null }) {
   const hasShape = !!(n.d || n.c || n.r || n.e);
+  // 'none' means no paint (SVG semantics). Skia would parse it as an unknown colour and paint black.
+  const fill = n.fill === 'none' ? undefined : n.fill;
+  const stroke = n.stroke === 'none' ? undefined : n.stroke;
   return (
     <>
       {hasShape && n.glow ? (
         <Group opacity={0.85}>
-          {n.fill ? <Shape n={n} style="fill" f={n.fill} colors={colors} blur={n.glow} /> : null}
-          {n.stroke ? <Shape n={n} style="stroke" f={n.stroke} colors={colors} blur={n.glow} sw={(n.sw ?? 1) * 1.6} /> : null}
+          {fill ? <Shape n={n} style="fill" f={fill} colors={colors} blur={n.glow} /> : null}
+          {stroke ? <Shape n={n} style="stroke" f={stroke} colors={colors} blur={n.glow} sw={(n.sw ?? 1) * 1.6} /> : null}
         </Group>
       ) : null}
-      {hasShape && n.fill ? <Shape n={n} style="fill" f={n.fill} colors={colors} /> : null}
-      {hasShape && n.stroke ? <Shape n={n} style="stroke" f={n.stroke} colors={colors} /> : null}
+      {hasShape && fill ? <Shape n={n} style="fill" f={fill} colors={colors} /> : null}
+      {hasShape && stroke ? <Shape n={n} style="stroke" f={stroke} colors={colors} /> : null}
       {n.g?.length ? (
         n.clip && pathOf(n.clip) ? (
           <Group clip={pathOf(n.clip)!}>

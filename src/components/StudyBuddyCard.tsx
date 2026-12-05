@@ -7,7 +7,7 @@ import { Pressable, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { haptic } from '../theme/haptics';
-import { c, mono, serifItalic, sig, weight } from '../theme/tokens';
+import { c, mono, serifItalic, weight } from '../theme/tokens';
 import { Avatar, Icon } from './ui';
 
 const IW = 140;

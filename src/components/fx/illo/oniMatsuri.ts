@@ -1,7 +1,7 @@
 // Oni Matsuri bundle: a festival-night oni. Lacquer red, black lacquer, gold leaf, bone.
 // Deco 120 x 120 (avatar circle at 60,60 r 35) · nameplate 360 x 64 · whole-card frame (top 320x230, side 320x80, bottom 320x160)
 // · full-card effect 300 x 560 · cover 320 x 120.
-import { arc, emitter, leaf, lin, mirror, Node, rad, rnd, sparkle, star, Illo } from './kit';
+import { arc, emitter, lin, mirror, Node, rad, rnd, sparkle, star, Illo } from './kit';
 
 export const INK = '#24163A';
 const O = {
@@ -28,6 +28,7 @@ const T = (x: number, y: number, s = 1, r = 0): Node['tf'] => [{ t: [x, y] }, ..
 const FACE = 'M-17 -8C-17 -17 -10 -22 0 -22C10 -22 17 -17 17 -8C19.5 -4 20.5 1 18.5 5.5C17 13.5 10 20 0 20C-10 20 -17 13.5 -18.5 5.5C-20.5 1 -19.5 -4 -17 -8Z';
 const HORN_L = 'M-12 -16C-17 -22 -21 -30 -19 -39C-13 -33 -8 -26 -5.5 -20Z';
 /** Spiky wild mane: alternating long and short spikes from angle a0 to a1 (degrees). */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- spare art helper, kept for upcoming pieces
 function manePath(r1: number, r2: number, a0: number, a1: number, n: number, cy = -4) {
   let d = '';
   for (let i = 0; i <= n * 2; i++) {

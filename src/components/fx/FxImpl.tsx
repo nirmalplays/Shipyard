@@ -48,6 +48,8 @@ export interface FxImplProps {
   text?: string;
   fontSize?: number;
   glow?: boolean;
+  /** Draw the text in Geist Mono (mono name styles such as Terminal). */
+  mono?: boolean;
   /** Illustrated cosmetic (vector scene) instead of a shader. */
   illo?: Illo | null;
 }
@@ -96,10 +98,11 @@ function FillCanvas({ effect, p }: { effect: SkRuntimeEffect; p: FxImplProps }) 
 }
 
 const FONT = require('@expo-google-fonts/geist/600SemiBold/Geist_600SemiBold.ttf');
+const MONO_FONT = require('@expo-google-fonts/geist-mono/400Regular/GeistMono_400Regular.ttf');
 
 function TextCanvas({ effect, p }: { effect: SkRuntimeEffect; p: FxImplProps }) {
   const size = p.fontSize ?? 16;
-  const font = useFont(FONT, size);
+  const font = useFont(p.mono ? MONO_FONT : FONT, size);
   const text = p.text ?? '';
   const padX = p.glow ? size * 0.4 : 1;
   const measured = font ? Math.ceil(font.measureText(text).width) + padX * 2 : 0;
