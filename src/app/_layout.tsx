@@ -20,6 +20,7 @@ import { Toast } from '../components/Toast';
 import { useWide } from '../components/ui';
 import { StoreProvider, useStore } from '../data/store';
 import { usePushNotifications } from '../lib/push';
+import { useAutoUpdate } from '../lib/autoUpdate';
 import { loadHapticLevel } from '../theme/haptics';
 import { c, scheme } from '../theme/tokens';
 import '../lib/livekitSetup';
@@ -178,6 +179,7 @@ function Gate() {
 loadHapticLevel();
 
 export default function RootLayout() {
+  useAutoUpdate();
   const [loaded, failed] = useFonts({
     Geist_300Light,
     Geist_400Regular,
