@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=40" />
+  <link rel="stylesheet" href="styles.css?v=41" />
 </head>
 <body data-page="home">
   <a class="skip" href="#main">Skip to content</a>
@@ -141,34 +141,58 @@
       <h2>Pick a part. <em>See what it does.</em></h2>
       <div class="seg" role="tablist" aria-label="App sections"><button type="button" role="tab" data-t="pods" aria-selected="true" class="on">Pods</button><button type="button" role="tab" data-t="learn" aria-selected="false">Learn</button><button type="button" role="tab" data-t="skill" aria-selected="false">Skill Check</button><button type="button" role="tab" data-t="jobs" aria-selected="false">Jobs</button><button type="button" role="tab" data-t="career" aria-selected="false">Career</button><button type="button" role="tab" data-t="play" aria-selected="false">Play</button></div>
       <div class="panel on" data-p="pods" role="tabpanel">
-        <div class="pc pc-shot"><div class="phone"><img src="media/pods.jpg" alt="Pods screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
-        <div class="pc pc-main"><span class="mono">Pods</span><h3>A crew at your level.</h3><p>Matched on goals, level, stack, city and graduation year. Chat, call and run mock interviews together.</p></div>
-        <div class="pc"><span class="mono">Matching</span><span class="chip">Goals · level · stack</span><p>Five profile fields decide who you are matched with.</p></div><div class="pc"><span class="mono">Talk</span><span class="chip">Chat · voice · video</span><p>Group chat plus calls you can start from the Pod.</p></div><div class="pc"><span class="mono">One to one</span><span class="chip">Study Buddy</span><p>Pair with a single partner on days a Pod is too much.</p></div>
+        <div class="pc pc-main">
+          <span class="mono">01 · Pods</span>
+          <h3>A crew at your level.</h3>
+          <p class="pc-lead">Matched on goals, level, stack, city and graduation year. Chat, call and run mock interviews together.</p>
+          <ul class="pc-list"><li><span class="mono">Matching</span><div><b>Goals · level · stack</b><p>Five profile fields decide who you are matched with.</p></div></li><li><span class="mono">Talk</span><div><b>Chat · voice · video</b><p>Group chat plus calls you can start from the Pod.</p></div></li><li><span class="mono">One to one</span><div><b>Study Buddy</b><p>Pair with a single partner on days a Pod is too much.</p></div></li></ul>
+        </div>
+        <div class="pc pc-shot"><div class="shot-glow" aria-hidden="true"></div><div class="phone"><img src="media/pods.jpg" alt="Pods screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
       </div>
       <div class="panel" data-p="learn" role="tabpanel" hidden>
-        <div class="pc pc-shot"><div class="phone"><img src="media/learn.jpg" alt="Learn screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
-        <div class="pc pc-main"><span class="mono">Learn</span><h3>Learn what gets asked.</h3><p>Short lessons across forty-nine topics, with live classes and progress saved to your account.</p></div>
-        <div class="pc"><span class="mono">Topics</span><span class="chip">49 skill topics</span><p>From the basics to what interviewers dig into.</p></div><div class="pc"><span class="mono">Live</span><span class="chip">Classes</span><p>Join live sessions from mentors and Learning Pods.</p></div><div class="pc"><span class="mono">Progress</span><span class="chip">Saved to account</span><p>Carry on from any phone or the web app.</p></div>
+        <div class="pc pc-main">
+          <span class="mono">02 · Learn</span>
+          <h3>Learn what gets asked.</h3>
+          <p class="pc-lead">Short lessons across forty-nine topics, with live classes and progress saved to your account.</p>
+          <ul class="pc-list"><li><span class="mono">Topics</span><div><b>49 skill topics</b><p>From the basics to what interviewers dig into.</p></div></li><li><span class="mono">Live</span><div><b>Classes</b><p>Join live sessions from mentors and Learning Pods.</p></div></li><li><span class="mono">Progress</span><div><b>Saved to account</b><p>Carry on from any phone or the web app.</p></div></li></ul>
+        </div>
+        <div class="pc pc-shot"><div class="shot-glow" aria-hidden="true"></div><div class="phone"><img src="media/learn.jpg" alt="Learn screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
       </div>
       <div class="panel" data-p="skill" role="tabpanel" hidden>
-        <div class="pc pc-shot"><div class="phone"><img src="media/skillcheck.jpg" alt="Skill Check screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
-        <div class="pc pc-main"><span class="mono">Skill Check</span><h3>Prove it in forty minutes.</h3><p>Twenty questions mixing multiple choice, written answers and coding tasks.</p></div>
-        <div class="pc"><span class="mono">Format</span><span class="chip">20 questions · 40 min</span><p>One topic per check, timed.</p></div><div class="pc"><span class="mono">Grading</span><span class="chip">AI vs model answer</span><p>Written and coding answers are marked point by point.</p></div><div class="pc"><span class="mono">Result</span><span class="chip">Where you lost marks</span><p>A low score tells you what to study next.</p></div>
+        <div class="pc pc-main">
+          <span class="mono">03 · Skill Check</span>
+          <h3>Prove it in forty minutes.</h3>
+          <p class="pc-lead">Twenty questions mixing multiple choice, written answers and coding tasks.</p>
+          <ul class="pc-list"><li><span class="mono">Format</span><div><b>20 questions · 40 min</b><p>One topic per check, timed.</p></div></li><li><span class="mono">Grading</span><div><b>AI vs model answer</b><p>Written and coding answers are marked point by point.</p></div></li><li><span class="mono">Result</span><div><b>Where you lost marks</b><p>A low score tells you what to study next.</p></div></li></ul>
+        </div>
+        <div class="pc pc-shot"><div class="shot-glow" aria-hidden="true"></div><div class="phone"><img src="media/skillcheck.jpg" alt="Skill Check screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
       </div>
       <div class="panel" data-p="jobs" role="tabpanel" hidden>
-        <div class="pc pc-shot"><div class="phone"><img src="media/internships.jpg" alt="Jobs screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
-        <div class="pc pc-main"><span class="mono">Jobs</span><h3>Honest listings.</h3><p>Internships and jobs from companies, startups and clubs: remote, hybrid and on-site.</p></div>
-        <div class="pc"><span class="mono">Pay</span><span class="chip">Stipend up front</span><p>You see the money before you apply.</p></div><div class="pc"><span class="mono">Cost</span><span class="chip">Never pay to apply</span><p>Real employers do not charge for interviews.</p></div><div class="pc"><span class="mono">Safety</span><span class="chip">Scam-risk score</span><p>Each listing is flagged for warning signs.</p></div>
+        <div class="pc pc-main">
+          <span class="mono">04 · Jobs</span>
+          <h3>Honest listings.</h3>
+          <p class="pc-lead">Internships and jobs from companies, startups and clubs: remote, hybrid and on-site.</p>
+          <ul class="pc-list"><li><span class="mono">Pay</span><div><b>Stipend up front</b><p>You see the money before you apply.</p></div></li><li><span class="mono">Cost</span><div><b>Never pay to apply</b><p>Real employers do not charge for interviews.</p></div></li><li><span class="mono">Safety</span><div><b>Scam-risk score</b><p>Each listing is flagged for warning signs.</p></div></li></ul>
+        </div>
+        <div class="pc pc-shot"><div class="shot-glow" aria-hidden="true"></div><div class="phone"><img src="media/internships.jpg" alt="Jobs screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
       </div>
       <div class="panel" data-p="career" role="tabpanel" hidden>
-        <div class="pc pc-shot"><div class="phone"><img src="media/career.jpg" alt="Career screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
-        <div class="pc pc-main"><span class="mono">Career</span><h3>Run your search like a project.</h3><p>Resume builder, application tracker, resume reviews and free mock interviews with members.</p></div>
-        <div class="pc"><span class="mono">Resume</span><span class="chip">Builder + reviews</span><p>Ask a mentor or peer to review it.</p></div><div class="pc"><span class="mono">Tracker</span><span class="chip">Every application</span><p>Applications and interviews in one place.</p></div><div class="pc"><span class="mono">Mocks</span><span class="chip">Free one-to-one</span><p>Book a mock interview with a member.</p></div>
+        <div class="pc pc-main">
+          <span class="mono">05 · Career</span>
+          <h3>Run your search like a project.</h3>
+          <p class="pc-lead">Resume builder, application tracker, resume reviews and free mock interviews with members.</p>
+          <ul class="pc-list"><li><span class="mono">Resume</span><div><b>Builder + reviews</b><p>Ask a mentor or peer to review it.</p></div></li><li><span class="mono">Tracker</span><div><b>Every application</b><p>Applications and interviews in one place.</p></div></li><li><span class="mono">Mocks</span><div><b>Free one-to-one</b><p>Book a mock interview with a member.</p></div></li></ul>
+        </div>
+        <div class="pc pc-shot"><div class="shot-glow" aria-hidden="true"></div><div class="phone"><img src="media/career.jpg" alt="Career screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
       </div>
       <div class="panel" data-p="play" role="tabpanel" hidden>
-        <div class="pc pc-shot"><div class="phone"><img src="media/play.jpg" alt="Play screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
-        <div class="pc pc-main"><span class="mono">Play</span><h3>Five minutes a day.</h3><p>Daily coding games keep you sharp, and your streak keeps you coming back.</p></div>
-        <div class="pc"><span class="mono">Games</span><span class="chip">Guess · Output · Spot the Bug</span><p>Guess the tech word, predict output, find the bug.</p></div><div class="pc"><span class="mono">Habit</span><span class="chip">Streaks</span><p>Count the days in a row you showed up.</p></div><div class="pc"><span class="mono">Rank</span><span class="chip">Leaderboard</span><p>Climb it with your Pod.</p></div>
+        <div class="pc pc-main">
+          <span class="mono">06 · Play</span>
+          <h3>Five minutes a day.</h3>
+          <p class="pc-lead">Daily coding games keep you sharp, and your streak keeps you coming back.</p>
+          <ul class="pc-list"><li><span class="mono">Games</span><div><b>Guess · Output · Spot the Bug</b><p>Guess the tech word, predict output, find the bug.</p></div></li><li><span class="mono">Habit</span><div><b>Streaks</b><p>Count the days in a row you showed up.</p></div></li><li><span class="mono">Rank</span><div><b>Leaderboard</b><p>Climb it with your Pod.</p></div></li></ul>
+        </div>
+        <div class="pc pc-shot"><div class="shot-glow" aria-hidden="true"></div><div class="phone"><img src="media/play.jpg" alt="Play screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
       </div>
     </section>
 
@@ -208,6 +232,6 @@
     <div class="foot-word" aria-hidden="true">SHIPYARD</div>
     <div class="foot-bar mono"><span>© <span id="yr">2026</span> Shipyard. All rights reserved.</span><span>Android app · v1.0.0</span><span>Nobody ships alone.</span></div>
   </footer>
-  <script src="script.js?v=40" defer></script>
+  <script src="script.js?v=41" defer></script>
 </body>
 </html>

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { APP, VERSION, SUPPORT, SOCIALS, GROUPS, QUICK } from './site/content.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'website');
-const V = '40'; // cache-buster for styles.css / script.js
+const V = '41'; // cache-buster for styles.css / script.js
 const ANDROID_MIN = '7.0'; // React Native minSdk 24
 
 const sizeMB = (f) => { const p = path.join(root, 'downloads', f); return fs.existsSync(p) ? Math.round(fs.statSync(p).size / 1e6) : null; };
@@ -229,9 +229,13 @@ const home = head('Shipyard: jobless together, hired together', 'Shipyard is a f
       <h2>Pick a part. ${em('See what it does.')}</h2>
       <div class="seg" role="tablist" aria-label="App sections">${INSIDE.map((s, i) => `<button type="button" role="tab" data-t="${s.id}" aria-selected="${i === 0}"${i === 0 ? ' class="on"' : ''}>${s.tab}</button>`).join('')}</div>
       ${INSIDE.map((s, i) => `<div class="panel${i === 0 ? ' on' : ''}" data-p="${s.id}" role="tabpanel"${i === 0 ? '' : ' hidden'}>
-        <div class="pc pc-shot">${phone(s.img, `${s.tab} screen in the Shipyard app`)}</div>
-        <div class="pc pc-main"><span class="mono">${s.tab}</span><h3>${s.h}</h3><p>${s.p}</p></div>
-        ${s.cards.map(([k, chip, t]) => `<div class="pc"><span class="mono">${k}</span><span class="chip">${chip}</span><p>${t}</p></div>`).join('')}
+        <div class="pc pc-main">
+          <span class="mono">0${i + 1} · ${s.tab}</span>
+          <h3>${s.h}</h3>
+          <p class="pc-lead">${s.p}</p>
+          <ul class="pc-list">${s.cards.map(([k, chip, t]) => `<li><span class="mono">${k}</span><div><b>${chip}</b><p>${t}</p></div></li>`).join('')}</ul>
+        </div>
+        <div class="pc pc-shot"><div class="shot-glow" aria-hidden="true"></div>${phone(s.img, `${s.tab} screen in the Shipyard app`)}</div>
       </div>`).join('\n      ')}
     </section>
 
@@ -260,7 +264,7 @@ const home = head('Shipyard: jobless together, hired together', 'Shipyard is a f
 ` + foot;
 
 // ------------------------------------------------------------------ DOWNLOAD
-const GALLERY = ['pods', 'learn', 'skillcheck', 'internships', 'career', 'play', 'studybuddy', 'customize', 'explore'];
+const GALLERY = [['pods', 'Pods', 'Find a crew at your level'], ['skillcheck', 'Skill Check', '20 questions, 40 minutes'], ['internships', 'Internships', 'Stipend shown up front'], ['play', 'Daily games', 'Five minutes a day']];
 const shaBlock = (b) => `<div class="sha"><span class="mono">SHA-256</span><div class="sha-row"><code>${b.sha || 'Published with each release'}</code>${b.sha ? `<button class="copy" type="button" data-copy="${b.sha}">Copy</button>` : ''}</div></div>`;
 
 const download = head('Download Shipyard for Android', 'Download the Shipyard Android app (APK): choose the 64-bit or 32-bit build, follow the install steps and verify the file.', 'download') + `
@@ -284,8 +288,10 @@ const download = head('Download Shipyard for Android', 'Download the Shipyard An
     </section>
 
     <section class="blk">
-      <span class="mono label">01 · Screens</span>
-      <div class="gallery" tabindex="0" aria-label="App screenshots">${GALLERY.map((g) => phone(g, `${g} screen in the Shipyard app`)).join('')}</div>
+      <span class="mono label">01 · Inside the app</span>
+      <h2>What you are ${em('installing.')}</h2>
+      <p class="sub">Four of the screens you will use most, exactly as they look on your phone.</p>
+      <div class="show">${GALLERY.map(([img, k, t]) => `<figure class="show-c"><div class="show-v"><div class="shot-glow" aria-hidden="true"></div>${phone(img, `${k} screen in the Shipyard app`)}</div><figcaption><span class="mono">${k}</span><b>${t}</b></figcaption></figure>`).join('')}</div>
     </section>
 
     <section class="blk">
@@ -363,3 +369,4 @@ fs.writeFileSync(path.join(root, 'index.html'), home);
 fs.writeFileSync(path.join(root, 'download.html'), download);
 fs.writeFileSync(path.join(root, 'help.html'), help);
 console.log('website built: index.html, download.html, help.html');
+
