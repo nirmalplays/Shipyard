@@ -42,6 +42,61 @@
     else { var pp = hv.play(); if (pp && pp.catch) pp.catch(function () {}); }
   }
 
+  var fine = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Spotlight Card: pointer position drives a CSS radial light (set only while hovering, no rAF loop).
+  if (fine) {
+    document.querySelectorAll('.spot').forEach(function (el) {
+      el.addEventListener('pointermove', function (e) {
+        var r = el.getBoundingClientRect();
+        el.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+        el.style.setProperty('--my', (e.clientY - r.top) + 'px');
+      }, { passive: true });
+    });
+    // Tilted Card: the hero phone leans toward the pointer.
+    var art = document.querySelector('.hero-art'), ph = art && art.querySelector('.phone');
+    if (ph && !calm) {
+      var raf = 0;
+      art.addEventListener('pointermove', function (e) {
+        if (raf) return;
+        raf = requestAnimationFrame(function () {
+          raf = 0;
+          var r = art.getBoundingClientRect();
+          var x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+          ph.style.transform = 'rotateY(' + (x * 14).toFixed(1) + 'deg) rotateX(' + (-y * 10).toFixed(1) + 'deg) rotate(3deg)';
+        });
+      }, { passive: true });
+      art.addEventListener('pointerleave', function () { ph.style.transform = ''; });
+    }
+  }
+
+  // Count Up
+  var counts = document.querySelectorAll('[data-count]');
+  if (counts.length && 'IntersectionObserver' in window && !calm) {
+    var co = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        co.unobserve(e.target);
+        var el = e.target, end = +el.getAttribute('data-count'), t0 = performance.now();
+        (function tick(t) { var p = Math.min(1, (t - t0) / 1200); el.textContent = Math.round(end * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(tick); })(t0);
+      });
+    }, { threshold: .6 });
+    counts.forEach(function (c) { co.observe(c); });
+  }
+
+  // Pause every looping animation and video that is off screen (the main source of jank on long pages).
+  if ('IntersectionObserver' in window) {
+    var po = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        e.target.classList.toggle('paused', !e.isIntersecting);
+        var v = e.target.querySelector && e.target.querySelector('video[autoplay]');
+        if (v && !calm) { if (e.isIntersecting) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause(); }
+      });
+    }, { rootMargin: '80px' });
+    document.querySelectorAll('.hero, .marquee, .rail-wrap, .final').forEach(function (s) { po.observe(s); });
+  }
+
   var yr = document.getElementById('yr');
   if (yr) yr.textContent = new Date().getFullYear();
 

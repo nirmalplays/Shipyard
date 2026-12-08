@@ -38,7 +38,7 @@ const head = (title, desc, page) => `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${title}</title>
   <meta name="description" content="${desc}" />
-  <meta name="theme-color" content="#FFFFFF" />
+  <meta name="theme-color" content="#07070B" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="${title}" />
   <meta property="og:description" content="${desc}" />
@@ -120,11 +120,11 @@ const words = (s, start = 0) => s.split(' ').map((w, i) => `<span class="w"><em 
 const MARQ = ['Pods', 'Skill Checks', 'Scam-checked jobs', 'Mock interviews', 'Daily streaks', 'Clips', 'Study Buddy', 'Hackathons', 'Rep and badges', 'Profile drops'];
 const marquee = `<div class="marquee" aria-hidden="true"><div class="track">${[...MARQ, ...MARQ].map((m) => `<span>${m}</span>`).join('')}</div></div>`;
 const SHOP = [['c_idol', 'Starlight Concert'], ['c_nebula', 'Nebula Drift'], ['c_matsuri', 'Matsuri Night'], ['c_jade', 'Jade Crane'], ['c_hills', 'Golden Hills'], ['d_oni', 'Oni Mask'], ['d_idol', 'Stage Idol'], ['d_kitty', 'Orbit Kitty'], ['d_crane', 'Paper Crane'], ['d_sheep', 'Dream Sheep']];
-const rail = [...SHOP, ...SHOP].map(([f, n]) => `<figure class="sc"><img src="art/${f}.png" alt="${n}" loading="lazy" /><span>${n}</span></figure>`).join('');
-const aurora = '<div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>';
+const rail = [...SHOP, ...SHOP].map(([f, n]) => `<figure class="sc"><img src="art/${f}.jpg" alt="${n}" loading="lazy" /><span>${n}</span></figure>`).join('');
+const aurora = '<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>';
 
 const home = `${head('Shipyard: Jobless together. Hired together.', 'Shipyard is a community app for developers and students who are still looking. Join a Pod, take a Skill Check, find scam-checked opportunities and get hired together.', 'home')}
-    <section class="hero grain">
+    <section class="hero">
       ${aurora}
       <div class="wrap hero-grid">
         <div class="hero-copy">
@@ -132,7 +132,7 @@ const home = `${head('Shipyard: Jobless together. Hired together.', 'Shipyard is
           <h1>${words('Jobless together.')}<br />${'<span class="serif">' + words('Hired together.', 2) + '</span>'}</h1>
           <p class="lead">Job hunting is lonely. Shipyard puts you in a small Pod of people at your level, gives you honest skill checks, a jobs board that screens out scams, and friends who cheer when you ship.</p>
           <div class="cta">
-            <a class="btn btn-brand btn-lg" href="download.html"><span aria-hidden="true">&darr;</span> Download for Android</a>
+            <a class="btn btn-brand btn-lg star" href="download.html"><span aria-hidden="true">&darr;</span> Download for Android</a>
             <a class="btn btn-ghost btn-lg" href="${APP}" rel="noopener">Use on the web</a>
           </div>
           <ul class="ticks"><li>Free to join</li><li>Google or email sign-in</li><li>Two-factor protection</li></ul>
@@ -141,7 +141,7 @@ const home = `${head('Shipyard: Jobless together. Hired together.', 'Shipyard is
           <div class="phone"><video src="media/home.mp4" poster="media/home.jpg" autoplay muted loop playsinline preload="auto"></video></div>
           <div class="float f1"><span class="ico">&#10003;</span><div><b>Skill Check</b><small>Shipper · 78%</small></div></div>
           <div class="float f2"><span class="ico ico-lime">&#9733;</span><div><b>6-day streak</b><small>Keep it going</small></div></div>
-          <div class="float f3"><img src="img/idol_deco.png" alt="" /></div>
+          <div class="float f3"><img src="art/d_idol.jpg" alt="" /></div>
         </div>
       </div>
       ${marquee}
@@ -185,12 +185,12 @@ const home = `${head('Shipyard: Jobless together. Hired together.', 'Shipyard is
       <div class="wrap">
         <div class="head reveal"><p class="kicker">Features</p><h2>Everything in <span class="serif">one place.</span></h2><p class="sub">Part community, part study group, part job board. Each piece is made to get you hired, and to make the wait more fun.</p></div>
         <div class="bento">
-          <article class="bx b-a reveal"><span class="chip c-violet">Skill Checks</span><h3>Know where you really stand.</h3><p>Fresh AI-written tests on 49 topics, from React to system design. Multiple choice, written answers and coding, graded with feedback and a model answer.</p><img class="shot" src="media/skillcheck.jpg" alt="Skill Check screen" loading="lazy" /></article>
-          <article class="bx b-b reveal" style="--d:100ms"><span class="chip c-lime">Opportunities</span><h3>Jobs without the scams.</h3><p>Filter by city, work mode and stack. Every listing is risk-scored.</p><img class="shot" src="media/internships.jpg" alt="Internships list" loading="lazy" /></article>
-          <article class="bx b-c reveal"><span class="chip c-violet">Learn</span><h3>Learn the weak spots.</h3><p>Short lessons where your checks say you are shaky.</p><img class="shot" src="media/learn.jpg" alt="Learn screen" loading="lazy" /></article>
-          <article class="bx b-d reveal" style="--d:100ms"><span class="chip c-coral">Leaderboard</span><h3>Rep you can see.</h3><p>Help people and ship things to climb. Rep is what others trust.</p><img class="shot" src="media/leaderboard.jpg" alt="Leaderboard" loading="lazy" /></article>
-          <article class="bx b-e reveal" style="--d:200ms"><span class="chip c-violet">Career</span><h3>A path, not a pile.</h3><p>Roadmaps for the role you want, with checkpoints.</p><img class="shot" src="media/career.jpg" alt="Career roadmap" loading="lazy" /></article>
-          <article class="bx b-f reveal"><div><span class="chip c-lime">By the numbers</span><h3>Built for the long search.</h3><p>Because the wait is easier with company.</p></div><div class="stats"><div><b>49</b><small>skill topics</small></div><div><b>5</b><small>daily games</small></div><div><b>24/7</b><small>your Pod</small></div></div></article>
+          <article class="bx spot b-a reveal"><span class="chip c-violet">Skill Checks</span><h3>Know where you really stand.</h3><p>Fresh AI-written tests on 49 topics, from React to system design. Multiple choice, written answers and coding, graded with feedback and a model answer.</p><img class="shot" src="media/skillcheck.jpg" alt="Skill Check screen" loading="lazy" /></article>
+          <article class="bx spot b-b reveal" style="--d:100ms"><span class="chip c-lime">Opportunities</span><h3>Jobs without the scams.</h3><p>Filter by city, work mode and stack. Every listing is risk-scored.</p><img class="shot" src="media/internships.jpg" alt="Internships list" loading="lazy" /></article>
+          <article class="bx spot b-c reveal"><span class="chip c-violet">Learn</span><h3>Learn the weak spots.</h3><p>Short lessons where your checks say you are shaky.</p><img class="shot" src="media/learn.jpg" alt="Learn screen" loading="lazy" /></article>
+          <article class="bx spot b-d reveal" style="--d:100ms"><span class="chip c-coral">Leaderboard</span><h3>Rep you can see.</h3><p>Help people and ship things to climb. Rep is what others trust.</p><img class="shot" src="media/leaderboard.jpg" alt="Leaderboard" loading="lazy" /></article>
+          <article class="bx spot b-e reveal" style="--d:200ms"><span class="chip c-violet">Career</span><h3>A path, not a pile.</h3><p>Roadmaps for the role you want, with checkpoints.</p><img class="shot" src="media/career.jpg" alt="Career roadmap" loading="lazy" /></article>
+          <article class="bx spot b-f reveal"><div><span class="chip c-lime">By the numbers</span><h3>Built for the long search.</h3><p>Because the wait is easier with company.</p></div><div class="stats"><div><b data-count="49">49</b><small>skill topics</small></div><div><b data-count="5">5</b><small>daily games</small></div><div><b>24/7</b><small>your Pod</small></div></div></article>
         </div>
       </div>
     </section>
@@ -199,7 +199,7 @@ const home = `${head('Shipyard: Jobless together. Hired together.', 'Shipyard is
       <div class="film-glow" aria-hidden="true"></div>
       <div class="wrap"><div class="head reveal"><p class="kicker">Promo</p><h2>Shipyard in <span class="serif" style="color:var(--lime)">36 seconds.</span></h2></div></div>
       <div class="wrap"><div class="video reveal">
-        <video controls playsinline preload="metadata" poster="img/launch-poster.jpg"><source src="img/launch.mp4" type="video/mp4" />Your browser can't play this video. <a href="img/launch.mp4">Download it instead.</a></video>
+        <video controls playsinline preload="none" poster="img/launch-poster.jpg"><source src="img/launch.mp4" type="video/mp4" />Your browser can't play this video. <a href="img/launch.mp4">Download it instead.</a></video>
       </div></div>
     </section>
 
@@ -228,9 +228,9 @@ const home = `${head('Shipyard: Jobless together. Hired together.', 'Shipyard is
       <div class="wrap">
         <div class="head reveal"><p class="kicker">Trust and safety</p><h2>A friendly place that <span class="serif">looks out for you.</span></h2></div>
         <div class="trio">
-          <div class="tile reveal"><h3>Scam-checked listings</h3><p>New jobs are risk-scored and risky ones are held for review. Reports hide a listing right away.</p></div>
-          <div class="tile reveal" style="--d:100ms"><h3>You control your privacy</h3><p>Choose who can message you, who can find you and whether your college is shown. Block anyone, anywhere.</p></div>
-          <div class="tile reveal" style="--d:200ms"><h3>Two-factor sign-in</h3><p>Protect your account with an authenticator app. Moderators handle reports, with appeals when a call looks wrong.</p></div>
+          <div class="tile spot reveal"><h3>Scam-checked listings</h3><p>New jobs are risk-scored and risky ones are held for review. Reports hide a listing right away.</p></div>
+          <div class="tile spot reveal" style="--d:100ms"><h3>You control your privacy</h3><p>Choose who can message you, who can find you and whether your college is shown. Block anyone, anywhere.</p></div>
+          <div class="tile spot reveal" style="--d:200ms"><h3>Two-factor sign-in</h3><p>Protect your account with an authenticator app. Moderators handle reports, with appeals when a call looks wrong.</p></div>
         </div>
       </div>
     </section>
@@ -257,7 +257,7 @@ ${foot}`;
 
 // ------------------------------------------------------------------ DOWNLOAD
 const download = `${head('Download Shipyard for Android', 'Download the Shipyard Android app. Free, with install steps, system requirements and file checksums.', 'download')}
-    <section class="page-hero grain">${aurora}
+    <section class="page-hero">${aurora}
       <div class="wrap">
         <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><span>/</span><span>Download</span></nav>
         <div class="dl-hero">
@@ -342,7 +342,7 @@ ${foot}`;
 
 // ------------------------------------------------------------------ HELP
 const help = `${head('Help centre · Shipyard', 'Answers about installing Shipyard, signing in, Pods, Skill Checks, safety and getting support.', 'help')}
-    <section class="page-hero help-hero grain">${aurora}
+    <section class="page-hero help-hero">${aurora}
       <div class="wrap">
         <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><span>/</span><span>Help</span></nav>
         <h1>How can we help?</h1>
@@ -393,9 +393,9 @@ const help = `${head('Help centre · Shipyard', 'Answers about installing Shipya
       <div class="wrap">
         <div class="head reveal"><p class="kicker">Still stuck?</p><h2>Talk to a human.</h2><p class="sub">Tell us what happened and your phone model. We read every message.</p></div>
         <div class="trio">
-          <a class="tile contact reveal" href="mailto:${SUPPORT}?subject=Shipyard%20support"><h3>Email support</h3><p>${SUPPORT}</p></a>
-          <a class="tile contact reveal" href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener"><h3>Ask on Discord</h3><p>Chat with the community and the team.</p></a>
-          <a class="tile contact reveal" href="https://x.com/shipyardsocials" target="_blank" rel="noopener"><h3>Message us on X</h3><p>@shipyardsocials</p></a>
+          <a class="tile spot contact reveal" href="mailto:${SUPPORT}?subject=Shipyard%20support"><h3>Email support</h3><p>${SUPPORT}</p></a>
+          <a class="tile spot contact reveal" href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener"><h3>Ask on Discord</h3><p>Chat with the community and the team.</p></a>
+          <a class="tile spot contact reveal" href="https://x.com/shipyardsocials" target="_blank" rel="noopener"><h3>Message us on X</h3><p>@shipyardsocials</p></a>
         </div>
       </div>
     </section>
