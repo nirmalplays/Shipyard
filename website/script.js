@@ -24,6 +24,7 @@
     ticking = false;
     var y = window.scrollY, vh = window.innerHeight, max = Math.max(1, d.body.scrollHeight - vh);
     var p = y / max;
+    var nv = $('#nav'); if (nv) nv.classList.toggle('scrolled', y > 10);
     shade.style.opacity = (0.3 + Math.min(.45, (y / vh) * .12)).toFixed(3);
     var want = p > .38 ? 'b' : 'a';
     if (want !== which && A && B) {
@@ -111,6 +112,12 @@
   if ('IntersectionObserver' in window) {
     var po = new IntersectionObserver(function (es) { es.forEach(function (e) { var t = e.target.querySelector('.track, .art'); if (t) t.style.animationPlayState = e.isIntersecting ? '' : 'paused'; }); });
     $$('.flow, .rail').forEach(function (e) { po.observe(e); });
+  }
+
+  var ft = $('#ftabs');
+  if (ft) {
+    var tabs = $('.ftab', ft), scr = $('#fdev .scr');
+    tabs.forEach(function (t) { t.addEventListener('click', function () { var i = +t.getAttribute('data-i'); tabs.forEach(function (x, k) { x.classList.toggle('on', k === i); }); scr.forEach(function (x, k) { x.classList.toggle('on', k === i); }); }); });
   }
 
   var yr = $('#yr'); if (yr) yr.textContent = new Date().getFullYear();

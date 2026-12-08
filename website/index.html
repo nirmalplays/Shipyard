@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script>try{if(!sessionStorage.getItem("sy_pre")&&"home"==="home")document.documentElement.classList.add("pre")}catch(e){}</script>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body data-page="home">
   <div id="pre" aria-hidden="true"><div class="pre-box"><img src="img/icon.svg" alt="" width="84" height="84" /><b id="pre-n">000</b></div><button type="button" id="pre-skip">Skip</button></div>
@@ -127,43 +127,13 @@
 
     <section class="section" id="features">
       <div class="wrap">
-        <div class="work-head reveal"><div><span class="chap">05 / Inside the app</span><h2>Six things, <span class="serif">one app.</span></h2></div><p>Real screens from the Android app. Scroll to stack them.</p></div>
-        <article class="case" style="--i:0">
-          <div class="case-t"><div class="case-n"><span class="mono">01 / 06</span><span class="mono">pods</span></div>
-            <h3>Find your <span class="serif">Pod.</span></h3><p>A Pod is a small crew of people at your level, chasing the same kind of role. You are matched on goals, level, stack, city and graduation year, so the people you hang out with are the people you should be.</p><h4>What is in it</h4><ul><li>Matched on goals</li><li>Group chat</li><li>Voice and video calls</li><li>Mock interviews</li></ul>
-            <div class="out"><small>Outcome</small>You stop job hunting alone, and someone notices when you go quiet.</div></div>
-          <div class="case-v"><div class="dev"><img src="media/pods.jpg" alt="pods screen in the Shipyard app" loading="lazy" width="720" height="1560" /></div></div>
-        </article>
-        <article class="case" style="--i:1">
-          <div class="case-t"><div class="case-n"><span class="mono">02 / 06</span><span class="mono">learn</span></div>
-            <h3>Learn what <span class="serif">gets asked.</span></h3><p>Forty-nine skill topics, from the basics to the things interviewers actually dig into. Short lessons you can finish on a commute, with progress that is saved across devices.</p><h4>What is in it</h4><ul><li>49 skill topics</li><li>Short lessons</li><li>Saved progress</li></ul>
-            <div class="out"><small>Outcome</small>You always know the next thing worth learning.</div></div>
-          <div class="case-v"><div class="dev"><img src="media/learn.jpg" alt="learn screen in the Shipyard app" loading="lazy" width="720" height="1560" /></div></div>
-        </article>
-        <article class="case" style="--i:2">
-          <div class="case-t"><div class="case-n"><span class="mono">03 / 06</span><span class="mono">skillcheck</span></div>
-            <h3>Prove it with a <span class="serif">Skill Check.</span></h3><p>Twenty questions in forty minutes: multiple choice, written answers and coding. Written and coding answers are graded by AI against a model answer, and you see where you lost marks.</p><h4>What is in it</h4><ul><li>20 questions</li><li>40 minutes</li><li>Multiple choice, written, coding</li><li>AI-graded with model answer</li></ul>
-            <div class="out"><small>Outcome</small>A result you can point to, not a claim on a CV.</div></div>
-          <div class="case-v"><div class="dev"><img src="media/skillcheck.jpg" alt="skillcheck screen in the Shipyard app" loading="lazy" width="720" height="1560" /></div></div>
-        </article>
-        <article class="case" style="--i:3">
-          <div class="case-t"><div class="case-n"><span class="mono">04 / 06</span><span class="mono">career</span></div>
-            <h3>Apply with <span class="serif">fewer red flags.</span></h3><p>Internship and job listings carry a scam-risk score so suspicious ones are obvious before you spend an evening on an application.</p><h4>What is in it</h4><ul><li>Internships</li><li>Jobs</li><li>Scam-risk scoring</li></ul>
-            <div class="out"><small>Outcome</small>Less time wasted, fewer fake offers.</div></div>
-          <div class="case-v"><div class="dev"><img src="media/internships.jpg" alt="career screen in the Shipyard app" loading="lazy" width="720" height="1560" /></div></div>
-        </article>
-        <article class="case" style="--i:4">
-          <div class="case-t"><div class="case-n"><span class="mono">05 / 06</span><span class="mono">clips</span></div>
-            <h3>Watch <span class="serif">Clips.</span></h3><p>A swipe feed of short videos from other people on the same road: study tips, project demos, interview stories. Stories last 24 hours, so there is always something new and nothing to keep up with.</p><h4>What is in it</h4><ul><li>Swipe feed</li><li>24-hour stories</li></ul>
-            <div class="out"><small>Outcome</small>Motivation that is made by people like you.</div></div>
-          <div class="case-v"><div class="dev"><img src="media/clips.jpg" alt="clips screen in the Shipyard app" loading="lazy" width="720" height="1560" /></div></div>
-        </article>
-        <article class="case" style="--i:5">
-          <div class="case-t"><div class="case-n"><span class="mono">06 / 06</span><span class="mono">customize</span></div>
-            <h3>Make it <span class="serif">yours.</span></h3><p>Earn Rep, keep a streak, collect badges and spend on cosmetics from the shop. New drops land regularly, all original art.</p><h4>What is in it</h4><ul><li>Rep and streaks</li><li>Badges</li><li>Cosmetics shop</li></ul>
-            <div class="out"><small>Outcome</small>Showing up every day feels like something.</div></div>
-          <div class="case-v"><div class="dev"><img src="media/customize.jpg" alt="customize screen in the Shipyard app" loading="lazy" width="720" height="1560" /></div></div>
-        </article>
+        <div class="work-head reveal"><div><span class="chap">05 / Inside the app</span><h2>Six things, <span class="serif">one app.</span></h2></div><p>Real screens from the Android app. Pick a feature.</p></div>
+        <div class="feat">
+          <div class="ftabs" id="ftabs" role="tablist">
+            <button class="ftab on" type="button" role="tab" data-i="0"><span class="t"><i>01</i><span>Find your <span class="serif">Pod.</span></span></span><span class="d">A Pod is a small crew of people at your level, chasing the same kind of role. You are matched on goals, level, stack, city and graduation year, so the people you hang out with are the people you should be.</span><span class="tags"><b>Matched on goals</b><b>Group chat</b><b>Voice and video calls</b><b>Mock interviews</b></span></button><button class="ftab" type="button" role="tab" data-i="1"><span class="t"><i>02</i><span>Learn what <span class="serif">gets asked.</span></span></span><span class="d">Forty-nine skill topics, from the basics to the things interviewers actually dig into. Short lessons you can finish on a commute, with progress that is saved across devices.</span><span class="tags"><b>49 skill topics</b><b>Short lessons</b><b>Saved progress</b></span></button><button class="ftab" type="button" role="tab" data-i="2"><span class="t"><i>03</i><span>Prove it with a <span class="serif">Skill Check.</span></span></span><span class="d">Twenty questions in forty minutes: multiple choice, written answers and coding. Written and coding answers are graded by AI against a model answer, and you see where you lost marks.</span><span class="tags"><b>20 questions</b><b>40 minutes</b><b>Multiple choice, written, coding</b><b>AI-graded with model answer</b></span></button><button class="ftab" type="button" role="tab" data-i="3"><span class="t"><i>04</i><span>Apply with <span class="serif">fewer red flags.</span></span></span><span class="d">Internship and job listings carry a scam-risk score so suspicious ones are obvious before you spend an evening on an application.</span><span class="tags"><b>Internships</b><b>Jobs</b><b>Scam-risk scoring</b></span></button><button class="ftab" type="button" role="tab" data-i="4"><span class="t"><i>05</i><span>Watch <span class="serif">Clips.</span></span></span><span class="d">A swipe feed of short videos from other people on the same road: study tips, project demos, interview stories. Stories last 24 hours, so there is always something new and nothing to keep up with.</span><span class="tags"><b>Swipe feed</b><b>24-hour stories</b></span></button><button class="ftab" type="button" role="tab" data-i="5"><span class="t"><i>06</i><span>Make it <span class="serif">yours.</span></span></span><span class="d">Earn Rep, keep a streak, collect badges and spend on cosmetics from the shop. New drops land regularly, all original art.</span><span class="tags"><b>Rep and streaks</b><b>Badges</b><b>Cosmetics shop</b></span></button>
+          </div>
+          <div class="fphone"><div class="dev" id="fdev"><img class="scr on" src="media/pods.jpg" alt="pods screen in the Shipyard app" width="720" height="1560" decoding="async" /><img class="scr" src="media/learn.jpg" alt="learn screen in the Shipyard app" width="720" height="1560" decoding="async" /><img class="scr" src="media/skillcheck.jpg" alt="skillcheck screen in the Shipyard app" width="720" height="1560" decoding="async" /><img class="scr" src="media/internships.jpg" alt="career screen in the Shipyard app" width="720" height="1560" decoding="async" /><img class="scr" src="media/clips.jpg" alt="clips screen in the Shipyard app" width="720" height="1560" decoding="async" /><img class="scr" src="media/customize.jpg" alt="customize screen in the Shipyard app" width="720" height="1560" decoding="async" /></div></div>
+        </div>
       </div>
     </section>
 
@@ -229,6 +199,6 @@
       <div class="foot-bar"><small>© <span id="yr">2026</span> Shipyard. All rights reserved.</small><small>Android app version 1.0.0</small></div>
     </div>
   </footer>
-  <script src="script.js"></script>
+  <script src="script.js?v=6"></script>
 </body>
 </html>

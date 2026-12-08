@@ -44,7 +44,7 @@ const head = (title, desc, page) => `<!doctype html>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script>try{if(!sessionStorage.getItem("sy_pre")&&"${page}"==="home")document.documentElement.classList.add("pre")}catch(e){}</script>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body data-page="${page}">
   <div id="pre" aria-hidden="true"><div class="pre-box"><img src="img/icon.svg" alt="" width="84" height="84" /><b id="pre-n">000</b></div><button type="button" id="pre-skip">Skip</button></div>
@@ -101,7 +101,7 @@ const foot = `  </main>
       <div class="foot-bar"><small>© <span id="yr">2026</span> Shipyard. All rights reserved.</small><small>Android app version ${VERSION}</small></div>
     </div>
   </footer>
-  <script src="script.js"></script>
+  <script src="script.js?v=6"></script>
 </body>
 </html>
 `;
@@ -200,13 +200,13 @@ const home = head('Shipyard: jobless together, hired together', 'Shipyard is a f
 
     <section class="section" id="features">
       <div class="wrap">
-        <div class="work-head reveal"><div><span class="chap">05 / Inside the app</span><h2>Six things, <span class="serif">one app.</span></h2></div><p>Real screens from the Android app. Scroll to stack them.</p></div>
-        ${CASES.map((c, i) => `<article class="case" style="--i:${i}">
-          <div class="case-t"><div class="case-n"><span class="mono">0${i + 1} / 0${CASES.length}</span><span class="mono">${c.id}</span></div>
-            <h3>${c.t}</h3><p>${c.p}</p><h4>What is in it</h4><ul>${c.tags.map((t) => `<li>${t}</li>`).join('')}</ul>
-            <div class="out"><small>Outcome</small>${c.out}</div></div>
-          <div class="case-v"><div class="dev"><img src="media/${c.img}.jpg" alt="${c.id} screen in the Shipyard app" loading="lazy" width="720" height="1560" /></div></div>
-        </article>`).join('\n        ')}
+        <div class="work-head reveal"><div><span class="chap">05 / Inside the app</span><h2>Six things, <span class="serif">one app.</span></h2></div><p>Real screens from the Android app. Pick a feature.</p></div>
+        <div class="feat">
+          <div class="ftabs" id="ftabs" role="tablist">
+            ${CASES.map((c, i) => `<button class="ftab${i ? '' : ' on'}" type="button" role="tab" data-i="${i}"><span class="t"><i>0${i + 1}</i><span>${c.t}</span></span><span class="d">${c.p}</span><span class="tags">${c.tags.map((t) => `<b>${t}</b>`).join('')}</span></button>`).join('')}
+          </div>
+          <div class="fphone"><div class="dev" id="fdev">${CASES.map((c, i) => `<img class="scr${i ? '' : ' on'}" src="media/${c.img}.jpg" alt="${c.id} screen in the Shipyard app" width="720" height="1560" decoding="async" />`).join('')}</div></div>
+        </div>
       </div>
     </section>
 

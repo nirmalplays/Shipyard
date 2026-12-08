@@ -1,7 +1,7 @@
 /* Shipyard public site, Hozeh-style: monochrome violet cinematic video backdrop, white type, Geist + Instrument Serif italic + Geist Mono labels,
    glass cards, pill nav, numbered chapters. Performance: one fixed video, transform/opacity animation only. */
 :root {
-  --bg: #09060f; --ink: #fff; --ink-2: rgba(255, 255, 255, .68); --ink-3: rgba(255, 255, 255, .44); --line: rgba(255, 255, 255, .13);
+  --bg: #09060f; --ink: #fff; --ink-2: #c4bfd2; --ink-3: #8f8a9f; --line: rgba(255, 255, 255, .13);
   --glass: rgba(255, 255, 255, .07); --glass-2: rgba(255, 255, 255, .12); --violet: #8f78d8; --shade: .35;
   --gutter: clamp(20px, 3vw, 48px); --max: 1760px; --ease: cubic-bezier(.2, .8, .2, 1);
   --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; --serif: var(--sans); --mono: var(--sans); --anton: var(--sans);
@@ -253,3 +253,53 @@ a.tile:hover { background: #1a1428; transform: translateY(-4px); }
 .btn-lg { font-weight: 600; } .btn { font-weight: 600; }
 .lead, .sub, .stat p { color: rgba(255, 255, 255, .78); }
 @media (prefers-reduced-motion: reduce) { .btn-w::before, .btn-dk::before { animation: none; } }
+
+/* v6: Hozeh-like header, no RGB, solid colours, tight spacing, tabbed feature showcase */
+.btn-w::before, .btn-w::after, .btn-dk::before, .btn-dk::after { content: none; animation: none; }
+.btn-w, .btn-dk { border: 0; box-shadow: none; isolation: auto; background: #fff; color: #0a0612; }
+.btn-w:hover, .btn-dk:hover { background: #e9e3fa; }
+.nav { padding: 14px var(--gutter); transition: background .25s, border-color .25s; border-bottom: 1px solid transparent; }
+.nav.scrolled { background: #07040c; border-bottom-color: rgba(255, 255, 255, .08); }
+.links { background: #1b1920; border: 0; padding: 5px; top: 50%; transform: translate(-50%, -50%); }
+.links a { color: #c9c6d3; padding: 10px 20px; }
+.links a::before { display: none; }
+.links a:hover { color: #fff; background: #2a2830; }
+.links a[aria-current] { color: #fff; background: #3b3942; }
+.hero { padding: 120px 0 50px; }
+.section { padding: clamp(56px, 7vw, 110px) 0; }
+.final { padding: clamp(70px, 9vw, 140px) 0 clamp(50px, 6vw, 90px); }
+.chap { margin-bottom: 20px; }
+.treadmill { margin-bottom: 24px; } .loopline { margin: 24px 0 40px; }
+.big { max-width: 22ch; } .big span, .big span.on { color: #fff; }
+.pair { margin-top: 32px; }
+.split { min-height: 0; } .half { min-height: 0; gap: 70px; padding: clamp(40px, 4vw, 70px) var(--gutter); background: #0a0610; }
+.half .giant { color: #fff; }
+.half .giant + h3, .half h3 { margin-top: 0; }
+.rail { margin-top: 32px; }
+.work-head { margin-bottom: 36px; }
+.step-wrap { gap: clamp(30px, 5vw, 80px); } .stepper { min-height: 0; } .st-body { margin: 28px 0; min-height: 170px; }
+.fm a { padding: clamp(14px, 1.6vw, 24px) 0; }
+.final h2 { font-size: clamp(48px, 9vw, 150px); }
+.lead, .sub, .stat p, .row p, .tile p, .quick p, .half p { color: #cfcade; }
+.foot-brand p, .foot h4 { color: #8f8a9f; }
+
+.feat { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: clamp(30px, 6vw, 110px); align-items: center; }
+.ftabs { border-top: 1px solid var(--line); }
+.ftab { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); color: #7d788c; padding: 22px 0; cursor: pointer; font: inherit; transition: color .25s; }
+.ftab:hover { color: #d8d4e4; }
+.ftab .t { display: flex; align-items: baseline; gap: 18px; font-size: clamp(26px, 3vw, 46px); font-weight: 700; letter-spacing: -.035em; line-height: 1.05; }
+.ftab .t i { font: 600 13px var(--sans); font-style: normal; color: #6a6579; min-width: 22px; }
+.ftab .d, .ftab .tags, .ftab .out { display: none; padding-left: 40px; }
+.ftab .d { margin-top: 14px; color: #cfcade; max-width: 54ch; font-size: 17px; line-height: 1.55; }
+.ftab .tags { flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.ftab .tags b { font-weight: 500; font-size: 13.5px; padding: 7px 13px; border-radius: 99px; background: #1b1920; color: #d8d4e4; }
+.ftab.on { color: #fff; } .ftab.on .d { display: block; } .ftab.on .tags { display: flex; } .ftab.on .t i { color: #b9a6ff; }
+.fphone { display: grid; place-items: center; }
+.fphone .dev { width: 300px; }
+.dev .scr { display: none; } .dev .scr.on { display: block; }
+.case-v { background: #0b0712; }
+@media (max-width: 1000px) { .feat { grid-template-columns: 1fr; } .fphone { order: -1; } .ftab .d, .ftab .tags { padding-left: 0; } }
+
+.section { padding: clamp(44px, 5vw, 80px) 0; }
+.half .giant { font-size: clamp(44px, 7.4vw, 140px); }
+.work-head h2, .head h2, .step-wrap h2 { max-width: none; }
