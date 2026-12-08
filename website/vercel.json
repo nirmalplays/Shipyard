@@ -5,6 +5,12 @@
   "installCommand": "",
   "outputDirectory": ".",
   "cleanUrls": true,
+  "redirects": [
+    { "source": "/app", "destination": "https://shipyard-orcin.vercel.app", "permanent": false },
+    { "source": "/app/:path*", "destination": "https://shipyard-orcin.vercel.app/:path*", "permanent": false },
+    { "source": "/web", "destination": "https://shipyard-orcin.vercel.app", "permanent": false },
+    { "source": "/login", "destination": "https://shipyard-orcin.vercel.app", "permanent": false }
+  ],
   "headers": [
     { "source": "/img/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] },
     { "source": "/(.*)", "headers": [{ "key": "X-Content-Type-Options", "value": "nosniff" }, { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }] }

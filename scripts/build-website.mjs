@@ -33,7 +33,7 @@ const I = {
 const phone = (img, alt, lazy = true) => `<div class="phone"><img src="media/${img}.jpg" alt="${alt}" width="720" height="1560"${lazy ? ' loading="lazy"' : ''} decoding="async" /></div>`;
 const em = (s) => `<em>${s}</em>`; // Instrument Serif italic accent
 
-const NAV = [['Home', 'index.html', 'home'], ['Features', 'index.html#inside', ''], ['Download', 'download.html', 'download'], ['Help', 'help.html', 'help']];
+const NAV = [['Home', 'index.html', 'home'], ['Features', 'index.html#inside', ''], ['Download', 'download.html', 'download'], ['Help', 'help.html', 'help'], ['Web app', APP, '']];
 const SOC_ICON = {
   Instagram: '<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="17" cy="7" r=".6" fill="currentColor"/>',
   Threads: '<path d="M16.5 11.2c-.4-2.4-2-3.7-4.4-3.7-2.6 0-4.4 1.9-4.4 4.6 0 2.9 1.8 4.9 4.6 4.9 2.3 0 4.2-1.3 4.2-3.3 0-1.7-1.4-2.7-3.6-2.7-1.6 0-2.7.8-2.7 2 0 1 .9 1.7 2.1 1.7 2 0 2.9-1.7 2.9-4.2"/>',
