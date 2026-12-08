@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Eye, EyeOff } from 'lucide-react-native';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   PressableProps,
   ScrollView,
@@ -742,3 +743,20 @@ const styles = StyleSheet.create({
   },
   code: { backgroundColor: c.codeBg, borderRadius: radius.tile, padding: space.m },
 });
+
+/** On the web, wraps sign-in fields in a real <form> so browsers and password managers can fill and save passwords.
+ *  display:contents keeps the layout exactly as without it. Phones render the children unchanged. */
+export function WebForm({ children, onSubmit }: { children: React.ReactNode; onSubmit?: () => void }) {
+  if (Platform.OS !== 'web') return <>{children}</>;
+  return React.createElement(
+    'form',
+    {
+      style: { display: 'contents' },
+      onSubmit: (e: { preventDefault: () => void }) => {
+        e.preventDefault();
+        onSubmit?.();
+      },
+    },
+    children,
+  );
+}

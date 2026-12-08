@@ -8,7 +8,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { ForgotPassword } from '../components/ForgotPassword';
-import { Input, MonoLabel, PressableScale, useWide, Wordmark } from '../components/ui';
+import { Input, MonoLabel, PressableScale, useWide, WebForm, Wordmark } from '../components/ui';
 import { INVITE_KEY, useStore } from '../data/store';
 import { ADMIN_SITE } from '../lib/site';
 import { cloudConfigured } from '../lib/supabase';
@@ -146,6 +146,7 @@ export default function Welcome() {
           ) : (
           <>
           {cloudConfigured ? (
+            <WebForm onSubmit={submit}>
             <View style={{ gap: 14 }}>
               <Input label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
               <Input
@@ -164,6 +165,7 @@ export default function Welcome() {
                 </Pressable>
               ) : null}
             </View>
+            </WebForm>
           ) : (
             <Text style={[type.callout, { color: c.sub }]}>Accounts are not configured on this build.</Text>
           )}

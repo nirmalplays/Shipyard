@@ -39,9 +39,36 @@ const walk = (dir) => {
 };
 walk(dist);
 
+const isAdmin = /admin/.test(path.basename(dist));
 const cfg = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
+// Security headers on every response. The admin site also refuses framing and search indexing.
+const safe = [
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  ...(isAdmin ? [{ key: 'X-Frame-Options', value: 'DENY' }, { key: 'X-Robots-Tag', value: 'noindex, nofollow' }] : []),
+];
+const headers = [...cfg.headers, { source: '/(.*)', headers: safe }];
 fs.writeFileSync(
   path.join(dist, 'vercel.json'),
-  JSON.stringify({ $schema: cfg.$schema, framework: null, buildCommand: '', installCommand: '', outputDirectory: '.', rewrites: cfg.rewrites, headers: cfg.headers }, null, 2),
+  JSON.stringify({ $schema: cfg.$schema, framework: null, buildCommand: '', installCommand: '', outputDirectory: '.', rewrites: cfg.rewrites, headers }, null, 2),
 );
-console.log(`dist ready: fonts moved to assets/vendor, ${rewritten} file(s) rewritten, vercel.json written.`);
+
+// The admin site is not an installable offline app: no manifest, no service worker (a cached admin shell is a risk), and
+// a self-removing worker replaces sw.js so browsers that already registered one drop it and its caches.
+if (isAdmin) {
+  const idx = path.join(dist, 'index.html');
+  let html = fs.readFileSync(idx, 'utf8');
+  html = html.replace(/<link rel="manifest"[^>]*>/, '').replace(/<script>\s*if \('serviceWorker' in navigator[\s\S]*?<\/script>/, '');
+  html = html.replace('</head>', '<meta name="robots" content="noindex, nofollow" /></head>');
+  fs.writeFileSync(idx, html);
+  fs.writeFileSync(
+    path.join(dist, 'sw.js'),
+    [
+      "self.addEventListener('install', () => self.skipWaiting());",
+      "self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.map((x) => caches.delete(x)))).then(() => self.registration.unregister()).then(() => self.clients.matchAll()).then((cs) => cs.forEach((c) => c.navigate(c.url)))));",
+      '',
+    ].join('\n'),
+  );
+  fs.copyFileSync(path.join(root, 'scripts', 'admin-gate', 'middleware.js'), path.join(dist, 'middleware.js'));
+}
+console.log(`${isAdmin ? 'admin ' : ''}dist ready: fonts moved to assets/vendor, ${rewritten} file(s) rewritten, vercel.json written.`);

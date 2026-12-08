@@ -3,12 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Download Shipyard for Android</title>
-  <meta name="description" content="Download the Shipyard Android app, the daily hangout for developers and students who are still looking. Join a Pod, take a Skill Check, find real opportunities and get hired together." />
+  <title>Shipyard: Jobless together. Hired together.</title>
+  <meta name="description" content="Shipyard is a community app for developers and students who are still looking. Join a Pod, take a Skill Check, find scam-checked opportunities and get hired together." />
   <meta name="theme-color" content="#FFFFFF" />
-  <meta property="og:title" content="Download Shipyard for Android" />
-  <meta property="og:description" content="Pods, Skill Checks, a scam-checked jobs board and a community that actually shows up." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Shipyard: Jobless together. Hired together." />
+  <meta property="og:description" content="Shipyard is a community app for developers and students who are still looking. Join a Pod, take a Skill Check, find scam-checked opportunities and get hired together." />
   <meta property="og:image" content="https://shipyard-orcin.vercel.app/icons/icon-512.png" />
+  <meta name="twitter:card" content="summary" />
   <link rel="icon" href="favicon.ico" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -16,43 +18,40 @@
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
+<body data-page="home">
+  <a class="skip" href="#main">Skip to content</a>
   <header class="nav" id="nav">
     <div class="wrap nav-in">
-      <a class="brand" href="#top" aria-label="Shipyard home"><img src="img/mark.svg" alt="" width="30" height="30" /><span>shipyard</span></a>
+      <a class="brand" href="index.html" aria-label="Shipyard home"><img src="img/mark.svg" alt="" width="30" height="30" /><span>shipyard</span></a>
       <nav class="links" aria-label="Main">
-        <a href="#about">What it is</a>
-        <a href="#features">Features</a>
-        <a href="#how">How it works</a>
-        <a href="#film">Promo</a>
-        <a href="#shop">Customize</a>
-        <a href="#safety">Safety</a>
-        <a href="#faq">FAQ</a>
+        <a href="index.html" aria-current="page">Home</a>
+        <a href="index.html#features">Features</a>
+        <a href="download.html">Download</a>
+        <a href="help.html">Help</a>
+        <a href="index.html#community">Community</a>
       </nav>
-      <a class="btn btn-ink btn-sm" href="#download" rel="noopener">Download APK</a>
+      <div class="nav-cta">
+        <a class="btn btn-ghost btn-sm hide-sm" href="https://shipyard-orcin.vercel.app" rel="noopener">Open web app</a>
+        <a class="btn btn-ink btn-sm" href="download.html">Download</a>
+      </div>
     </div>
   </header>
+  <main id="main">
 
-  <main id="top">
-    <!-- HERO -->
     <section class="hero">
       <div class="blob b1" aria-hidden="true"></div>
       <div class="blob b2" aria-hidden="true"></div>
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow"><span class="dot"></span> The daily hangout for devs who are still looking</p>
+          <p class="eyebrow"><span class="dot"></span> Now available on Android</p>
           <h1>Jobless together.<br /><span class="serif">Hired together.</span></h1>
           <p class="lead">Job hunting is lonely. Shipyard puts you in a small Pod of people at your level with your goals, gives you honest skill checks, a jobs board that screens out scams, and friends who cheer when you ship.</p>
           <div class="cta">
-            <a class="btn btn-brand" href="#download" rel="noopener" data-apk><span aria-hidden="true">⬇</span> Download for Android</a>
-            <a class="btn btn-ghost" href="#film">Watch the film</a>
+            <a class="btn btn-brand btn-lg" href="download.html"><span aria-hidden="true">⬇</span> Download for Android</a>
+            <a class="btn btn-ghost btn-lg" href="https://shipyard-orcin.vercel.app" rel="noopener">Use on the web</a>
           </div>
-          <ul class="ticks">
-            <li>Free, no account to download</li>
-            <li>Sign in with Google or email</li>
-          </ul>
+          <ul class="ticks"><li>Free to join</li><li>Sign in with Google or email</li><li>Two-factor protection</li></ul>
         </div>
-
         <div class="hero-art" aria-hidden="true">
           <div class="phone">
             <div class="phone-top"><span class="pill">POD · LEARNERS</span><span class="live"><i></i>6 online</span></div>
@@ -71,7 +70,6 @@
       </div>
     </section>
 
-    <!-- ABOUT -->
     <section class="section about" id="about">
       <div class="wrap">
         <div class="head reveal">
@@ -84,7 +82,6 @@
           <div class="p-item reveal"><b>2</b><div><h3>Know your level</h3><p>Take Skill Checks and practice tests to see your strengths and gaps, then learn the weak spots with your Pod.</p></div></div>
           <div class="p-item reveal"><b>3</b><div><h3>Land the role</h3><p>Browse a scam-checked board of jobs, internships and hackathons, build a profile that works as a portfolio and practise interviews on calls.</p></div></div>
         </div>
-
         <div class="head reveal who-head">
           <p class="kicker">Who it's for</p>
           <h2>If you are building toward a tech career, this is for you.</h2>
@@ -99,13 +96,27 @@
       </div>
     </section>
 
-    <!-- FILM -->
-    <section class="section film" id="film">
+    <section class="section tint" id="features">
       <div class="wrap">
         <div class="head reveal">
-          <p class="kicker">Our promo</p>
-          <h2>See Shipyard in 36 seconds.</h2>
+          <p class="kicker">Features</p>
+          <h2>Everything in one place.</h2>
+          <p class="sub">Part community, part study group, part job board. Each piece is made to get you hired, and to make the wait more fun.</p>
         </div>
+        <div class="grid">
+          <article class="card reveal"><div class="chip c-violet">Pods</div><h3>A small group that fits you</h3><p>Tell us your goals, level and stack. We match you with a Pod of people who want the same things, so someone always replies.</p></article>
+          <article class="card reveal"><div class="chip c-lime">Skill Checks</div><h3>Know where you really stand</h3><p>Fresh AI-written tests on 49 topics, from React to system design. Multiple choice, written answers and coding, graded with feedback and a model answer.</p></article>
+          <article class="card reveal"><div class="chip c-violet">Opportunities</div><h3>Jobs, internships and hackathons</h3><p>Filter by city, work mode and your stack. Every listing is risk-scored for scams, and applicants are warned if one is taken down.</p></article>
+          <article class="card reveal"><div class="chip c-lime">Clips and Stories</div><h3>Show your work, quickly</h3><p>Swipe through short clips from other builders, post a 24-hour story, and let your projects and wins build a profile that works like a portfolio.</p></article>
+          <article class="card reveal"><div class="chip c-violet">Chat and calls</div><h3>Talk like real people</h3><p>DMs, group chats and voice or video calls for mock interviews and pair sessions, with code snippets, polls and reactions built in.</p></article>
+          <article class="card reveal"><div class="chip c-lime">Rep and rewards</div><h3>Progress you can see</h3><p>Help people, ship things and keep your streak to earn Rep, badges and a level that others can trust when you are ready to be hired.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section film" id="film">
+      <div class="wrap">
+        <div class="head reveal"><p class="kicker">Promo</p><h2>See Shipyard in 36 seconds.</h2></div>
         <div class="video reveal">
           <video controls playsinline preload="metadata" poster="img/launch-poster.jpg">
             <source src="img/launch.mp4" type="video/mp4" />
@@ -115,76 +126,13 @@
       </div>
     </section>
 
-    <!-- FEATURES -->
-    <section class="section" id="features">
-      <div class="wrap">
-        <div class="head reveal">
-          <p class="kicker">Everything in one place</p>
-          <h2>Stop job hunting alone.</h2>
-          <p class="sub">Shipyard is part community, part study group, part job board. Each piece is made to get you hired, and to make the wait more fun.</p>
-        </div>
-        <div class="grid">
-          <article class="card reveal">
-            <div class="chip c-violet">Pods</div>
-            <h3>A small group that fits you</h3>
-            <p>Tell us your goals, level and stack. We match you with a Pod of people who want the same things, so someone always replies.</p>
-          </article>
-          <article class="card reveal">
-            <div class="chip c-lime">Skill Checks</div>
-            <h3>Know where you really stand</h3>
-            <p>Fresh AI-written tests on 49 topics, from React to system design. Multiple choice, written answers and coding, graded with feedback and a model answer.</p>
-          </article>
-          <article class="card reveal">
-            <div class="chip c-violet">Opportunities</div>
-            <h3>Jobs, internships and hackathons</h3>
-            <p>Filter by city, work mode and your stack. Every listing is risk-scored for scams, and applicants are warned if one is taken down.</p>
-          </article>
-          <article class="card reveal">
-            <div class="chip c-lime">Clips and Stories</div>
-            <h3>Show your work, quickly</h3>
-            <p>Swipe through short clips from other builders, post a 24-hour story, and let your projects and wins build a profile that works like a portfolio.</p>
-          </article>
-          <article class="card reveal">
-            <div class="chip c-violet">Chat and calls</div>
-            <h3>Talk like real people</h3>
-            <p>DMs, group chats and voice or video calls for mock interviews and pair sessions, with code snippets, polls and reactions built in.</p>
-          </article>
-          <article class="card reveal">
-            <div class="chip c-lime">Rep and rewards</div>
-            <h3>Progress you can see</h3>
-            <p>Help people, ship things and keep your streak to earn Rep, badges and a level that others can trust when you are ready to be hired.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- HOW -->
-    <section class="section tint" id="how">
-      <div class="wrap">
-        <div class="head reveal">
-          <p class="kicker">How it works</p>
-          <h2>From lonely to hired in three steps.</h2>
-        </div>
-        <ol class="steps">
-          <li class="step reveal"><span class="num">1</span><h3>Tell us your goal</h3><p>Pick one or more: first job, internship, freelance or learning. Add your role, stack, city and graduation year. It takes about two minutes.</p></li>
-          <li class="step reveal"><span class="num">2</span><h3>Get matched to a Pod</h3><p>We score Pods on goals, level, stack and location, then seat you with the best fit. Introduce yourself and the first hello usually arrives fast.</p></li>
-          <li class="step reveal"><span class="num">3</span><h3>Learn, ship, get hired</h3><p>Take a Skill Check, practise in mock interviews, apply to scam-checked listings and celebrate every offer together.</p></li>
-        </ol>
-      </div>
-    </section>
-
-    <!-- SHOP -->
-    <section class="section" id="shop">
+    <section class="section tint" id="shop">
       <div class="wrap shop">
         <div class="shop-copy reveal">
           <p class="kicker">Make it yours</p>
           <h2>A profile with some personality.</h2>
           <p class="sub">Unlock avatar decorations, name banners, card frames, effects and covers drawn by hand. New drops land often, from cozy night skies to galaxy nebulae and anime-style stage idols.</p>
-          <ul class="bul">
-            <li>Animated decorations around your photo</li>
-            <li>Name styles, banners and full-card frames</li>
-            <li>Themed bundles that match across your whole profile</li>
-          </ul>
+          <ul class="bul"><li>Animated decorations around your photo</li><li>Name styles, banners and full-card frames</li><li>Themed bundles that match across your whole profile</li></ul>
         </div>
         <div class="shop-art reveal" aria-hidden="true">
           <div class="art-card a-big"><img src="img/idol_cover.png" alt="" loading="lazy" /><span>Starlight Concert</span></div>
@@ -194,13 +142,9 @@
       </div>
     </section>
 
-    <!-- SAFETY -->
-    <section class="section tint" id="safety">
+    <section class="section" id="safety">
       <div class="wrap">
-        <div class="head reveal">
-          <p class="kicker">Trust and safety</p>
-          <h2>A friendly place that looks out for you.</h2>
-        </div>
+        <div class="head reveal"><p class="kicker">Trust and safety</p><h2>A friendly place that looks out for you.</h2></div>
         <div class="trio">
           <div class="tile reveal"><h3>Scam-checked listings</h3><p>New jobs are risk-scored and risky ones are held for review. Reports hide a listing right away.</p></div>
           <div class="tile reveal"><h3>You control your privacy</h3><p>Choose who can message you, who can find you and whether your college is shown. Block anyone, anywhere.</p></div>
@@ -209,84 +153,56 @@
       </div>
     </section>
 
-    <!-- DOWNLOAD -->
-    <section class="section" id="download">
-      <div class="wrap install">
-        <div class="install-copy reveal">
-          <p class="kicker">Get Shipyard</p>
-          <h2>Download the Android app.</h2>
-          <p class="sub">One file, no account needed to download. Install it, sign in with Google or email and you are in your Pod in minutes.</p>
-          <div class="dl">
-            <a class="btn btn-brand btn-lg" id="dl-main" href="downloads/Shipyard-64bit.apk" download data-apk><span aria-hidden="true">⬇</span> <span id="dl-main-label">Download for Android</span></a>
-            <p class="dl-meta" id="dl-meta">Version 1.0.0 · free · Android</p>
-            <div class="dl-alt">
-              <p>Not sure which one? Most phones use the 64-bit app. Pick the other one only if it won't install.</p>
-              <a class="alt" href="downloads/Shipyard-64bit.apk" download data-apk>64-bit <small>(most phones) · about 72 MB</small></a>
-              <a class="alt" href="downloads/Shipyard-32bit.apk" download data-apk>32-bit <small>(older / low-end phones) · about 54 MB</small></a>
-            </div>
-          </div>
-          <p class="note">On iPhone or a computer? <a href="https://shipyard-orcin.vercel.app" rel="noopener">Use Shipyard in your browser</a>.</p>
+    <section class="section tint" id="community">
+      <div class="wrap">
+        <div class="head reveal"><p class="kicker">Community</p><h2>Come hang out with us.</h2><p class="sub">News, new features, member wins and a place to say hi. Pick your favourite and follow along.</p></div>
+        <div class="soc-grid reveal">
+          <a class="soc-card" href="https://www.instagram.com/shipyard.app" target="_blank" rel="noopener"><i class="g g-instagram" aria-hidden="true">IG</i><div><b>Instagram</b><small>@shipyard.app</small></div><span class="arr" aria-hidden="true">&rarr;</span></a>
+          <a class="soc-card" href="https://www.threads.com/@shipyard.app" target="_blank" rel="noopener"><i class="g g-threads" aria-hidden="true">@</i><div><b>Threads</b><small>@shipyard.app</small></div><span class="arr" aria-hidden="true">&rarr;</span></a>
+          <a class="soc-card" href="https://x.com/shipyardsocials" target="_blank" rel="noopener"><i class="g g-x" aria-hidden="true">X</i><div><b>X</b><small>@shipyardsocials</small></div><span class="arr" aria-hidden="true">&rarr;</span></a>
+          <a class="soc-card" href="https://www.reddit.com/u/shipyardapp/s/8tdVxkA3TY" target="_blank" rel="noopener"><i class="g g-reddit" aria-hidden="true">r/</i><div><b>Reddit</b><small>u/shipyardapp</small></div><span class="arr" aria-hidden="true">&rarr;</span></a>
+          <a class="soc-card" href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener"><i class="g g-discord" aria-hidden="true">D</i><div><b>Discord</b><small>Join the server</small></div><span class="arr" aria-hidden="true">&rarr;</span></a>
         </div>
-        <ol class="how-install reveal">
-          <li><b>1. Download the file</b> Tap the button above. If your browser warns that this type of file can harm your device, choose <em>Download anyway</em>.</li>
-          <li><b>2. Allow the install</b> Open the downloaded file. When Android asks, allow your browser to <em>install unknown apps</em> for this one time.</li>
-          <li><b>3. Open Shipyard</b> Tap Install, then Open. If Play Protect shows a notice for an app it hasn't seen before, tap <em>Install anyway</em>.</li>
-        </ol>
       </div>
     </section>
 
-    <!-- FAQ -->
-    <section class="section tint" id="faq">
-      <div class="wrap narrow">
-        <div class="head reveal">
-          <p class="kicker">Questions</p>
-          <h2>Good to know.</h2>
-        </div>
-        <details class="qa reveal"><summary>Is Shipyard free?</summary><p>Yes. Downloading, joining, Pods, Skill Checks, the jobs board and chat are free.</p></details>
-        <details class="qa reveal"><summary>Why do I install it from a website and not from Google Play?</summary><p>Shipyard is new and is shared directly as an Android app file for now. Android shows a standard warning for apps installed this way, which is why the steps above mention it.</p></details>
-        <details class="qa reveal"><summary>Which phones does it work on?</summary><p>Any Android phone. Choose the 64-bit download for most phones and the 32-bit one for older, low-end phones. If you have an iPhone or want to use a computer, open Shipyard in your browser instead.</p></details>
-        <details class="qa reveal"><summary>How are Skill Checks graded?</summary><p>Every attempt is written fresh by an AI on our servers. A Skill Check is 20 questions in 40 minutes with multiple choice, written and coding tasks, graded against a rubric. You get an explanation and a model answer for each question.</p></details>
-        <details class="qa reveal"><summary>How do you keep job scams out?</summary><p>Each new listing is risk-scored. Risky ones are held for admin review, reports hide a listing automatically, and anyone who applied to a removed listing is warned.</p></details>
-        <details class="qa reveal"><summary>How do I update the app or delete my account?</summary><p>Most updates arrive on their own when you open the app. You can delete your account from Settings. Read our <a href="https://shipyard-orcin.vercel.app/privacy" rel="noopener">Privacy Policy</a> and <a href="https://shipyard-orcin.vercel.app/terms" rel="noopener">Terms</a>.</p></details>
-      </div>
-    </section>
-
-    <!-- SOCIALS -->
-    <section class="section socials" id="socials" hidden>
-      <div class="wrap narrow">
-        <div class="head reveal">
-          <p class="kicker">Stay in touch</p>
-          <h2>Follow Shipyard.</h2>
-          <p class="sub">News, new features and member wins.</p>
-        </div>
-        <div class="soc-list" id="soc-list"></div>
-      </div>
-    </section>
-
-    <!-- FINAL CTA -->
     <section class="final">
       <div class="wrap final-in reveal">
         <h2>Your Pod is waiting.</h2>
         <p>Download Shipyard today. Jobless together, hired together.</p>
-        <a class="btn btn-lime" href="#download" rel="noopener" data-apk>⬇ Download for Android</a>
+        <div class="cta center"><a class="btn btn-lime btn-lg" href="download.html">⬇ Download for Android</a><a class="btn btn-outline-light btn-lg" href="https://shipyard-orcin.vercel.app" rel="noopener">Use on the web</a></div>
       </div>
     </section>
   </main>
-
   <footer class="foot">
-    <div class="wrap foot-in">
-      <a class="brand" href="#top"><img src="img/mark.svg" alt="" width="26" height="26" /><span>shipyard</span></a>
-      <nav aria-label="Footer">
-        <a href="https://shipyard-orcin.vercel.app" rel="noopener">Use on the web</a>
-        <a href="https://shipyard-orcin.vercel.app/guidelines" rel="noopener">Community guidelines</a>
-        <a href="https://shipyard-orcin.vercel.app/privacy" rel="noopener">Privacy</a>
-        <a href="https://shipyard-orcin.vercel.app/terms" rel="noopener">Terms</a>
-      </nav>
-      <div class="foot-soc" id="foot-soc"></div>
-      <small>© <span id="yr">2026</span> Shipyard. Jobless together. Hired together.</small>
+    <div class="wrap">
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a class="brand" href="index.html"><img src="img/mark.svg" alt="" width="28" height="28" /><span>shipyard</span></a>
+          <p>Jobless together. Hired together. The daily hangout for developers and students who are still looking.</p>
+          <div class="foot-soc"><a class="soc" href="https://www.instagram.com/shipyard.app" target="_blank" rel="noopener" aria-label="Instagram"><i class="g g-instagram" aria-hidden="true">IG</i><span>Instagram</span></a><a class="soc" href="https://www.threads.com/@shipyard.app" target="_blank" rel="noopener" aria-label="Threads"><i class="g g-threads" aria-hidden="true">@</i><span>Threads</span></a><a class="soc" href="https://x.com/shipyardsocials" target="_blank" rel="noopener" aria-label="X"><i class="g g-x" aria-hidden="true">X</i><span>X</span></a><a class="soc" href="https://www.reddit.com/u/shipyardapp/s/8tdVxkA3TY" target="_blank" rel="noopener" aria-label="Reddit"><i class="g g-reddit" aria-hidden="true">r/</i><span>Reddit</span></a><a class="soc" href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener" aria-label="Discord"><i class="g g-discord" aria-hidden="true">D</i><span>Discord</span></a></div>
+        </div>
+        <nav aria-label="Product"><h4>Product</h4>
+          <a href="index.html#features">Features</a>
+          <a href="download.html">Download for Android</a>
+          <a href="https://shipyard-orcin.vercel.app" rel="noopener">Use on the web</a>
+          <a href="index.html#film">Promo video</a>
+        </nav>
+        <nav aria-label="Support"><h4>Support</h4>
+          <a href="help.html">Help centre</a>
+          <a href="help.html#install">Install guide</a>
+          <a href="help.html#contact">Contact support</a>
+          <a href="mailto:shipyardcustomersupport@gmail.com">shipyardcustomersupport@gmail.com</a>
+        </nav>
+        <nav aria-label="Legal"><h4>Legal</h4>
+          <a href="https://shipyard-orcin.vercel.app/terms" rel="noopener">Terms of Service</a>
+          <a href="https://shipyard-orcin.vercel.app/privacy" rel="noopener">Privacy Policy</a>
+          <a href="https://shipyard-orcin.vercel.app/guidelines" rel="noopener">Community Guidelines</a>
+        </nav>
+      </div>
+      <div class="foot-bar"><small>© <span id="yr">2026</span> Shipyard. All rights reserved.</small><small>Android app version 1.0.0</small></div>
     </div>
   </footer>
-
   <script src="script.js"></script>
 </body>
 </html>
