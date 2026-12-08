@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { APP, VERSION, SUPPORT, SOCIALS, GROUPS, QUICK } from './site/content.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'website');
-const V = '41'; // cache-buster for styles.css / script.js
+const V = '42'; // cache-buster for styles.css / script.js
 const ANDROID_MIN = '7.0'; // React Native minSdk 24
 
 const sizeMB = (f) => { const p = path.join(root, 'downloads', f); return fs.existsSync(p) ? Math.round(fs.statSync(p).size / 1e6) : null; };
@@ -115,12 +115,12 @@ const LOOP = [
   { w: 'Repeat', t: 'Show up every day', p: 'Five-minute coding games, a streak, Rep and badges keep the habit going until the offer lands.', m: 'In the app: daily games · streaks · Rep' },
 ];
 const INSIDE = [
-  { id: 'pods', tab: 'Pods', img: 'pods', h: 'A crew at your level.', p: 'Matched on goals, level, stack, city and graduation year. Chat, call and run mock interviews together.', cards: [['Matching', 'Goals · level · stack', 'Five profile fields decide who you are matched with.'], ['Talk', 'Chat · voice · video', 'Group chat plus calls you can start from the Pod.'], ['One to one', 'Study Buddy', 'Pair with a single partner on days a Pod is too much.']] },
-  { id: 'learn', tab: 'Learn', img: 'learn', h: 'Learn what gets asked.', p: 'Short lessons across forty-nine topics, with live classes and progress saved to your account.', cards: [['Topics', '49 skill topics', 'From the basics to what interviewers dig into.'], ['Live', 'Classes', 'Join live sessions from mentors and Learning Pods.'], ['Progress', 'Saved to account', 'Carry on from any phone or the web app.']] },
-  { id: 'skill', tab: 'Skill Check', img: 'skillcheck', h: 'Prove it in forty minutes.', p: 'Twenty questions mixing multiple choice, written answers and coding tasks.', cards: [['Format', '20 questions · 40 min', 'One topic per check, timed.'], ['Grading', 'AI vs model answer', 'Written and coding answers are marked point by point.'], ['Result', 'Where you lost marks', 'A low score tells you what to study next.']] },
-  { id: 'jobs', tab: 'Jobs', img: 'internships', h: 'Honest listings.', p: 'Internships and jobs from companies, startups and clubs: remote, hybrid and on-site.', cards: [['Pay', 'Stipend up front', 'You see the money before you apply.'], ['Cost', 'Never pay to apply', 'Real employers do not charge for interviews.'], ['Safety', 'Scam-risk score', 'Each listing is flagged for warning signs.']] },
-  { id: 'career', tab: 'Career', img: 'career', h: 'Run your search like a project.', p: 'Resume builder, application tracker, resume reviews and free mock interviews with members.', cards: [['Resume', 'Builder + reviews', 'Ask a mentor or peer to review it.'], ['Tracker', 'Every application', 'Applications and interviews in one place.'], ['Mocks', 'Free one-to-one', 'Book a mock interview with a member.']] },
-  { id: 'play', tab: 'Play', img: 'play', h: 'Five minutes a day.', p: 'Daily coding games keep you sharp, and your streak keeps you coming back.', cards: [['Games', 'Guess · Output · Spot the Bug', 'Guess the tech word, predict output, find the bug.'], ['Habit', 'Streaks', 'Count the days in a row you showed up.'], ['Rank', 'Leaderboard', 'Climb it with your Pod.']] },
+  { id: 'pods', scene: 'pods', word: 'Crew', tab: 'Pods', img: 'pods', h: 'A crew at your level.', p: 'Matched on goals, level, stack, city and graduation year. Chat, call and run mock interviews together.', cards: [['Matching', 'Goals · level · stack', 'Five profile fields decide who you are matched with.'], ['Talk', 'Chat · voice · video', 'Group chat plus calls you can start from the Pod.'], ['One to one', 'Study Buddy', 'Pair with a single partner on days a Pod is too much.']] },
+  { id: 'learn', scene: 'learn', word: 'Learn', tab: 'Learn', img: 'learn', h: 'Learn what gets asked.', p: 'Short lessons across forty-nine topics, with live classes and progress saved to your account.', cards: [['Topics', '49 skill topics', 'From the basics to what interviewers dig into.'], ['Live', 'Classes', 'Join live sessions from mentors and Learning Pods.'], ['Progress', 'Saved to account', 'Carry on from any phone or the web app.']] },
+  { id: 'skill', scene: 'skill', word: 'Prove', tab: 'Skill Check', img: 'skillcheck', h: 'Prove it in forty minutes.', p: 'Twenty questions mixing multiple choice, written answers and coding tasks.', cards: [['Format', '20 questions · 40 min', 'One topic per check, timed.'], ['Grading', 'AI vs model answer', 'Written and coding answers are marked point by point.'], ['Result', 'Where you lost marks', 'A low score tells you what to study next.']] },
+  { id: 'jobs', scene: 'jobs', word: 'Apply', tab: 'Jobs', img: 'internships', h: 'Honest listings.', p: 'Internships and jobs from companies, startups and clubs: remote, hybrid and on-site.', cards: [['Pay', 'Stipend up front', 'You see the money before you apply.'], ['Cost', 'Never pay to apply', 'Real employers do not charge for interviews.'], ['Safety', 'Scam-risk score', 'Each listing is flagged for warning signs.']] },
+  { id: 'career', scene: 'career', word: 'Track', tab: 'Career', img: 'career', h: 'Run your search like a project.', p: 'Resume builder, application tracker, resume reviews and free mock interviews with members.', cards: [['Resume', 'Builder + reviews', 'Ask a mentor or peer to review it.'], ['Tracker', 'Every application', 'Applications and interviews in one place.'], ['Mocks', 'Free one-to-one', 'Book a mock interview with a member.']] },
+  { id: 'play', scene: 'play', word: 'Play', tab: 'Play', img: 'play', h: 'Five minutes a day.', p: 'Daily coding games keep you sharp, and your streak keeps you coming back.', cards: [['Games', 'Guess · Output · Spot the Bug', 'Guess the tech word, predict output, find the bug.'], ['Habit', 'Streaks', 'Count the days in a row you showed up.'], ['Rank', 'Leaderboard', 'Climb it with your Pod.']] },
 ];
 const DIFF = [
   [I.free, 'Free to use', 'Learning, practice and applying are never behind a paywall. Cosmetics are optional.'],
@@ -235,7 +235,7 @@ const home = head('Shipyard: jobless together, hired together', 'Shipyard is a f
           <p class="pc-lead">${s.p}</p>
           <ul class="pc-list">${s.cards.map(([k, chip, t]) => `<li><span class="mono">${k}</span><div><b>${chip}</b><p>${t}</p></div></li>`).join('')}</ul>
         </div>
-        <div class="pc pc-shot"><div class="shot-glow" aria-hidden="true"></div>${phone(s.img, `${s.tab} screen in the Shipyard app`)}</div>
+        <div class="pc scene"><img src="scenes/${s.scene}.jpg" alt="" loading="lazy" decoding="async" width="1280" height="720" /><div class="scene-in"><span class="mono">Shipyard · ${s.tab}</span><b>${s.word}</b></div></div>
       </div>`).join('\n      ')}
     </section>
 
@@ -264,7 +264,7 @@ const home = head('Shipyard: jobless together, hired together', 'Shipyard is a f
 ` + foot;
 
 // ------------------------------------------------------------------ DOWNLOAD
-const GALLERY = [['pods', 'Pods', 'Find a crew at your level'], ['skillcheck', 'Skill Check', '20 questions, 40 minutes'], ['internships', 'Internships', 'Stipend shown up front'], ['play', 'Daily games', 'Five minutes a day']];
+const GALLERY = [['pods', 'Pods', 'Crew', 'A small group at your level, with chat and calls.'], ['learn', 'Learn', 'Learn', '49 skill topics and live classes.'], ['skill', 'Skill Check', 'Prove', '20 questions in 40 minutes, graded.'], ['jobs', 'Internships & jobs', 'Apply', 'Stipend up front and a scam-risk score.']];
 const shaBlock = (b) => `<div class="sha"><span class="mono">SHA-256</span><div class="sha-row"><code>${b.sha || 'Published with each release'}</code>${b.sha ? `<button class="copy" type="button" data-copy="${b.sha}">Copy</button>` : ''}</div></div>`;
 
 const download = head('Download Shipyard for Android', 'Download the Shipyard Android app (APK): choose the 64-bit or 32-bit build, follow the install steps and verify the file.', 'download') + `
@@ -290,8 +290,8 @@ const download = head('Download Shipyard for Android', 'Download the Shipyard An
     <section class="blk">
       <span class="mono label">01 · Inside the app</span>
       <h2>What you are ${em('installing.')}</h2>
-      <p class="sub">Four of the screens you will use most, exactly as they look on your phone.</p>
-      <div class="show">${GALLERY.map(([img, k, t]) => `<figure class="show-c"><div class="show-v"><div class="shot-glow" aria-hidden="true"></div>${phone(img, `${k} screen in the Shipyard app`)}</div><figcaption><span class="mono">${k}</span><b>${t}</b></figcaption></figure>`).join('')}</div>
+      <p class="sub">One app for the whole search, from your first lesson to the offer.</p>
+      <div class="show">${GALLERY.map(([img, k, word, t]) => `<figure class="show-c scene"><img src="scenes/${img}.jpg" alt="" loading="lazy" decoding="async" width="1280" height="720" /><figcaption class="scene-in"><span class="mono">${k}</span><b>${word}</b><p>${t}</p></figcaption></figure>`).join('')}</div>
     </section>
 
     <section class="blk">
