@@ -4,14 +4,16 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Download Shipyard for Android</title>
-  <meta name="description" content="Download the Shipyard Android app (APK): choose the 64-bit or 32-bit build, follow the install steps and verify the file." />
-  <meta name="theme-color" content="#060608" />
+  <meta name="description" content="Download the Shipyard Android app (APK): choose the 64-bit or 32-bit build, follow the install steps and check the file is genuine." />
+  <meta name="theme-color" content="#07070a" />
   <meta name="color-scheme" content="dark" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Download Shipyard for Android" />
-  <meta property="og:description" content="Download the Shipyard Android app (APK): choose the 64-bit or 32-bit build, follow the install steps and verify the file." />
-  <meta property="og:image" content="https://shipyard-orcin.vercel.app/icons/icon-512.png" />
-  <meta name="twitter:card" content="summary" />
+  <meta property="og:description" content="Download the Shipyard Android app (APK): choose the 64-bit or 32-bit build, follow the install steps and check the file is genuine." />
+  <meta property="og:image" content="https://shipyardapp.vercel.app/scenes/final.jpg" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="720" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="favicon.ico" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
@@ -19,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=42" />
+  <link rel="stylesheet" href="styles.css?v=50" />
 </head>
 <body data-page="download">
   <a class="skip" href="#main">Skip to content</a>
@@ -28,61 +30,59 @@
       <a class="brand" href="index.html" aria-label="Shipyard home"><img src="img/icon.svg" alt="" width="34" height="34" /><span>SHIPYARD</span></a>
       <nav class="tabs" aria-label="Main"><a href="index.html">Home</a><a href="index.html#inside">Features</a><a href="download.html" aria-current="page">Download</a><a href="help.html">Help</a><a href="https://shipyard-orcin.vercel.app">Web app</a></nav>
       <div class="nav-r">
-        <a class="btn btn-line btn-sm" href="download.html">Download for Android</a>
+        <a class="btn btn-white btn-sm" href="download.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download</a>
         <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="mnav" aria-label="Open menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg></button>
       </div>
     </div>
   </header>
   <div class="mnav" id="mnav" role="dialog" aria-modal="true" aria-label="Menu">
     <button class="menu-x" id="menu-x" type="button">Close</button>
-    <a href="index.html"><small>01</small>Home</a>
-    <a href="index.html#inside"><small>02</small>Features</a>
-    <a href="download.html"><small>03</small>Download</a>
-    <a href="help.html"><small>04</small>Help</a>
-    <a href="https://shipyard-orcin.vercel.app"><small>05</small>Web app</a>
+    <a href="index.html">Home</a>
+    <a href="index.html#inside">Features</a>
+    <a href="download.html">Download</a>
+    <a href="help.html">Help</a>
+    <a href="https://shipyard-orcin.vercel.app">Web app</a>
     <a class="btn btn-white" href="download.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Android</a>
   </div>
   <main id="main">
 
     <section class="ptop">
-      <video class="film-bg" autoplay muted loop playsinline preload="auto" poster="media/bg-a.jpg"><source src="media/bg-a.mp4" type="video/mp4" /></video>
+      <img class="ptop-bg" src="scenes/dock.jpg" alt="" width="1280" height="720" />
       <div class="hero-shade" aria-hidden="true"></div>
       <div class="ptop-in dl-grid">
         <div>
-          <span class="mono kick"><i class="dot"></i>Download · Android 7.0+</span>
+          <span class="mono kick"><i class="dot"></i>Download</span>
           <h1>Shipyard<br /><em>for Android.</em></h1>
           <p class="lead">Free, and no account needed to install. Download the file, open it, allow your browser to install apps once, and you are in. About a minute, start to finish.</p>
-          <div class="cta"><a class="btn btn-white" id="dl-main" href="downloads/Shipyard-64bit.apk" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Android</a><a class="btn btn-line" href="help.html#install">Install guide</a></div>
-          <p class="meta mono" id="dl-meta" data-32="v1.0.0 · 32-bit · 54 MB · Android 7.0+">v1.0.0 · 64-bit · 72 MB · Android 7.0+</p>
+          <div class="cta"><a class="btn btn-white" id="dl-main" href="downloads/Shipyard-64bit.apk" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Android</a><a class="btn btn-ghost" href="#install">Install steps</a></div>
+          <p class="trust mono" id="dl-meta" data-32="v1.0.0 · 32-bit · 54 MB · Android 7.0+">v1.0.0 · 64-bit · 72 MB · Android 7.0+</p>
         </div>
         <div class="card appc">
           <div class="app-top"><img src="img/icon.svg" alt="Shipyard app icon" width="64" height="64" /><div><b>Shipyard</b><small class="mono">v1.0.0 · Android 7.0+</small></div></div>
-          <div class="facts"><div><b>Free</b><small>No charge</small></div><div><b>72 MB</b><small>64-bit build</small></div><div><b>APK</b><small>Direct install</small></div></div>
+          <div class="facts"><div><b class="money">Free</b><small>No charge</small></div><div><b>72 MB</b><small>64-bit build</small></div><div><b>APK</b><small>Direct install</small></div></div>
+          <ul class="ticks">
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>SHA-256 checksum published for both builds</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Every permission explained below</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Same account as the web app</li>
+          </ul>
           <p class="alt">No Android phone? <a href="https://shipyard-orcin.vercel.app" rel="noopener">Use Shipyard in your browser <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a></p>
         </div>
       </div>
     </section>
 
-    <section class="blk">
-      <span class="mono label">01 · Inside the app</span>
-      <h2>What you are <em>installing.</em></h2>
-      <p class="sub">One app for the whole search, from your first lesson to the offer.</p>
-      <div class="show"><figure class="show-c scene"><img src="scenes/pods.jpg" alt="" loading="lazy" decoding="async" width="1280" height="720" /><figcaption class="scene-in"><span class="mono">Pods</span><b>Crew</b><p>A small group at your level, with chat and calls.</p></figcaption></figure><figure class="show-c scene"><img src="scenes/learn.jpg" alt="" loading="lazy" decoding="async" width="1280" height="720" /><figcaption class="scene-in"><span class="mono">Learn</span><b>Learn</b><p>49 skill topics and live classes.</p></figcaption></figure><figure class="show-c scene"><img src="scenes/skill.jpg" alt="" loading="lazy" decoding="async" width="1280" height="720" /><figcaption class="scene-in"><span class="mono">Skill Check</span><b>Prove</b><p>20 questions in 40 minutes, graded.</p></figcaption></figure><figure class="show-c scene"><img src="scenes/jobs.jpg" alt="" loading="lazy" decoding="async" width="1280" height="720" /><figcaption class="scene-in"><span class="mono">Internships & jobs</span><b>Apply</b><p>Stipend up front and a scam-risk score.</p></figcaption></figure></div>
-    </section>
-
-    <section class="blk">
-      <span class="mono label">02 · Choose your build</span>
-      <h2>Two builds, <em>one app.</em></h2>
-      <p class="sub">Same app, same account. Pick the one that matches your phone's processor.</p>
+    <section class="blk" id="builds">
+      <span class="mono label">Choose your build</span>
+      <h2>Two builds, one app.</h2>
+      <p class="sub">Same app, same account. Pick the one that matches your phone's processor. If you are not sure, choose 64-bit.</p>
       <div class="builds">
-        <div class="card build rec" id="b64"><span class="tag mono">Recommended · most phones</span><h3>64-bit</h3><p>For almost every Android phone made in the last several years. If you are not sure, choose this one.</p><a class="btn btn-white" href="downloads/Shipyard-64bit.apk" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download · 72 MB</a><div class="sha"><span class="mono">SHA-256</span><div class="sha-row"><code>2537822e4748a29506fb39be23110d6ef3eefa111ea60e260230e996cf41ccb7</code><button class="copy" type="button" data-copy="2537822e4748a29506fb39be23110d6ef3eefa111ea60e260230e996cf41ccb7">Copy</button></div></div></div>
-        <div class="card build" id="b32"><span class="tag mono">Older phones</span><h3>32-bit</h3><p>For older or budget phones that only run 32-bit apps. If the 64-bit file will not install, use this one.</p><a class="btn btn-line" href="downloads/Shipyard-32bit.apk" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download · 54 MB</a><div class="sha"><span class="mono">SHA-256</span><div class="sha-row"><code>56b234d4fe4117a5880c0499b0e5c21abe4168f6936abee2c326190ab5708ce2</code><button class="copy" type="button" data-copy="56b234d4fe4117a5880c0499b0e5c21abe4168f6936abee2c326190ab5708ce2">Copy</button></div></div></div>
+        <div class="card build rec" id="b64"><span class="tag mono">Recommended · most phones</span><h3>64-bit</h3><p>For almost every Android phone made in the last several years.</p><a class="btn btn-white" href="downloads/Shipyard-64bit.apk" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download 64-bit · 72 MB</a><div class="sha"><span class="mono">APK SHA-256</span><div class="sha-row"><code>2537822e4748a29506fb39be23110d6ef3eefa111ea60e260230e996cf41ccb7</code><button class="copy" type="button" data-copy="2537822e4748a29506fb39be23110d6ef3eefa111ea60e260230e996cf41ccb7">Copy</button></div></div></div>
+        <div class="card build" id="b32"><span class="tag mono">Older phones</span><h3>32-bit</h3><p>For older or budget phones. Use this if the 64-bit file says it will not install.</p><a class="btn btn-ghost" href="downloads/Shipyard-32bit.apk" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download 32-bit · 54 MB</a><div class="sha"><span class="mono">APK SHA-256</span><div class="sha-row"><code>56b234d4fe4117a5880c0499b0e5c21abe4168f6936abee2c326190ab5708ce2</code><button class="copy" type="button" data-copy="56b234d4fe4117a5880c0499b0e5c21abe4168f6936abee2c326190ab5708ce2">Copy</button></div></div></div>
       </div>
     </section>
 
-    <section class="blk">
-      <span class="mono label">03 · Install</span>
-      <h2>Three steps, <em>one minute.</em></h2>
+    <section class="blk" id="install">
+      <span class="mono label">Install</span>
+      <h2>Three steps, one minute.</h2>
       <p class="sub">Wording differs a little between phone brands, but the steps are the same.</p>
       <ol class="isteps">
         <li class="card"><span class="n">01</span><h3>Download the file</h3><p>Tap <b>Download for Android</b>. Your browser may warn that this type of file can harm your device; it says this for every app installed outside Google Play. Tap <b>Download anyway</b>.</p></li>
@@ -92,37 +92,72 @@
       <p class="alt">Stuck? See <a href="help.html#install">install troubleshooting <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a></p>
     </section>
 
-    <section class="blk two">
-      <div><span class="mono label">04 · Requirements</span><h2>What you <em>need.</em></h2>
+    <section class="blk" id="safety">
+      <span class="mono label">Safety</span>
+      <h2>Is it safe to install?</h2>
+      <p class="sub">Here is everything you can check before you tap Install.</p>
+      <div class="two">
+        <div class="safe-l">
+          <div class="qcard"><h3>Why isn't it on Google Play?</h3><p>Shipyard is not on Google Play yet, so you install it straight from this site. That is why Android asks you to allow your browser to install apps.</p></div>
+          <div class="qcard"><h3>How do I know the file is ours?</h3><p>Compare the SHA-256 checksum of the file you downloaded with the one shown for your build. A free checksum app on your phone can compute it. If they match, the file is exactly the one we published.</p></div>
+          <div class="qcard"><h3>What happens to my data?</h3><p>Your account and progress are stored so the app works across devices. We do not sell personal data. <a href="https://shipyard-orcin.vercel.app/privacy" rel="noopener">Read the Privacy Policy <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a></p></div>
+        </div>
+        <div>
+          <table class="spec">
+            <tr><th>Released</th><td>8 December 2026 · v1.0.0</td></tr>
+            <tr><th>64-bit SHA-256</th><td><code>2537822e4748a29506fb39be23110d6ef3eefa111ea60e260230e996cf41ccb7</code></td></tr>
+            <tr><th>32-bit SHA-256</th><td><code>56b234d4fe4117a5880c0499b0e5c21abe4168f6936abee2c326190ab5708ce2</code></td></tr>
+            <tr><th>Signing certificate SHA-256</th><td><code>fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c</code></td></tr>
+          </table>
+          <h3 class="perm-h">Permissions the app asks for</h3>
+          <table class="spec perms">
+            <tr><th>Camera</th><td>Video calls with your Pod, and taking a profile photo if you choose to</td></tr>
+            <tr><th>Microphone</th><td>Voice and video calls, including mock interviews</td></tr>
+            <tr><th>Notifications</th><td>Messages from your Pod, call invites and reminders. You can turn them off</td></tr>
+            <tr><th>Bluetooth</th><td>Using a Bluetooth headset during a call</td></tr>
+            <tr><th>Audio settings</th><td>Switching call audio between speaker and earpiece</td></tr>
+            <tr><th>Run in background</th><td>Keeping a call connected when the screen turns off</td></tr>
+            <tr><th>Display over other apps</th><td>The in-call window from the calling library</td></tr>
+            <tr><th>Internet and network state</th><td>Signing in, loading content, and noticing when you are offline</td></tr>
+            <tr><th>Vibration and wake lock</th><td>Notification buzz, and keeping the phone awake during a call</td></tr>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="blk two" id="requirements">
+      <div><span class="mono label">Requirements</span><h2>What you need.</h2>
         <table class="spec">
           <tr><th>Android</th><td>7.0 or newer</td></tr>
           <tr><th>Free space</th><td>About 150 MB while installing</td></tr>
           <tr><th>Internet</th><td>Needed for sign-in, Pods, calls and Clips</td></tr>
           <tr><th>Account</th><td>Free, created in the app (Google or email)</td></tr>
-          <tr><th>Version</th><td>1.0.0</td></tr>
         </table></div>
-      <div><span class="mono label">05 · Verify</span><h2>Check the <em>file.</em></h2>
+      <div><span class="mono label">After installing</span><h2>Good to know.</h2>
         <ul class="notes">
-          <li>Each build above lists its SHA-256 checksum. A free checksum app on your phone computes the same value for the downloaded file; if both match, the file is exactly the one we published.</li>
           <li>The app updates itself when new content is ready, so you normally download the file only once.</li>
           <li>Your account and progress live in the cloud: reinstalling or changing phones does not lose them.</li>
-          <li>Questions? Email <a href="mailto:shipyardcustomersupport@gmail.com">shipyardcustomersupport@gmail.com</a>.</li>
+          <li>Questions? Email support at <a href="mailto:shipyardcustomersupport@gmail.com">shipyardcustomersupport@gmail.com</a>.</li>
         </ul></div>
     </section>
   </main>
   <footer class="foot">
-    <div class="foot-glow" aria-hidden="true"></div>
     <div class="foot-top">
-      <p class="foot-h">Jobless together.<br />Hired <em>together.</em></p>
+      <div class="foot-brand">
+        <a class="brand" href="index.html"><img src="img/icon.svg" alt="" width="34" height="34" /><span>SHIPYARD</span></a>
+        <p>Jobless together. Hired together. A free app for developers and students who are still looking.</p>
+        <div class="soc"><a class="soc-i" href="https://www.instagram.com/shipyard.app" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="17" cy="7" r=".6" fill="currentColor"/></svg></a><a class="soc-i" href="https://www.threads.com/@shipyard.app" target="_blank" rel="noopener" aria-label="Threads"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 11.2c-.4-2.4-2-3.7-4.4-3.7-2.6 0-4.4 1.9-4.4 4.6 0 2.9 1.8 4.9 4.6 4.9 2.3 0 4.2-1.3 4.2-3.3 0-1.7-1.4-2.7-3.6-2.7-1.6 0-2.7.8-2.7 2 0 1 .9 1.7 2.1 1.7 2 0 2.9-1.7 2.9-4.2"/></svg></a><a class="soc-i" href="https://x.com/shipyardsocials" target="_blank" rel="noopener" aria-label="X"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></a><a class="soc-i" href="https://www.reddit.com/u/shipyardapp/s/8tdVxkA3TY" target="_blank" rel="noopener" aria-label="Reddit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="6.5"/><circle cx="17.5" cy="5.5" r="1.3"/><path d="M12 7l1.2-3.5 4.3 2M9.5 15.5c1.4 1 3.6 1 5 0"/></svg></a><a class="soc-i" href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener" aria-label="Discord"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7.5c3.3-1.4 6.7-1.4 10 0 1.6 2.6 2.3 5.3 2 8.3-1.4 1-2.8 1.7-4.3 2l-1-1.8M7 7.5c-1.6 2.6-2.3 5.3-2 8.3 1.4 1 2.8 1.7 4.3 2l1-1.8"/><circle cx="9.5" cy="12.5" r="1"/><circle cx="14.5" cy="12.5" r="1"/></svg></a></div>
+      </div>
       <div class="foot-cols">
-        <nav aria-label="Navigate"><span class="mono">Navigate</span><a href="index.html">Home</a><a href="index.html#inside">Features</a><a href="download.html">Download</a><a href="help.html">Help centre</a><a href="https://shipyard-orcin.vercel.app" rel="noopener">Web app</a></nav>
-        <nav aria-label="Support"><span class="mono">Support</span><a href="help.html#install">Install guide</a><a href="help.html#account">Sign-in help</a><a href="help.html#contact">Contact</a><a href="https://shipyard-orcin.vercel.app/terms" rel="noopener">Terms</a><a href="https://shipyard-orcin.vercel.app/privacy" rel="noopener">Privacy</a></nav>
-        <nav aria-label="Social"><span class="mono">Social</span><div class="soc"><a class="soc-i" href="https://www.instagram.com/shipyard.app" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="17" cy="7" r=".6" fill="currentColor"/></svg></a><a class="soc-i" href="https://www.threads.com/@shipyard.app" target="_blank" rel="noopener" aria-label="Threads"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 11.2c-.4-2.4-2-3.7-4.4-3.7-2.6 0-4.4 1.9-4.4 4.6 0 2.9 1.8 4.9 4.6 4.9 2.3 0 4.2-1.3 4.2-3.3 0-1.7-1.4-2.7-3.6-2.7-1.6 0-2.7.8-2.7 2 0 1 .9 1.7 2.1 1.7 2 0 2.9-1.7 2.9-4.2"/></svg></a><a class="soc-i" href="https://x.com/shipyardsocials" target="_blank" rel="noopener" aria-label="X"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></a><a class="soc-i" href="https://www.reddit.com/u/shipyardapp/s/8tdVxkA3TY" target="_blank" rel="noopener" aria-label="Reddit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="6.5"/><circle cx="17.5" cy="5.5" r="1.3"/><path d="M12 7l1.2-3.5 4.3 2M9.5 15.5c1.4 1 3.6 1 5 0"/></svg></a><a class="soc-i" href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener" aria-label="Discord"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7.5c3.3-1.4 6.7-1.4 10 0 1.6 2.6 2.3 5.3 2 8.3-1.4 1-2.8 1.7-4.3 2l-1-1.8M7 7.5c-1.6 2.6-2.3 5.3-2 8.3 1.4 1 2.8 1.7 4.3 2l1-1.8"/><circle cx="9.5" cy="12.5" r="1"/><circle cx="14.5" cy="12.5" r="1"/></svg></a></div><a href="mailto:shipyardcustomersupport@gmail.com" class="mail">shipyardcustomersupport@gmail.com</a></nav>
+        <nav aria-label="Product"><span class="mono">Product</span><a href="index.html#inside">Features</a><a href="download.html">Download for Android</a><a href="https://shipyard-orcin.vercel.app" rel="noopener">Web app</a><a href="index.html#film">Launch film</a></nav>
+        <nav aria-label="Help"><span class="mono">Help</span><a href="help.html">Help centre</a><a href="help.html#install">Install guide</a><a href="download.html#safety">Is it safe?</a><a href="help.html#account">Sign-in help</a></nav>
+        <nav aria-label="Legal"><span class="mono">Legal</span><a href="https://shipyard-orcin.vercel.app/terms" rel="noopener">Terms</a><a href="https://shipyard-orcin.vercel.app/privacy" rel="noopener">Privacy</a><a href="https://shipyard-orcin.vercel.app/guidelines" rel="noopener">Guidelines</a></nav>
+        <nav aria-label="Support"><span class="mono">Support</span><span class="foot-note">Email us, we reply to every message</span><a href="mailto:shipyardcustomersupport@gmail.com" class="mail">shipyardcustomersupport@gmail.com</a></nav>
       </div>
     </div>
     <div class="foot-word" aria-hidden="true">SHIPYARD</div>
-    <div class="foot-bar mono"><span>© <span id="yr">2026</span> Shipyard. All rights reserved.</span><span>Android app · v1.0.0</span><span>Nobody ships alone.</span></div>
+    <div class="foot-bar mono"><span>© <span id="yr">2026</span> Shipyard</span><span>Android app v1.0.0</span><span>Nobody ships alone</span></div>
   </footer>
-  <script src="script.js?v=42" defer></script>
+  <script src="script.js?v=50" defer></script>
 </body>
 </html>

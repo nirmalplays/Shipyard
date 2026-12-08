@@ -40,17 +40,17 @@
 
   // ------------------------------------------------------------ scroll-driven bits (one rAF)
   var st = $('#statement'), words = st ? $$('span', st) : [], lit = -1;
-  var steps = $$('.step'), tops = $$('#words span'), nodes = $$('.node'), arc = $('#ring-arc');
+  var steps = $$('.step'), nodes = $$('.node'), arc = $('#ring-arc');
   var lcWord = $('#lc-word'), lcN = $('#lc-n'), lcNext = $('#lc-next'), cur = -1;
+  var word = function (k) { return steps[k] ? steps[k].getAttribute('data-w') : ''; };
   var setStep = function (i) {
     if (i === cur) return; cur = i;
     steps.forEach(function (s, k) { s.classList.toggle('on', k === i); });
-    tops.forEach(function (s, k) { s.classList.toggle('on', k === i); });
     nodes.forEach(function (s, k) { s.classList.toggle('on', k <= i); });
     if (arc) arc.style.strokeDashoffset = String(100 - ((i + 1) / steps.length) * 100);
-    if (lcWord) lcWord.textContent = tops[i] ? tops[i].textContent : '';
-    if (lcN) lcN.textContent = '0' + (i + 1) + ' / 0' + steps.length;
-    if (lcNext) lcNext.textContent = i < steps.length - 1 ? 'Next: ' + tops[i + 1].textContent : 'Then the loop starts again';
+    if (lcWord) lcWord.textContent = word(i);
+    if (lcN) lcN.textContent = (i + 1) + ' of ' + steps.length;
+    if (lcNext) lcNext.textContent = i < steps.length - 1 ? 'Next: ' + word(i + 1) : 'Then the loop starts again';
   };
   if (steps.length) setStep(0);
   var tick = false;
@@ -59,7 +59,7 @@
     var vh = window.innerHeight;
     if (words.length && !calm) {
       var r = st.getBoundingClientRect();
-      var p = Math.max(0, Math.min(1, (vh * 0.85 - r.top) / (r.height + vh * 0.3)));
+      var p = Math.max(0, Math.min(1, (vh * 1.0 - r.top) / (r.height + vh * 0.15)));
       var n = Math.round(p * words.length);
       if (n !== lit) { lit = n; for (var i = 0; i < words.length; i++) words[i].classList.toggle('on', i < n); }
     }
@@ -73,6 +73,15 @@
   window.addEventListener('scroll', function () { if (!tick) { tick = true; requestAnimationFrame(upd); } }, { passive: true });
   window.addEventListener('resize', upd, { passive: true });
   upd();
+
+  // ------------------------------------------------------------ launch film: dark poster + play overlay, controls on demand
+  var fv = $('#film-v'), fp = $('#film-play');
+  if (fv && fp) {
+    fp.addEventListener('click', function () {
+      fv.controls = true; fp.classList.add('gone');
+      var pr = fv.play(); if (pr && pr.catch) pr.catch(function () {});
+    });
+  }
 
   // ------------------------------------------------------------ tabs (what's inside)
   var tabs = $$('.inside .seg button');
