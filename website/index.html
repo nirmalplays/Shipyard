@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Shipyard: jobless together, hired together</title>
   <meta name="description" content="Shipyard is a free Android app where developers and students who are still job hunting learn, prove their skills and get hired together." />
-  <meta name="theme-color" content="#050407" />
+  <meta name="theme-color" content="#050507" />
   <meta name="color-scheme" content="dark" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Shipyard: jobless together, hired together" />
@@ -13,247 +13,144 @@
   <meta property="og:image" content="https://shipyard-orcin.vercel.app/icons/icon-512.png" />
   <meta name="twitter:card" content="summary" />
   <link rel="icon" href="favicon.ico" />
-  <link rel="icon" type="image/svg+xml" href="img/icon.svg" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=30" />
 </head>
 <body data-page="home">
+  <div id="bg" data-silk="0.32" aria-hidden="true"></div>
   <a class="skip" href="#main">Skip to content</a>
   <header class="nav" id="nav">
-    <div class="nav-in">
-      <a class="brand" href="index.html" aria-label="Shipyard home"><img src="img/icon.svg" alt="" width="40" height="40" /><span>Shipyard</span></a>
-      <nav class="pills" aria-label="Main">
-        <a href="index.html" aria-current="page">Home</a>
-        <a href="index.html#features">Features</a>
-        <a href="download.html">Download</a>
-        <a href="help.html">Help</a>
-      </nav>
-      <div class="nav-r">
-        <a class="btn btn-w btn-sm" href="download.html">Get the app</a>
-        <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="mnav" aria-label="Open menu"><i></i></button>
-      </div>
+    <a class="brand" href="index.html" aria-label="Shipyard home"><img src="img/icon.svg" alt="" width="38" height="38" /><span>Shipyard</span></a>
+    <nav class="links" aria-label="Main"><a href="index.html" aria-current="page">Home</a><a href="index.html#features">Features</a><a href="download.html">Download</a><a href="help.html">Help</a></nav>
+    <div class="nav-r">
+      <a class="btn btn-w btn-sm" href="download.html">Get the app</a>
+      <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="mnav">Menu</button>
     </div>
   </header>
-  <div class="mnav" id="mnav" aria-label="Menu">
-    <a href="index.html"><small>01</small>Home</a>
-    <a href="index.html#features"><small>02</small>Features</a>
-    <a href="download.html"><small>03</small>Download</a>
-    <a href="help.html"><small>04</small>Help</a>
-    <a class="btn btn-w btn-lg" href="download.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg> Download for Android</a>
+  <div class="mnav" id="mnav" role="dialog" aria-modal="true" aria-label="Menu">
+    <button class="menu-btn x" id="menu-x" type="button">Close</button>
+    <a href="index.html">Home<small>01</small></a>
+    <a href="index.html#features">Features<small>02</small></a>
+    <a href="download.html">Download<small>03</small></a>
+    <a href="help.html">Help<small>04</small></a>
+    <a class="btn btn-w" href="download.html" style="font-size:16px;justify-content:center;border:0;padding:0">Get the app</a>
   </div>
   <main id="main">
 
-    <section class="hero" id="top">
-      <div class="bgv" aria-hidden="true" style="background-image:url(media/bg-a.jpg)"><video id="heroVid" muted loop playsinline preload="none" poster="media/bg-a.jpg" data-src="media/bg-a.mp4"></video></div>
+    <section class="hero">
       <div class="wrap">
         <div class="hero-grid">
           <div>
-            <span class="eyebrow rv"><i>&#9650;</i>Free Android app &middot; version 1.0.0</span>
-            <h1 class="split" aria-label="Jobless together. Hired together."><span class="w"><span style="--i:0">Jobless</span></span> <span class="w"><span style="--i:1">together.</span></span><br /><span class="soft"><span class="w"><span style="--i:2">Hired</span></span> <span class="w"><span style="--i:3">together.</span></span></span></h1>
-            <p class="rot rv" style="--d:500ms"><span>The daily hangout for</span> <span class="rot-box" id="rot" aria-live="off"><span class="on">students</span><span>developers</span><span>internship hunters</span><span>first-job seekers</span><span>job switchers</span></span></p>
-            <p class="lede rv" style="--d:600ms">Shipyard puts you in a small crew of people chasing the same kind of job, then gives you the lessons, Skill Checks and honest listings to actually get there.</p>
-            <div class="cta rv" style="--d:700ms">
-              <span class="mag"><a class="btn btn-w btn-lg" href="download.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg> Download for Android</a></span>
-              <a class="btn btn-d btn-lg" href="https://shipyard-orcin.vercel.app" rel="noopener">Use on the web</a>
+            <span class="label">Free Android app · version 1.0.0</span>
+            <h1><span class="ln"><span style="--d:.1s">Jobless together.</span></span><span class="ln"><span class="v" style="--d:.25s">Hired together.</span></span></h1>
+            <div class="hero-sub">
+              <p class="lead">The daily hangout for developers and students who are still looking. Join a small crew at your level, learn what interviews ask, prove it, and apply to honest listings.</p>
+              <div class="cta"><a class="btn btn-w" id="dl-main" href="download.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Android</a><a class="btn btn-o" href="https://shipyard-orcin.vercel.app" rel="noopener">Use on the web</a></div>
             </div>
           </div>
-          <div class="hero-side rv" style="--d:400ms">
-            <div class="hero-cards">
-              <div class="mini"><b>49</b><p>skill topics to learn from, with progress that follows you.</p><small>Learn</small></div>
-              <div class="mini">
-                <a href="#features"><span><strong>Skill Checks</strong><em>20 questions &middot; 40 minutes</em></span><span>&rarr;</span></a>
-                <a href="#features"><span><strong>Pods</strong><em>Matched crews, calls, mock interviews</em></span><span>&rarr;</span></a>
-              </div>
-            </div>
-            <div class="phone hero-phone"><div class="scr"><img class="on" src="media/home.jpg" alt="Shipyard home screen" width="720" height="1560" fetchpriority="high" decoding="async" /></div></div>
-          </div>
+          <div class="phone-wrap"><div class="phone"><img src="media/pods.jpg" alt="Pods screen in the Shipyard app" width="720" height="1560" decoding="async" /></div></div>
         </div>
-        <div class="stats rv">
+        <div class="stats">
           <div><b data-count="49">49</b><span>skill topics</span></div>
           <div><b data-count="20">20</b><span>questions per Skill Check</span></div>
           <div><b data-count="40">40</b><span>minutes to prove it</span></div>
-          <div><b><span data-count="24">24</span>h</b><span>stories, then they are gone</span></div>
+          <div><b data-count="24" data-suffix="h">24h</b><span>stories, then they are gone</span></div>
         </div>
       </div>
     </section>
 
-    <section class="sec" id="idea">
-      <div class="wrap idea">
-        <div>
-          <p class="chap"><b>01</b> The idea</p>
-          <p class="say" id="say"><span class="sw">Job</span> <span class="sw">hunting</span> <span class="sw">is</span> <span class="sw">lonely.</span> <span class="sw">You</span> <span class="sw">apply,</span> <span class="sw">you</span> <span class="sw">wait,</span> <span class="sw">you</span> <span class="sw">hear</span> <span class="sw">nothing,</span> <span class="sw">and</span> <span class="sw">you</span> <span class="sw">do</span> <span class="sw">it</span> <span class="sw">again</span> <span class="sw">on</span> <span class="sw">your</span> <span class="sw">own.</span> <span class="sw">Shipyard</span> <span class="sw">turns</span> <span class="sw">it</span> <span class="sw">into</span> <span class="sw">a</span> <span class="sw v">daily</span> <span class="sw v">habit</span> <span class="sw">you</span> <span class="sw v">share</span> <span class="sw">with</span> <span class="sw">people</span> <span class="sw">at</span> <span class="sw">your</span> <span class="sw">level,</span> <span class="sw">and</span> <span class="sw">a</span> <span class="sw">place</span> <span class="sw">you</span> <span class="sw">are</span> <span class="sw">actually</span> <span class="sw v">glad</span> <span class="sw">to</span> <span class="sw">open.</span></p>
-          <div class="chips rv"><span>Free to use</span><span>Built for students</span><span>Built for developers</span><span>Android and web</span><span>Google or email sign-in</span></div>
-        </div>
-        <div class="crane-box rv" id="crane" aria-hidden="true">
-          <img class="bgp" src="media/bg-b.jpg" alt="" loading="lazy" />
-          <svg class="crane" viewBox="0 0 400 560" preserveAspectRatio="xMidYMax meet">
-            <defs><pattern id="lat" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M0 0L14 14M14 0L0 14" stroke="#cbbcff" stroke-width="1.2"/></pattern></defs>
-            <g fill="none" stroke="#e9e3ff" stroke-width="2">
-              <rect x="292" y="92" width="22" height="430" fill="url(#lat)"/>
-              <path d="M303 92L303 40"/>
-              <rect x="40" y="92" width="320" height="16" fill="url(#lat)"/>
-              <rect x="314" y="108" width="34" height="26" fill="#2a1f4d"/>
-              <path d="M303 40L60 92M303 40L360 92"/>
-              <rect x="282" y="104" width="42" height="36" rx="4" fill="#120e1c"/>
-              <path d="M270 522h70"/>
-            </g>
-            <g class="load" id="load">
-              <rect x="110" y="106" width="22" height="8" rx="2" fill="#e9e3ff"/>
-              <line id="cable" x1="121" y1="114" x2="121" y2="200" stroke="#e9e3ff" stroke-width="2"/>
-              <g id="hook" transform="translate(0 86)">
-                <path d="M121 114v10a6 6 0 1 1-6 6" fill="none" stroke="#e9e3ff" stroke-width="3" stroke-linecap="round"/>
-                <path d="M121 136L76 176M121 136L166 176" stroke="#e9e3ff" stroke-width="1.5"/>
-                <image href="img/icon.svg" x="71" y="176" width="100" height="100"/>
-              </g>
-            </g>
-            <rect x="0" y="522" width="400" height="38" fill="#0d0b12"/>
-            <path d="M0 522h400" stroke="#3a3247" stroke-width="2"/>
-          </svg>
-          <div class="crane-cap"><span>Loading</span><b id="crane-pct">0%</b></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="sec" id="who">
+    <section class="section">
       <div class="wrap">
-        <div class="head-row"><div><p class="chap"><b>02</b> Who it is for</p><h2 class="h2 rv">Two kinds of people.<br /><span class="dim">One shared problem.</span></h2></div><p class="lede rv">Whether you are still in college or already writing code for a living, finding the next role is easier when you are not doing it alone.</p></div>
-        <div class="who">
-          <article class="spot rv">
-            <div>
-              <div class="big">Students</div>
-              <h3>Still in college, still figuring it out.</h3>
-              <p>Find internships, learn what interviews ask, and meet people at your level before graduation arrives.</p>
-              <ul class="ticks"><li>Pods matched on your graduation year and city</li><li>Internship listings with scam-risk scores</li><li>Short lessons across 49 skill topics</li></ul>
-              <a class="btn btn-w" href="download.html">Get the app</a>
-            </div>
-            <div class="phone "><div class="scr"><img class="on" src="media/internships.jpg" alt="Internships screen" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
+        <div class="kicker">01 · The idea</div>
+        <p class="statement" id="statement"><span>Job</span> <span>hunting</span> <span>is</span> <span>lonely.</span> <span>Shipyard</span> <span>turns</span> <span>it</span> <span>into</span> <span>a</span> <span>daily</span> <span>habit</span> <span>you</span> <span>share</span> <span>with</span> <span>people</span> <span>at</span> <span>your</span> <span>level,</span> <span>so</span> <span>nobody</span> <span class="v">ships</span> <span class="v">alone.</span></p>
+      </div>
+    </section>
+
+    <section class="section" id="features" style="padding-top:0">
+      <div class="wrap">
+        <div class="kicker">02 · How it works</div>
+        <div class="rows">
+          <article class="row reveal">
+            <div class="row-t"><span class="num">01.</span><h3>Find your <span class="v">crew.</span></h3><p>A Pod is a small group at your level, chasing the same kind of role. You are matched on goals, level, stack, city and graduation year, then you chat, call and run mock interviews together. Rather work one to one? Study Buddy pairs you with a single partner.</p><ul class="tags"><li>Matched crews</li><li>Group chat</li><li>Voice and video calls</li><li>Mock interviews</li><li>Study Buddy</li></ul></div>
+            <div class="row-m"><span class="chip">Pods</span><div class="phone"><img src="media/pods.jpg" alt="Pods screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
           </article>
-          <article class="spot rv" style="--d:120ms">
-            <div>
-              <div class="big">Developers</div>
-              <h3>Switching jobs, or breaking in.</h3>
-              <p>Prove your stack with Skill Checks, practise with mock interviews, and keep a streak going while you search.</p>
-              <ul class="ticks"><li>Skill Checks with written and coding questions</li><li>Mock interviews over voice and video</li><li>Rep, streaks and a leaderboard</li></ul>
-              <a class="btn btn-d" href="help.html">How it works</a>
-            </div>
-            <div class="phone "><div class="scr"><img class="on" src="media/skillcheck.jpg" alt="Skill Check screen" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
+          <article class="row reveal">
+            <div class="row-t"><span class="num">02.</span><h3>Learn what <span class="v">gets asked.</span></h3><p>Forty-nine skill topics, from the basics to what interviewers dig into. Join live classes from mentors and Learning Pods, and your progress is saved to your account.</p><ul class="tags"><li>49 skill topics</li><li>Live classes</li><li>Learning Pods</li><li>Saved progress</li></ul></div>
+            <div class="row-m"><span class="chip">Learn</span><div class="phone"><img src="media/learn.jpg" alt="Learn screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
+          </article>
+          <article class="row reveal">
+            <div class="row-t"><span class="num">03.</span><h3>Prove it with a <span class="v">Skill Check.</span></h3><p>Twenty questions in forty minutes: multiple choice, written answers and coding tasks. Written and coding answers are graded by AI against a model answer, so you see exactly where you lost marks.</p><ul class="tags"><li>20 questions</li><li>40 minutes</li><li>Coding tasks</li><li>AI-graded</li></ul></div>
+            <div class="row-m"><span class="chip">Skill Check</span><div class="phone"><img src="media/skillcheck.jpg" alt="Skill Check screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
+          </article>
+          <article class="row reveal">
+            <div class="row-t"><span class="num">04.</span><h3>Apply with <span class="v">fewer red flags.</span></h3><p>Real internships and jobs posted by companies, startups and clubs. The stipend is shown up front, you never pay to apply, and every listing carries a scam-risk score.</p><ul class="tags"><li>Remote, hybrid, on-site</li><li>Stipend up front</li><li>Scam-risk score</li></ul></div>
+            <div class="row-m"><span class="chip">Internships & jobs</span><div class="phone"><img src="media/internships.jpg" alt="Internships & jobs screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
+          </article>
+          <article class="row reveal">
+            <div class="row-t"><span class="num">05.</span><h3>Run your search <span class="v">like a project.</span></h3><p>Build your resume, track every application and interview, ask a mentor or peer for a resume review, and book free one-to-one mock interviews with members.</p><ul class="tags"><li>Resume builder</li><li>Application tracker</li><li>Resume reviews</li><li>Mock interviews</li></ul></div>
+            <div class="row-m"><span class="chip">Career</span><div class="phone"><img src="media/career.jpg" alt="Career screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
+          </article>
+          <article class="row reveal">
+            <div class="row-t"><span class="num">06.</span><h3>Five minutes, <span class="v">every day.</span></h3><p>Short daily coding games keep you sharp: guess the tech word, pick what a snippet prints, spot the bug. Keep your streak and climb the leaderboard with your Pod.</p><ul class="tags"><li>Guess the tech word</li><li>Output</li><li>Spot the Bug</li><li>Streaks</li></ul></div>
+            <div class="row-m"><span class="chip">Daily games</span><div class="phone"><img src="media/play.jpg" alt="Daily games screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
+          </article>
+          <article class="row reveal">
+            <div class="row-t"><span class="num">07.</span><h3>Make it <span class="v">yours.</span></h3><p>Earn Rep and badges by helping others and showing up. Dress your profile with card frames, decorations and nameplates from the cosmetics shop, all original art.</p><ul class="tags"><li>Rep and badges</li><li>Card frames</li><li>Nameplates</li><li>Original art</li></ul></div>
+            <div class="row-m"><span class="chip">Profile</span><div class="phone"><img src="media/customize.jpg" alt="Profile screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
           </article>
         </div>
       </div>
     </section>
 
-    <section class="sec" id="features">
+    <section class="section" id="who">
       <div class="wrap">
-        <div class="head-row"><div><p class="chap"><b>03</b> Inside the app</p><h2 class="h2 rv">Everything you need,<br /><span class="dim">in one app.</span></h2></div><p class="lede rv">Real screens from the Android app. Pick a feature, or let it play.</p></div>
-        <div class="feat rv" id="feat">
-          <div class="fl" role="tablist" aria-label="Features">
-            <button type="button" role="tab" aria-selected="true" class="on" data-i="0"><i>01</i>Pods<span class="pg"></span></button>
-            <button type="button" role="tab" aria-selected="false" class="" data-i="1"><i>02</i>Learn<span class="pg"></span></button>
-            <button type="button" role="tab" aria-selected="false" class="" data-i="2"><i>03</i>Skill Checks<span class="pg"></span></button>
-            <button type="button" role="tab" aria-selected="false" class="" data-i="3"><i>04</i>Jobs & internships<span class="pg"></span></button>
-            <button type="button" role="tab" aria-selected="false" class="" data-i="4"><i>05</i>Clips & stories<span class="pg"></span></button>
-            <button type="button" role="tab" aria-selected="false" class="" data-i="5"><i>06</i>Study Buddy<span class="pg"></span></button>
-            <button type="button" role="tab" aria-selected="false" class="" data-i="6"><i>07</i>Rep & rewards<span class="pg"></span></button>
-          </div>
-          <div class="stage">
-            <div class="word" id="fword" aria-hidden="true">Pods</div>
-            <div class="phone" id="fphone"><div class="scr"><img class="on" src="media/pods.jpg" alt="Pods screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /><img src="media/learn.jpg" alt="Learn screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /><img src="media/skillcheck.jpg" alt="Skill Checks screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /><img src="media/internships.jpg" alt="Jobs & internships screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /><img src="media/clips.jpg" alt="Clips & stories screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /><img src="media/studybuddy.jpg" alt="Study Buddy screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /><img src="media/leaderboard.jpg" alt="Rep & rewards screen in the Shipyard app" width="720" height="1560" loading="lazy" decoding="async" /></div></div>
-          </div>
-          <div class="fd"><div class="fd-in" id="fd" aria-live="polite"></div></div>
-        </div>
-        <script type="application/json" id="feat-data">[{"name":"Pods","h":"A crew that notices when you go quiet.","p":"A Pod is a small crew of people at your level chasing the same kind of role. You are matched on goals, level, stack, city and graduation year. Every Pod has a group chat, voice and video calls, and room for mock interviews.","tags":["Matched on goals, level, stack, city, grad year","Group chat","Voice and video calls","Mock interviews"],"out":"You stop job hunting alone.","word":"Pods"},{"name":"Learn","h":"Learn what actually gets asked.","p":"49 skill topics, from the basics to the things interviewers dig into. Short lessons you can finish on a commute, with progress saved to your account so you can pick up on any device.","tags":["49 skill topics","Short lessons","Progress saved"],"out":"You always know the next thing to learn.","word":"Learn"},{"name":"Skill Checks","h":"Twenty questions. Forty minutes.","p":"Each Skill Check mixes multiple choice, written answers and coding questions. Written and coding answers are graded by AI against a model answer, so you see exactly where you lost marks.","tags":["20 questions","40 minutes","Multiple choice, written, coding","AI-graded against a model answer"],"out":"A result you can point to, not just a line on a CV.","word":"Prove it"},{"name":"Jobs & internships","h":"Listings with the red flags marked.","p":"Internship and job listings carry a scam-risk score, so suspicious ones are obvious before you spend an evening on an application.","tags":["Internships","Jobs","Scam-risk scores"],"out":"Less wasted time, fewer fake offers.","word":"Apply"},{"name":"Clips & stories","h":"Swipe through people on the same road.","p":"Clips is a swipe feed of short videos from other members: study tips, project demos and interview stories. Stories disappear after 24 hours, so there is always something new and nothing to catch up on.","tags":["Swipe feed","Short videos","24-hour stories"],"out":"Motivation made by people like you.","word":"Clips"},{"name":"Study Buddy","h":"One partner, one topic, one hour.","p":"Study Buddy pairs you with one other member for focused one-to-one sessions. It is accountability for the days when a whole Pod is too much.","tags":["1:1 sessions","Accountability"],"out":"Someone is expecting you, so you show up.","word":"Buddy"},{"name":"Rep & rewards","h":"Showing up every day feels like something.","p":"Earn Rep by taking part, keep your streak alive, collect badges and climb the leaderboard. Spend on cosmetics from the shop, with original art drops.","tags":["Rep","Streaks","Badges","Leaderboard","Cosmetics shop"],"out":"Progress you can see.","word":"Rep"}]</script>
-      </div>
-    </section>
-
-    <section class="tunnel" id="screens" aria-label="Every screen">
-      <div class="tun-pin">
-        <div class="tun-head"><p class="chap"><b>04</b> Every screen</p></div>
-        <div class="tun-title" id="tun-title"><div><h2>Walk through the app.</h2><p>Twelve real screens. Keep scrolling.</p></div></div>
-        <div class="tun-world" id="tun">
-          <figure class="tun-card"><div class="phone"><div class="scr"><img class="on" data-src="media/home.jpg" alt="Home screen" width="720" height="1560" decoding="async" /></div></div><figcaption>Home</figcaption></figure>
-          <figure class="tun-card"><div class="phone"><div class="scr"><img class="on" data-src="media/pods.jpg" alt="Pods screen" width="720" height="1560" decoding="async" /></div></div><figcaption>Pods</figcaption></figure>
-          <figure class="tun-card"><div class="phone"><div class="scr"><img class="on" data-src="media/learn.jpg" alt="Learn screen" width="720" height="1560" decoding="async" /></div></div><figcaption>Learn</figcaption></figure>
-          <figure class="tun-card"><div class="phone"><div class="scr"><img class="on" data-src="media/skillcheck.jpg" alt="Skill Check screen" width="720" height="1560" decoding="async" /></div></div><figcaption>Skill Check</figcaption></figure>
-          <figure class="tun-card"><div class="phone"><div class="scr"><img class="on" data-src="media/internships.jpg" alt="Internships screen" width="720" height="1560" decoding="async" /></div></div><figcaption>Internships</figcaption></figure>
-          <figure class="tun-card"><div class="phone"><div class="scr"><img class="on" data-src="media/career.jpg" alt="Career screen" width="720" height="1560" decoding="async" /></div></div><figcaption>Career</figcaption></figure>
-          <figure class="tun-card"><div class="phone"><div class="scr"><img class="on" data-src="media/clips.jpg" alt="Clips screen" width="720" height="1560" decoding="async" /></div></div><figcaption>Clips</figcaption></figure>
-          <figure class="tun-card"><div class="phone"><div class="scr"><img class="on" data-src="media/explore.jpg" alt="Explore screen" width="720" height="1560" decoding="async" /></div></div><figcaption>Explore</figcaption></figure>
-          <figure class="tun-card"><div class="phone"><div class="scr"><img class="on" data-src="media/studybuddy.jpg" alt="Study Buddy screen" width="720" height="1560" decoding="async" /></div></div><figcaption>Study Buddy</figcaption></figure>
-          <figure class="tun-card"><div class="phone"><div class="scr"><img class="on" data-src="media/leaderboard.jpg" alt="Leaderboard screen" width="720" height="1560" decoding="async" /></div></div><figcaption>Leaderboard</figcaption></figure>
-          <figure class="tun-card"><div class="phone"><div class="scr"><img class="on" data-src="media/customize.jpg" alt="Customize screen" width="720" height="1560" decoding="async" /></div></div><figcaption>Customize</figcaption></figure>
-          <figure class="tun-card"><div class="phone"><div class="scr"><img class="on" data-src="media/play.jpg" alt="Play screen" width="720" height="1560" decoding="async" /></div></div><figcaption>Play</figcaption></figure>
-        </div>
-        <div class="tun-bar"><i id="tun-bar"></i></div>
-      </div>
-    </section>
-
-    <section class="sec" id="day">
-      <div class="wrap">
-        <div class="head-row"><div><p class="chap"><b>05</b> The daily loop</p><h2 class="h2 rv">Four steps.<br /><span class="dim">A few minutes each.</span></h2></div><p class="lede rv">Repeat them every day and the difference between waiting and moving starts to show.</p></div>
-        <div class="day">
-          <ol class="steps" id="steps">
-            <li class="on"><span class="num">01</span><div><h3>Join a Pod</h3><p>Answer a few questions about your goals, level, stack, city and graduation year. Shipyard matches you with a crew and you say hello in the group chat.</p></div></li>
-            <li><span class="num">02</span><div><h3>Learn one topic</h3><p>Pick one of the 49 skill topics and finish a short lesson. Your progress is saved, so tomorrow starts where today stopped.</p></div></li>
-            <li><span class="num">03</span><div><h3>Take a Skill Check</h3><p>Twenty questions in forty minutes. Read the model answers for anything you missed, and you know exactly what to fix next.</p></div></li>
-            <li><span class="num">04</span><div><h3>Apply, together</h3><p>Browse listings with scam-risk scores, apply to the real ones, and practise the interview with your Pod on a call.</p></div></li>
-          </ol>
-          <div class="loopcard" aria-hidden="true">
-            <img src="media/bg-b.jpg" alt="" loading="lazy" />
-            <div class="top"><span>The Shipyard loop</span><span id="loop-n">01 / 04</span></div>
-            <div class="ring" id="ring">
-              <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="90" fill="none" stroke="#3a3247" stroke-width="1.5"/><circle id="ring-arc" cx="100" cy="100" r="90" fill="none" stroke="#c3b4ff" stroke-width="2" stroke-linecap="round" stroke-dasharray="565.5" stroke-dashoffset="424" transform="rotate(-90 100 100)" style="transition:stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1)"/>
-                <circle class="dot" cx="100" cy="10" r="6" fill="#fff"/><circle class="dot" cx="190" cy="100" r="5" fill="#120e1c" stroke="#fff" stroke-width="1.5"/><circle class="dot" cx="100" cy="190" r="5" fill="#120e1c" stroke="#fff" stroke-width="1.5"/><circle class="dot" cx="10" cy="100" r="5" fill="#120e1c" stroke="#fff" stroke-width="1.5"/></svg>
-              <span class="lab on" style="left:50%;top:-6%">01 Pod</span><span class="lab" style="left:108%;top:50%">02 Learn</span><span class="lab" style="left:50%;top:106%">03 Check</span><span class="lab" style="left:-8%;top:50%">04 Apply</span>
-              <div class="mid" id="ring-mid">Join a Pod</div>
-            </div>
-            <p class="bot">After 04, you loop back to 01.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="sec" id="film">
-      <div class="wrap">
-        <div class="head-row"><div><p class="chap"><b>06</b> The film</p><h2 class="h2 rv">See it in motion.</h2></div><p class="lede rv">A short look at Shipyard, start to finish.</p></div>
-        <div class="film rv" id="filmbox"><video preload="none" playsinline poster="img/launch-poster.jpg" src="img/launch.mp4"></video><button class="play" type="button" id="playfilm" aria-label="Play the Shipyard film"><span><i></i>Play the film</span></button></div>
-      </div>
-    </section>
-
-    <section class="sec" id="shop">
-      <div class="wrap"><div class="head-row"><div><p class="chap"><b>07</b> The shop</p><h2 class="h2 rv">Earn it. <span class="dim">Wear it.</span></h2></div><p class="lede rv">Original cosmetics, drawn for Shipyard, with new drops landing regularly. Spend Rep on them to make your profile yours.</p></div></div>
-      <div class="rail" id="rail"><div class="rail-track"><figure class="tilt"><div class="tilt-in"><img src="art/c_hills.jpg" alt="Hills cosmetic artwork" loading="lazy" decoding="async" width="520" height="650" /><figcaption>Hills<span>Card</span></figcaption></div></figure><figure class="tilt"><div class="tilt-in"><img src="art/d_crane.jpg" alt="Crane cosmetic artwork" loading="lazy" decoding="async" width="520" height="650" /><figcaption>Crane<span>Drop</span></figcaption></div></figure><figure class="tilt"><div class="tilt-in"><img src="art/c_jade.jpg" alt="Jade cosmetic artwork" loading="lazy" decoding="async" width="520" height="650" /><figcaption>Jade<span>Card</span></figcaption></div></figure><figure class="tilt"><div class="tilt-in"><img src="art/d_kitty.jpg" alt="Kitty cosmetic artwork" loading="lazy" decoding="async" width="520" height="650" /><figcaption>Kitty<span>Drop</span></figcaption></div></figure><figure class="tilt"><div class="tilt-in"><img src="art/c_nebula.jpg" alt="Nebula cosmetic artwork" loading="lazy" decoding="async" width="520" height="650" /><figcaption>Nebula<span>Card</span></figcaption></div></figure><figure class="tilt"><div class="tilt-in"><img src="art/d_oni.jpg" alt="Oni cosmetic artwork" loading="lazy" decoding="async" width="520" height="650" /><figcaption>Oni<span>Drop</span></figcaption></div></figure><figure class="tilt"><div class="tilt-in"><img src="art/c_matsuri.jpg" alt="Matsuri cosmetic artwork" loading="lazy" decoding="async" width="520" height="650" /><figcaption>Matsuri<span>Card</span></figcaption></div></figure><figure class="tilt"><div class="tilt-in"><img src="art/d_sheep.jpg" alt="Sheep cosmetic artwork" loading="lazy" decoding="async" width="520" height="650" /><figcaption>Sheep<span>Drop</span></figcaption></div></figure><figure class="tilt"><div class="tilt-in"><img src="art/c_idol.jpg" alt="Idol cosmetic artwork" loading="lazy" decoding="async" width="520" height="650" /><figcaption>Idol<span>Card</span></figcaption></div></figure><figure class="tilt"><div class="tilt-in"><img src="art/d_idol.jpg" alt="Stage cosmetic artwork" loading="lazy" decoding="async" width="520" height="650" /><figcaption>Stage<span>Drop</span></figcaption></div></figure><figure class="tilt" aria-hidden="true"><div class="tilt-in"><img src="art/c_hills.jpg" alt="" loading="lazy" decoding="async" width="520" height="650" /><figcaption>Hills<span>Card</span></figcaption></div></figure><figure class="tilt" aria-hidden="true"><div class="tilt-in"><img src="art/d_crane.jpg" alt="" loading="lazy" decoding="async" width="520" height="650" /><figcaption>Crane<span>Drop</span></figcaption></div></figure><figure class="tilt" aria-hidden="true"><div class="tilt-in"><img src="art/c_jade.jpg" alt="" loading="lazy" decoding="async" width="520" height="650" /><figcaption>Jade<span>Card</span></figcaption></div></figure><figure class="tilt" aria-hidden="true"><div class="tilt-in"><img src="art/d_kitty.jpg" alt="" loading="lazy" decoding="async" width="520" height="650" /><figcaption>Kitty<span>Drop</span></figcaption></div></figure><figure class="tilt" aria-hidden="true"><div class="tilt-in"><img src="art/c_nebula.jpg" alt="" loading="lazy" decoding="async" width="520" height="650" /><figcaption>Nebula<span>Card</span></figcaption></div></figure><figure class="tilt" aria-hidden="true"><div class="tilt-in"><img src="art/d_oni.jpg" alt="" loading="lazy" decoding="async" width="520" height="650" /><figcaption>Oni<span>Drop</span></figcaption></div></figure><figure class="tilt" aria-hidden="true"><div class="tilt-in"><img src="art/c_matsuri.jpg" alt="" loading="lazy" decoding="async" width="520" height="650" /><figcaption>Matsuri<span>Card</span></figcaption></div></figure><figure class="tilt" aria-hidden="true"><div class="tilt-in"><img src="art/d_sheep.jpg" alt="" loading="lazy" decoding="async" width="520" height="650" /><figcaption>Sheep<span>Drop</span></figcaption></div></figure><figure class="tilt" aria-hidden="true"><div class="tilt-in"><img src="art/c_idol.jpg" alt="" loading="lazy" decoding="async" width="520" height="650" /><figcaption>Idol<span>Card</span></figcaption></div></figure><figure class="tilt" aria-hidden="true"><div class="tilt-in"><img src="art/d_idol.jpg" alt="" loading="lazy" decoding="async" width="520" height="650" /><figcaption>Stage<span>Drop</span></figcaption></div></figure></div></div>
-    </section>
-
-    <section class="sec" id="community">
-      <div class="wrap">
-        <div class="head-row"><div><p class="chap"><b>08</b> Community</p><h2 class="h2 rv">Come say hello.</h2></div><p class="lede rv">News, drops and the people building Shipyard. Pick your platform.</p></div>
-        <nav class="flow" aria-label="Social links">
-          <a href="https://www.instagram.com/shipyard.app" target="_blank" rel="noopener"><b>Instagram</b><small>@shipyard.app</small><span class="band" aria-hidden="true"><div><span>Instagram</span><span>@shipyard.app</span><span>Instagram</span><span>@shipyard.app</span><span>Instagram</span><span>@shipyard.app</span><span>Instagram</span><span>@shipyard.app</span></div></span></a>
-          <a href="https://www.threads.com/@shipyard.app" target="_blank" rel="noopener"><b>Threads</b><small>@shipyard.app</small><span class="band" aria-hidden="true"><div><span>Threads</span><span>@shipyard.app</span><span>Threads</span><span>@shipyard.app</span><span>Threads</span><span>@shipyard.app</span><span>Threads</span><span>@shipyard.app</span></div></span></a>
-          <a href="https://x.com/shipyardsocials" target="_blank" rel="noopener"><b>X</b><small>@shipyardsocials</small><span class="band" aria-hidden="true"><div><span>X</span><span>@shipyardsocials</span><span>X</span><span>@shipyardsocials</span><span>X</span><span>@shipyardsocials</span><span>X</span><span>@shipyardsocials</span></div></span></a>
-          <a href="https://www.reddit.com/u/shipyardapp/s/8tdVxkA3TY" target="_blank" rel="noopener"><b>Reddit</b><small>u/shipyardapp</small><span class="band" aria-hidden="true"><div><span>Reddit</span><span>u/shipyardapp</span><span>Reddit</span><span>u/shipyardapp</span><span>Reddit</span><span>u/shipyardapp</span><span>Reddit</span><span>u/shipyardapp</span></div></span></a>
-          <a href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener"><b>Discord</b><small>Join the server</small><span class="band" aria-hidden="true"><div><span>Discord</span><span>Join the server</span><span>Discord</span><span>Join the server</span><span>Discord</span><span>Join the server</span><span>Discord</span><span>Join the server</span></div></span></a>
+        <div class="kicker">03 · Who it is for</div>
+        <nav class="index" aria-label="Who Shipyard is for">
+          <a href="download.html"><i>A</i><b>Students</b><p>Find internships with the stipend shown up front, learn what interviews ask and meet people at your level before graduation.</p><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a href="download.html"><i>B</i><b>Developers</b><p>Switching jobs or breaking in: prove your stack with Skill Checks, practise mock interviews and keep a streak while you search.</p><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </nav>
       </div>
     </section>
 
-    <section class="final">
-      <div class="bgv" aria-hidden="true" style="background-image:url(media/bg-b.jpg)"><video id="finVid" muted loop playsinline preload="none" poster="media/bg-b.jpg" data-src="media/bg-b.mp4"></video></div>
+    <section class="section" id="film">
       <div class="wrap">
-        <h2 class="rv">Hired together.</h2>
-        <p class="rv">Free on Android. Takes about a minute to install.</p>
-        <div class="cta rv"><span class="mag"><a class="btn btn-w btn-lg" href="download.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg> Download for Android</a></span><a class="btn btn-d btn-lg" href="https://shipyard-orcin.vercel.app" rel="noopener">Use on the web</a></div>
+        <div class="kicker">04 · The film</div>
+        <div class="head"><h2>See it <span class="v">in motion.</span></h2><p>The Shipyard launch film: what a day in the app looks like.</p></div>
+        <div class="film reveal"><video controls preload="none" playsinline poster="img/launch-poster.jpg"><source src="img/launch.mp4" type="video/mp4" /></video></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="kicker">05 · The shop</div>
+        <div class="head"><h2>Earn it. <span class="v">Wear it.</span></h2><p>Cosmetics drawn for Shipyard. New drops land regularly.</p></div>
+        <div class="art"><figure class="reveal" style="--d:0ms"><img src="art/c_hills.jpg" alt="Shipyard cosmetic artwork" loading="lazy" width="520" height="650" /></figure><figure class="reveal" style="--d:60ms"><img src="art/d_crane.jpg" alt="Shipyard cosmetic artwork" loading="lazy" width="520" height="650" /></figure><figure class="reveal" style="--d:120ms"><img src="art/c_jade.jpg" alt="Shipyard cosmetic artwork" loading="lazy" width="520" height="650" /></figure><figure class="reveal" style="--d:180ms"><img src="art/d_kitty.jpg" alt="Shipyard cosmetic artwork" loading="lazy" width="520" height="650" /></figure><figure class="reveal" style="--d:240ms"><img src="art/c_nebula.jpg" alt="Shipyard cosmetic artwork" loading="lazy" width="520" height="650" /></figure><figure class="reveal" style="--d:0ms"><img src="art/d_oni.jpg" alt="Shipyard cosmetic artwork" loading="lazy" width="520" height="650" /></figure><figure class="reveal" style="--d:60ms"><img src="art/c_matsuri.jpg" alt="Shipyard cosmetic artwork" loading="lazy" width="520" height="650" /></figure><figure class="reveal" style="--d:120ms"><img src="art/d_sheep.jpg" alt="Shipyard cosmetic artwork" loading="lazy" width="520" height="650" /></figure><figure class="reveal" style="--d:180ms"><img src="art/c_idol.jpg" alt="Shipyard cosmetic artwork" loading="lazy" width="520" height="650" /></figure><figure class="reveal" style="--d:240ms"><img src="art/d_idol.jpg" alt="Shipyard cosmetic artwork" loading="lazy" width="520" height="650" /></figure></div>
+      </div>
+    </section>
+
+    <section class="section" id="community">
+      <div class="wrap">
+        <div class="kicker">06 · Community</div>
+        <nav class="flow" aria-label="Shipyard on social media"><a href="https://www.instagram.com/shipyard.app" target="_blank" rel="noopener"><b>Instagram</b><small>@shipyard.app</small><span class="mq" aria-hidden="true"><span><em>Instagram</em><em>Instagram</em><em>Instagram</em><em>Instagram</em><em>Instagram</em><em>Instagram</em><em>Instagram</em><em>Instagram</em></span></span></a><a href="https://www.threads.com/@shipyard.app" target="_blank" rel="noopener"><b>Threads</b><small>@shipyard.app</small><span class="mq" aria-hidden="true"><span><em>Threads</em><em>Threads</em><em>Threads</em><em>Threads</em><em>Threads</em><em>Threads</em><em>Threads</em><em>Threads</em></span></span></a><a href="https://x.com/shipyardsocials" target="_blank" rel="noopener"><b>X</b><small>@shipyardsocials</small><span class="mq" aria-hidden="true"><span><em>X</em><em>X</em><em>X</em><em>X</em><em>X</em><em>X</em><em>X</em><em>X</em></span></span></a><a href="https://www.reddit.com/u/shipyardapp/s/8tdVxkA3TY" target="_blank" rel="noopener"><b>Reddit</b><small>u/shipyardapp</small><span class="mq" aria-hidden="true"><span><em>Reddit</em><em>Reddit</em><em>Reddit</em><em>Reddit</em><em>Reddit</em><em>Reddit</em><em>Reddit</em><em>Reddit</em></span></span></a><a href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener"><b>Discord</b><small>Join the server</small><span class="mq" aria-hidden="true"><span><em>Discord</em><em>Discord</em><em>Discord</em><em>Discord</em><em>Discord</em><em>Discord</em><em>Discord</em><em>Discord</em></span></span></a></nav>
+      </div>
+    </section>
+
+    <section class="final">
+      <div class="wrap">
+        <h2 class="reveal">Hired <span class="v">together.</span></h2>
+        <p class="reveal">Free on Android 7.0 and newer. Takes about a minute to install.</p>
+        <div class="cta reveal"><a class="btn btn-w" href="download.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Android</a><a class="btn btn-o" href="https://shipyard-orcin.vercel.app" rel="noopener">Use on the web</a></div>
       </div>
     </section>
   </main>
   <footer class="foot">
     <div class="wrap">
       <div class="foot-grid">
-        <div>
-          <a class="brand" href="index.html"><img src="img/icon.svg" alt="" width="40" height="40" /><span>Shipyard</span></a>
+        <div class="foot-brand">
+          <a class="brand" href="index.html"><img src="img/icon.svg" alt="" width="38" height="38" /><span>Shipyard</span></a>
           <p>Jobless together. Hired together. The daily hangout for developers and students who are still looking.</p>
           <div class="soc"><a href="https://www.instagram.com/shipyard.app" target="_blank" rel="noopener">Instagram</a><a href="https://www.threads.com/@shipyard.app" target="_blank" rel="noopener">Threads</a><a href="https://x.com/shipyardsocials" target="_blank" rel="noopener">X</a><a href="https://www.reddit.com/u/shipyardapp/s/8tdVxkA3TY" target="_blank" rel="noopener">Reddit</a><a href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener">Discord</a></div>
         </div>
@@ -267,7 +164,7 @@
           <a href="help.html">Help centre</a>
           <a href="help.html#install">Install guide</a>
           <a href="help.html#contact">Contact support</a>
-          <a href="mailto:shipyardcustomersupport@gmail.com">Email us</a>
+          <a href="mailto:shipyardcustomersupport@gmail.com">shipyardcustomersupport@gmail.com</a>
         </nav>
         <nav aria-label="Legal"><h4>Legal</h4>
           <a href="https://shipyard-orcin.vercel.app/terms" rel="noopener">Terms of Service</a>
@@ -275,9 +172,9 @@
           <a href="https://shipyard-orcin.vercel.app/guidelines" rel="noopener">Community Guidelines</a>
         </nav>
       </div>
-      <div class="foot-bar"><span>&copy; <span id="yr">2026</span> Shipyard. All rights reserved.</span><span>Android app version 1.0.0</span></div>
+      <div class="foot-bar"><span>© <span id="yr">2026</span> Shipyard. All rights reserved.</span><span>Android app version 1.0.0</span></div>
     </div>
   </footer>
-  <script src="script.js?v=20" defer></script>
+  <script src="script.js?v=30" defer></script>
 </body>
 </html>
