@@ -42,12 +42,12 @@ const head = (title, desc, page) => `<!doctype html>
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script>try{if(!sessionStorage.getItem("sy_pre")&&"${page}"==="home")document.documentElement.classList.add("pre")}catch(e){}</script>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body data-page="${page}">
-  <div id="pre" aria-hidden="true"><div class="pre-box"><img src="img/mark.svg" alt="" width="64" height="64" /><b id="pre-n">000</b></div><button type="button" id="pre-skip">Skip</button></div>
+  <div id="pre" aria-hidden="true"><div class="pre-box"><img src="img/icon.svg" alt="" width="84" height="84" /><b id="pre-n">000</b></div><button type="button" id="pre-skip">Skip</button></div>
   <div class="bgv" aria-hidden="true">
     <video id="bgA" class="on" muted loop playsinline preload="auto" poster="media/bg-a.jpg" data-src="media/bg-a.mp4"></video>
     <video id="bgB" muted loop playsinline preload="none" poster="media/bg-b.jpg" data-src="media/bg-b.mp4"></video>
@@ -55,7 +55,7 @@ const head = (title, desc, page) => `<!doctype html>
   <div class="shade" aria-hidden="true"></div>
   <a class="skip" href="#main">Skip to content</a>
   <header class="nav" id="nav">
-    <a class="brand" href="index.html" aria-label="Shipyard home"><img src="img/mark.svg" alt="" width="30" height="30" /><span>Shipyard</span></a>
+    <a class="brand" href="index.html" aria-label="Shipyard home"><img src="img/icon.svg" alt="" width="40" height="40" /><span>Shipyard</span></a>
     <nav class="links" aria-label="Main">
       ${NAV.map(([t, h, p]) => `<a href="${h}"${p && p === page ? ' aria-current="page"' : ''}>${t}</a>`).join('\n      ')}
     </nav>
@@ -76,7 +76,7 @@ const foot = `  </main>
     <div class="wrap">
       <div class="foot-grid">
         <div class="foot-brand">
-          <a class="brand" href="index.html"><img src="img/mark.svg" alt="" width="28" height="28" /><span>Shipyard</span></a>
+          <a class="brand" href="index.html"><img src="img/icon.svg" alt="" width="40" height="40" /><span>Shipyard</span></a>
           <p>Jobless together. Hired together. The daily hangout for developers and students who are still looking.</p>
           <div class="foot-soc">${SOCIALS.map((s) => `<a href="${s.url}" target="_blank" rel="noopener">${s.name}</a>`).join('')}</div>
         </div>
