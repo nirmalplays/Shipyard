@@ -17,6 +17,31 @@
     els.forEach(function (el) { io.observe(el); });
   }
 
+  // Tour: the sticky phone plays the clip that matches the step in view.
+  var steps = document.querySelectorAll('.tour-step');
+  var vids = document.querySelectorAll('.tour-stick video');
+  if (steps.length && vids.length && 'IntersectionObserver' in window) {
+    var show = function (key) {
+      steps.forEach(function (s) { s.classList.toggle('on', s.getAttribute('data-show') === key); });
+      vids.forEach(function (v) {
+        var on = v.getAttribute('data-for') === key;
+        v.classList.toggle('on', on);
+        if (on) { v.preload = 'auto'; var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause();
+      });
+    };
+    var so = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) show(e.target.getAttribute('data-show')); });
+    }, { rootMargin: '-45% 0px -45% 0px' });
+    steps.forEach(function (s) { so.observe(s); });
+    show('home');
+  }
+  // Hero video: play only while visible, and respect reduced motion.
+  var hv = document.querySelector('.hero video');
+  if (hv) {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) hv.removeAttribute('autoplay');
+    else { var pp = hv.play(); if (pp && pp.catch) pp.catch(function () {}); }
+  }
+
   var yr = document.getElementById('yr');
   if (yr) yr.textContent = new Date().getFullYear();
 

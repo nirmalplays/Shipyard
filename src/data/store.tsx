@@ -315,7 +315,21 @@ function useStoreValue() {
         } else go('signedOut');
         return;
       }
+      // Google/Supabase sends failures back in the URL (#error_description=...). Show them instead of spinning forever.
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        const q = new URLSearchParams((window.location.hash || '').replace(/^#/, '') + '&' + (window.location.search || '').replace(/^\?/, ''));
+        const why = q.get('error_description') || q.get('error');
+        if (why) {
+          setError(`Google sign-in failed: ${why}`);
+          window.history.replaceState(null, '', window.location.pathname);
+        }
+      }
+      // Watchdog: if the session check hangs (bad network, blocked storage), fall back to the sign-in screen.
+      const watchdog = setTimeout(() => {
+        if (modeRef.current === 'loading') go('signedOut');
+      }, 15000);
       const { data } = await supabase.auth.getSession();
+      clearTimeout(watchdog);
       if (cancelled) return;
       if (data.session) {
         if (await needsSecondFactor()) go('mfa');
