@@ -1,4 +1,4 @@
-// Behaviours: nav shadow, reveal-on-scroll, footer year, recommended download, help-centre search and filters.
+﻿// Behaviours: nav shadow, reveal-on-scroll, footer year, recommended download, help-centre search and filters.
 (function () {
   var nav = document.getElementById('nav');
   var onScroll = function () { nav.classList.toggle('scrolled', window.scrollY > 8); };
@@ -95,6 +95,83 @@
       });
     }, { rootMargin: '80px' });
     document.querySelectorAll('.hero, .marquee, .rail-wrap, .final').forEach(function (s) { po.observe(s); });
+  }
+
+  // ---- Preloader (first visit per session) then the 3D hero bundle, loaded after first paint.
+  var loadHero = function () {
+    if (calm || !document.getElementById('h3d')) return;
+    if (navigator.connection && navigator.connection.saveData) return;
+    var s = document.createElement('script'); s.src = 'hero3d.js'; s.async = true; document.body.appendChild(s);
+  };
+  var pre = document.getElementById('pre');
+  var done = false;
+  var endPre = function () {
+    if (done) return; done = true;
+    try { sessionStorage.setItem('sy_pre', '1'); } catch (e) {}
+    if (pre) pre.classList.add('out');
+    document.documentElement.classList.remove('pre');
+    setTimeout(function () { if (pre) pre.style.display = 'none'; }, 800);
+    loadHero();
+  };
+  if (document.documentElement.classList.contains('pre') && pre) {
+    var pn = document.getElementById('pre-n'), t0 = performance.now();
+    document.getElementById('pre-skip').addEventListener('click', endPre);
+    (function tick(t) { var p = Math.min(1, (t - t0) / 1500); pn.textContent = String(Math.round(p * 100)).padStart(3, '0'); if (p < 1 && !done) requestAnimationFrame(tick); else endPre(); })(t0);
+  } else if ('requestIdleCallback' in window) requestIdleCallback(loadHero, { timeout: 1500 }); else setTimeout(loadHero, 400);
+
+  // ---- Scroll Reveal: the statement lights up word by word as it scrolls into view.
+  var sr = document.getElementById('sr');
+  if (sr) {
+    var ws = sr.querySelectorAll('span'), lit = -1, ticking = false;
+    var upd = function () {
+      ticking = false;
+      var r = sr.getBoundingClientRect(), vh = window.innerHeight;
+      var p = Math.max(0, Math.min(1, (vh * 0.8 - r.top) / (r.height + vh * 0.25)));
+      var n = Math.round(p * ws.length);
+      if (n === lit) return;
+      for (var i = 0; i < ws.length; i++) ws[i].classList.toggle('on', i < n);
+      lit = n;
+    };
+    window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(upd); } }, { passive: true });
+    upd();
+  }
+
+  // ---- Card Swap: five app screens stacked in 3D; the front one drops to the back.
+  var sw = document.getElementById('swap');
+  if (sw) {
+    var cards = Array.prototype.slice.call(sw.querySelectorAll('.sw-card'));
+    var caps = document.querySelectorAll('.sw-cap'), dots = document.querySelectorAll('.sw-dots button');
+    var order = cards.slice(), timer = 0, N = cards.length;
+    var place = function () {
+      order.forEach(function (c, p) {
+        c.style.setProperty('--x', (p * 40) + 'px'); c.style.setProperty('--y', (-p * 30) + 'px');
+        c.style.setProperty('--z', (-p * 110) + 'px'); c.style.setProperty('--o', p > 3 ? 0 : 1); c.style.zIndex = N - p;
+      });
+      var front = +order[0].getAttribute('data-i');
+      caps.forEach(function (c) { c.classList.toggle('on', +c.getAttribute('data-i') === front); });
+      dots.forEach(function (d) { d.classList.toggle('on', +d.getAttribute('data-i') === front); });
+    };
+    var next = function () {
+      var f = order[0]; f.style.setProperty('--dy', '130%'); f.style.setProperty('--o', 0);
+      setTimeout(function () { order.push(order.shift()); f.style.transition = 'none'; f.style.setProperty('--dy', '0%'); place(); void f.offsetWidth; f.style.transition = ''; }, 700);
+    };
+    var go = function (i) { var guard = 0; while (+order[0].getAttribute('data-i') !== i && guard++ < N) order.push(order.shift()); place(); };
+    var start = function () { stop(); if (!calm) timer = setInterval(next, 3400); }, stop = function () { clearInterval(timer); };
+    dots.forEach(function (d) { d.addEventListener('click', function () { go(+d.getAttribute('data-i')); start(); }); });
+    place();
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { if (es[0].isIntersecting) start(); else stop(); }).observe(sw);
+  }
+
+  // ---- Tilted Card with glare
+  if (fine && !calm) {
+    document.querySelectorAll('.tc-in').forEach(function (el) {
+      el.addEventListener('pointermove', function (e) {
+        var r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+        el.style.transform = 'rotateY(' + ((x - .5) * 18).toFixed(1) + 'deg) rotateX(' + ((.5 - y) * 18).toFixed(1) + 'deg) scale(1.03)';
+        el.style.setProperty('--gx', (x * 100) + '%'); el.style.setProperty('--gy', (y * 100) + '%');
+      }, { passive: true });
+      el.addEventListener('pointerleave', function () { el.style.transform = ''; });
+    });
   }
 
   var yr = document.getElementById('yr');

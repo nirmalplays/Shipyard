@@ -49,9 +49,11 @@ const head = (title, desc, page) => `<!doctype html>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet" />
+  <script>try{if(!sessionStorage.getItem("sy_pre")&&"${page}"==="home")document.documentElement.classList.add("pre")}catch(e){}</script>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body data-page="${page}">
+  <div id="pre" aria-hidden="true"><div class="pre-box"><img src="img/mark.svg" alt="" width="64" height="64" /><b id="pre-n">0</b></div><button type="button" id="pre-skip">Skip</button></div>
   <a class="skip" href="#main">Skip to content</a>
   <header class="nav" id="nav">
     <div class="nav-in">
@@ -65,7 +67,7 @@ const head = (title, desc, page) => `<!doctype html>
       </nav>
       <div class="nav-cta">
         <a class="btn btn-ghost btn-sm hide-sm" href="${APP}" rel="noopener">Open web app</a>
-        <a class="btn btn-ink btn-sm" href="download.html">Download</a>
+        <a class="btn btn-ink btn-sm" href="download.html">Download App</a>
       </div>
     </div>
   </header>
@@ -119,29 +121,36 @@ const faqItem = (cat, q, a) => `<details class="qa" data-cat="${cat}"><summary>$
 const words = (s, start = 0) => s.split(' ').map((w, i) => `<span class="w"><em style="--i:${i + start}">${w}</em></span>`).join(' ');
 const MARQ = ['Pods', 'Skill Checks', 'Scam-checked jobs', 'Mock interviews', 'Daily streaks', 'Clips', 'Study Buddy', 'Hackathons', 'Rep and badges', 'Profile drops'];
 const marquee = `<div class="marquee" aria-hidden="true"><div class="track">${[...MARQ, ...MARQ].map((m) => `<span>${m}</span>`).join('')}</div></div>`;
-const SHOP = [['c_idol', 'Starlight Concert'], ['c_nebula', 'Nebula Drift'], ['c_matsuri', 'Matsuri Night'], ['c_jade', 'Jade Crane'], ['c_hills', 'Golden Hills'], ['d_oni', 'Oni Mask'], ['d_idol', 'Stage Idol'], ['d_kitty', 'Orbit Kitty'], ['d_crane', 'Paper Crane'], ['d_sheep', 'Dream Sheep']];
-const rail = [...SHOP, ...SHOP].map(([f, n]) => `<figure class="sc"><img src="art/${f}.jpg" alt="${n}" loading="lazy" /><span>${n}</span></figure>`).join('');
+const SHOP = [['c_idol', 'Starlight Concert', 'Legendary'], ['c_nebula', 'Nebula Drift', 'Epic'], ['c_matsuri', 'Matsuri Night', 'Epic'], ['c_jade', 'Jade Crane', 'Rare'], ['c_hills', 'Golden Hills', 'Rare'], ['d_oni', 'Oni Mask', 'Epic'], ['d_idol', 'Stage Idol', 'Legendary'], ['d_kitty', 'Orbit Kitty', 'Rare'], ['d_crane', 'Paper Crane', 'Rare'], ['d_sheep', 'Dream Sheep', 'Common']];
+const tilts = SHOP.map(([f, n, r]) => `<figure class="tc reveal"><div class="tc-in"><img src="art/${f}.jpg" alt="${n}" loading="lazy" decoding="async" width="520" height="650" /><span class="tc-glare"></span><figcaption><b>${n}</b><small>${r}</small></figcaption></div></figure>`).join('');
 const aurora = '<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>';
+const SWAP = [
+  ['home', 'Home', 'Your day in one feed', 'Streak, your Pod, jobs that fit and what your friends shipped.'],
+  ['pods', 'Pods', 'A small group that fits you', 'We seat you with people who want the same thing, so somebody always replies.'],
+  ['studybuddy', 'Study Buddy', 'Practise with a partner', 'Mock interviews and pair sessions on voice and video, with code snippets built in.'],
+  ['clips', 'Clips', 'Show your work, fast', 'Swipe short clips from builders and post a 24-hour story.'],
+  ['customize', 'Customize', 'A profile with personality', 'Decorations, banners, frames and covers drawn by hand.'],
+];
+const swapCards = SWAP.map(([f, , t], i) => `<div class="sw-card" data-i="${i}"><img src="media/${f}.jpg" alt="${t}" loading="lazy" decoding="async" width="720" height="1560" /></div>`).join('');
+const swapCaps = SWAP.map(([, tag, t, d], i) => `<div class="sw-cap${i === 0 ? ' on' : ''}" data-i="${i}"><span class="chip c-lime">${tag}</span><h3>${t}</h3><p>${d}</p></div>`).join('');
+const WHO = [['Students', 'Still in college and starting to look for internships and a first job.'], ['Bootcamp and self-taught grads', 'Finished the course, now need real practice, feedback and a network.'], ['Career switchers', 'Moving into tech from another field and wanting a friendly place to start.'], ['Devs between jobs', 'Looking for the next role and wanting company, interview practice and leads.'], ['Freelancers and builders', 'Showing projects, finding gigs and teaming up on hackathons.']];
+const stack = WHO.map(([t, d], i) => `<article class="st-card st-${i}" style="--i:${i}"><i>0${i + 1}</i><h3>${t}</h3><p>${d}</p></article>`).join('');
+const STATEMENT = 'Getting hired is easier with people beside you. Shipyard puts you in a small Pod at your level, shows you where you really stand, and points you to real, safe opportunities.';
+const srText = STATEMENT.split(' ').map((w) => `<span>${w}</span>`).join(' ');
 
 const home = `${head('Shipyard: Jobless together. Hired together.', 'Shipyard is a community app for developers and students who are still looking. Join a Pod, take a Skill Check, find scam-checked opportunities and get hired together.', 'home')}
     <section class="hero">
       ${aurora}
-      <div class="wrap hero-grid">
-        <div class="hero-copy">
-          <p class="eyebrow"><span class="dot"></span> Now on Android · Version ${VERSION}</p>
-          <h1>${words('Jobless together.')}<br />${'<span class="serif">' + words('Hired together.', 2) + '</span>'}</h1>
-          <p class="lead">Job hunting is lonely. Shipyard puts you in a small Pod of people at your level, gives you honest skill checks, a jobs board that screens out scams, and friends who cheer when you ship.</p>
-          <div class="cta">
-            <a class="btn btn-brand btn-lg star" href="download.html"><span aria-hidden="true">&darr;</span> Download for Android</a>
-            <a class="btn btn-ghost btn-lg" href="${APP}" rel="noopener">Use on the web</a>
-          </div>
-          <ul class="ticks"><li>Free to join</li><li>Google or email sign-in</li><li>Two-factor protection</li></ul>
-        </div>
-        <div class="hero-art">
-          <div class="phone"><video src="media/home.mp4" poster="media/home.jpg" autoplay muted loop playsinline preload="auto"></video></div>
-          <div class="float f1"><span class="ico">&#10003;</span><div><b>Skill Check</b><small>Shipper · 78%</small></div></div>
-          <div class="float f2"><span class="ico ico-lime">&#9733;</span><div><b>6-day streak</b><small>Keep it going</small></div></div>
-          <div class="float f3"><img src="art/d_idol.jpg" alt="" /></div>
+      <canvas id="h3d" aria-hidden="true"></canvas>
+      <video class="h3d-video" data-h3d-video src="media/home.mp4" poster="media/home.jpg" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
+      <div class="hero-fallback" aria-hidden="true"><div class="phone"><img src="media/home.jpg" alt="" width="720" height="1560" /></div></div>
+      <div class="wrap hero-copy">
+        <p class="eyebrow"><span class="dot"></span> Now on Android · Version ${VERSION}</p>
+        <h1>${words('Jobless together.')}<br /><span class="serif">${words('Hired together.', 2)}</span></h1>
+        <p class="lead">Job hunting is lonely. Shipyard puts you in a small Pod of people at your level, gives you honest skill checks, a jobs board that screens out scams, and friends who cheer when you ship.</p>
+        <div class="cta">
+          <a class="btn btn-brand btn-lg star" href="download.html"><span aria-hidden="true">&darr;</span> Download for Android</a>
+          <a class="btn btn-ghost btn-lg" href="${APP}" rel="noopener">Use on the web</a>
         </div>
       </div>
       ${marquee}
@@ -150,34 +159,24 @@ const home = `${head('Shipyard: Jobless together. Hired together.', 'Shipyard is
     <section class="section" id="about">
       <div class="wrap">
         <p class="kicker reveal">What Shipyard is for</p>
-        <h2 class="statement reveal">Getting hired is easier with people beside you. <span class="dim">Shipyard is the community app that puts you with people at your level, shows you where you really stand, and points you to real, safe opportunities.</span></h2>
+        <p class="sr-text" id="sr">${srText}</p>
         <div class="purpose">
-          <div class="p-item reveal"><b>01</b><h3>Find your people</h3><p>Join a small Pod matched on your goals, level and stack. Ask questions, share wins and hold each other to a daily streak.</p></div>
-          <div class="p-item reveal" style="--d:100ms"><b>02</b><h3>Know your level</h3><p>Take Skill Checks and practice tests to see your strengths and gaps, then learn the weak spots with your Pod.</p></div>
-          <div class="p-item reveal" style="--d:200ms"><b>03</b><h3>Land the role</h3><p>Browse a scam-checked board of jobs, internships and hackathons, build a profile that works as a portfolio and rehearse interviews on calls.</p></div>
+          <div class="p-item spot reveal"><b>01</b><h3>Find your people</h3><p>Join a small Pod matched on your goals, level and stack. Share wins and hold each other to a daily streak.</p></div>
+          <div class="p-item spot reveal" style="--d:100ms"><b>02</b><h3>Know your level</h3><p>Skill Checks and practice tests show your strengths and gaps, then you learn the weak spots with your Pod.</p></div>
+          <div class="p-item spot reveal" style="--d:200ms"><b>03</b><h3>Land the role</h3><p>A scam-checked board of jobs, internships and hackathons, a profile that works as a portfolio, and interview rehearsals on calls.</p></div>
         </div>
       </div>
     </section>
 
     <section class="section tint" id="tour">
-      <div class="wrap">
-        <div class="head reveal"><p class="kicker">Inside the app</p><h2>See it <span class="serif">move.</span></h2></div>
-        <div class="tour">
-          <div class="tour-stick"><div class="phone">
-            <video class="on" data-for="home" src="media/home.mp4" poster="media/home.jpg" muted loop playsinline preload="auto"></video>
-            <video data-for="pods" src="media/pods.mp4" poster="media/pods.jpg" muted loop playsinline preload="none"></video>
-            <video data-for="study" src="media/studybuddy.mp4" poster="media/studybuddy.jpg" muted loop playsinline preload="none"></video>
-            <video data-for="clips" src="media/clips.mp4" poster="media/clips.jpg" muted loop playsinline preload="none"></video>
-            <video data-for="customize" src="media/customize.mp4" poster="media/customize.jpg" muted loop playsinline preload="none"></video>
-          </div></div>
-          <div class="tour-steps">
-            <article class="tour-step on" data-show="home"><span class="chip c-violet">Home</span><h3>Your day, in one feed.</h3><p>Streak, your Pod, jobs that fit and what your friends shipped. Open it, see what matters, get on with it.</p></article>
-            <article class="tour-step" data-show="pods"><span class="chip c-lime">Pods</span><h3>A small group that fits you.</h3><p>Tell us your goals, level and stack. We seat you with people who want the same thing, so somebody always replies.</p></article>
-            <article class="tour-step" data-show="study"><span class="chip c-coral">Study Buddy</span><h3>Practise with a partner.</h3><p>Pair up for mock interviews and pair sessions. Voice and video calls with code snippets, polls and reactions built in.</p></article>
-            <article class="tour-step" data-show="clips"><span class="chip c-violet">Clips</span><h3>Show your work, fast.</h3><p>Swipe short clips from other builders, post a 24-hour story, and let your wins build a profile that works like a portfolio.</p></article>
-            <article class="tour-step" data-show="customize"><span class="chip c-lime">Customize</span><h3>A profile with personality.</h3><p>Avatar decorations, name banners, card frames and covers, drawn by hand and dropped often.</p></article>
-          </div>
+      <div class="wrap swap-wrap">
+        <div class="swap-copy">
+          <p class="kicker">Inside the app</p>
+          <h2>Five screens. <span class="serif">One daily loop.</span></h2>
+          <div class="sw-caps" aria-live="polite">${swapCaps}</div>
+          <div class="sw-dots" role="tablist" aria-label="App screens">${SWAP.map(([, tag], i) => `<button type="button" role="tab" data-i="${i}" aria-label="${tag}"${i === 0 ? ' class="on"' : ''}></button>`).join('')}</div>
         </div>
+        <div class="swap" id="swap" aria-hidden="true">${swapCards}</div>
       </div>
     </section>
 
@@ -185,42 +184,35 @@ const home = `${head('Shipyard: Jobless together. Hired together.', 'Shipyard is
       <div class="wrap">
         <div class="head reveal"><p class="kicker">Features</p><h2>Everything in <span class="serif">one place.</span></h2><p class="sub">Part community, part study group, part job board. Each piece is made to get you hired, and to make the wait more fun.</p></div>
         <div class="bento">
-          <article class="bx spot b-a reveal"><span class="chip c-violet">Skill Checks</span><h3>Know where you really stand.</h3><p>Fresh AI-written tests on 49 topics, from React to system design. Multiple choice, written answers and coding, graded with feedback and a model answer.</p><img class="shot" src="media/skillcheck.jpg" alt="Skill Check screen" loading="lazy" /></article>
-          <article class="bx spot b-b reveal" style="--d:100ms"><span class="chip c-lime">Opportunities</span><h3>Jobs without the scams.</h3><p>Filter by city, work mode and stack. Every listing is risk-scored.</p><img class="shot" src="media/internships.jpg" alt="Internships list" loading="lazy" /></article>
-          <article class="bx spot b-c reveal"><span class="chip c-violet">Learn</span><h3>Learn the weak spots.</h3><p>Short lessons where your checks say you are shaky.</p><img class="shot" src="media/learn.jpg" alt="Learn screen" loading="lazy" /></article>
-          <article class="bx spot b-d reveal" style="--d:100ms"><span class="chip c-coral">Leaderboard</span><h3>Rep you can see.</h3><p>Help people and ship things to climb. Rep is what others trust.</p><img class="shot" src="media/leaderboard.jpg" alt="Leaderboard" loading="lazy" /></article>
-          <article class="bx spot b-e reveal" style="--d:200ms"><span class="chip c-violet">Career</span><h3>A path, not a pile.</h3><p>Roadmaps for the role you want, with checkpoints.</p><img class="shot" src="media/career.jpg" alt="Career roadmap" loading="lazy" /></article>
-          <article class="bx spot b-f reveal"><div><span class="chip c-lime">By the numbers</span><h3>Built for the long search.</h3><p>Because the wait is easier with company.</p></div><div class="stats"><div><b data-count="49">49</b><small>skill topics</small></div><div><b data-count="5">5</b><small>daily games</small></div><div><b>24/7</b><small>your Pod</small></div></div></article>
+          <article class="bx spot b-a reveal"><span class="chip c-violet">Skill Checks</span><h3>Know where you really stand.</h3><p>Fresh AI-written tests on 49 topics, from React to system design. Multiple choice, written answers and coding, graded with feedback and a model answer.</p><img class="shot" src="media/skillcheck.jpg" alt="Skill Check screen" loading="lazy" decoding="async" /></article>
+          <article class="bx spot b-b reveal" style="--d:100ms"><span class="chip c-lime">Opportunities</span><h3>Jobs without the scams.</h3><p>Filter by city, work mode and stack. Every listing is risk-scored.</p><img class="shot" src="media/internships.jpg" alt="Internships list" loading="lazy" decoding="async" /></article>
+          <article class="bx spot b-c reveal"><span class="chip c-violet">Learn</span><h3>Learn the weak spots.</h3><p>Short lessons where your checks say you are shaky.</p><img class="shot" src="media/learn.jpg" alt="Learn screen" loading="lazy" decoding="async" /></article>
+          <article class="bx spot b-d reveal" style="--d:100ms"><span class="chip c-coral">Leaderboard</span><h3>Rep you can see.</h3><p>Help people and ship things to climb. Rep is what others trust.</p><img class="shot" src="media/leaderboard.jpg" alt="Leaderboard" loading="lazy" decoding="async" /></article>
+          <article class="bx spot b-e reveal" style="--d:200ms"><span class="chip c-violet">Career</span><h3>A path, not a pile.</h3><p>Roadmaps for the role you want, with checkpoints.</p><img class="shot" src="media/career.jpg" alt="Career roadmap" loading="lazy" decoding="async" /></article>
+          <article class="bx b-f reveal"><div><span class="chip c-lime">By the numbers</span><h3>Built for the long search.</h3><p>Because the wait is easier with company.</p></div><div class="stats"><div><b data-count="49">49</b><small>skill topics</small></div><div><b data-count="5">5</b><small>daily games</small></div><div><b>24/7</b><small>your Pod</small></div></div></article>
         </div>
       </div>
     </section>
 
     <section class="section film" id="film">
       <div class="film-glow" aria-hidden="true"></div>
-      <div class="wrap"><div class="head reveal"><p class="kicker">Promo</p><h2>Shipyard in <span class="serif" style="color:var(--lime)">36 seconds.</span></h2></div></div>
+      <div class="wrap"><div class="head reveal"><p class="kicker">Promo</p><h2>Shipyard in <span class="serif">36 seconds.</span></h2></div></div>
       <div class="wrap"><div class="video reveal">
         <video controls playsinline preload="none" poster="img/launch-poster.jpg"><source src="img/launch.mp4" type="video/mp4" />Your browser can't play this video. <a href="img/launch.mp4">Download it instead.</a></video>
       </div></div>
     </section>
 
     <section class="section" id="shop">
-      <div class="wrap shop-top">
-        <div class="head reveal"><p class="kicker">Make it yours</p><h2>Drawn by hand. <span class="serif">Worn by you.</span></h2></div>
-        <p class="sub reveal" style="margin:0 0 clamp(40px,6vw,96px)">Unlock avatar decorations, name banners, card frames, effects and covers. New drops land often, from cozy night skies to galaxy nebulae and anime-style stage idols.</p>
+      <div class="wrap">
+        <div class="head reveal"><p class="kicker">Make it yours</p><h2>Drawn by hand. <span class="serif">Worn by you.</span></h2><p class="sub">Avatar decorations, name banners, card frames, effects and covers. New drops land often, from cozy night skies to galaxy nebulae and anime-style stage idols. Hover a card.</p></div>
+        <div class="tilt-grid">${tilts}</div>
       </div>
-      <div class="rail-wrap"><div class="shop-rail">${rail}</div></div>
     </section>
 
     <section class="section tint" id="who">
       <div class="wrap">
         <div class="head reveal"><p class="kicker">Who it's for</p><h2>If you are building toward tech, <span class="serif">this is you.</span></h2></div>
-        <div class="who">
-          <div class="who-row reveal"><i>01</i><h3>Students</h3><p>Still in college and starting to look for internships and a first job.</p></div>
-          <div class="who-row reveal"><i>02</i><h3>Bootcamp and self-taught grads</h3><p>Finished the course, now need real practice, feedback and a network.</p></div>
-          <div class="who-row reveal"><i>03</i><h3>Career switchers</h3><p>Moving into tech from another field and wanting a friendly place to start.</p></div>
-          <div class="who-row reveal"><i>04</i><h3>Devs between jobs</h3><p>Looking for the next role and wanting company, interview practice and leads.</p></div>
-          <div class="who-row reveal"><i>05</i><h3>Freelancers and builders</h3><p>Showing projects, finding gigs and teaming up on hackathons.</p></div>
-        </div>
+        <div class="stack">${stack}</div>
       </div>
     </section>
 
