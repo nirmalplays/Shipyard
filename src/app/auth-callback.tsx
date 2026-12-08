@@ -12,6 +12,13 @@ export default function AuthCallback() {
     if (mode === 'cloud' || mode === 'demo') router.replace('/');
     else if (mode === 'signedOut' && error) router.replace('/welcome');
   }, [mode, error]);
+  // Never spin forever: if the sign-in link carried nothing usable, go back to the sign-in screen.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (mode === 'signedOut') router.replace('/welcome');
+    }, 12000);
+    return () => clearTimeout(t);
+  }, [mode]);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
       <ActivityIndicator color={c.sub} />

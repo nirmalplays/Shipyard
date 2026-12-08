@@ -363,9 +363,19 @@ function useStoreValue() {
       const refresh = params.get('refresh_token');
       const code = params.get('code');
       if (params.get('type') === 'recovery') setRecovery(true);
-      if (access && refresh) await supabase.auth.setSession({ access_token: access, refresh_token: refresh });
-      else if (code) await supabase.auth.exchangeCodeForSession(code);
-      else if (params.get('error_description')) setError(params.get('error_description'));
+      try {
+        if (access && refresh) {
+          const { error: e } = await supabase.auth.setSession({ access_token: access, refresh_token: refresh });
+          if (e) throw e;
+        } else if (code) {
+          const { error: e } = await supabase.auth.exchangeCodeForSession(code);
+          if (e) throw e;
+        } else if (params.get('error_description') || params.get('error')) {
+          setError(`Google sign-in failed: ${params.get('error_description') || params.get('error')}`);
+        }
+      } catch (e) {
+        setError(`Google sign-in failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
     };
     const linkSub = Linking.addEventListener('url', (e) => handleAuthUrl(e.url));
     Linking.getInitialURL().then(handleAuthUrl).catch(() => {});
