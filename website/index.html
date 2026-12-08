@@ -21,14 +21,15 @@
     <div class="wrap nav-in">
       <a class="brand" href="#top" aria-label="Shipyard home"><img src="img/mark.svg" alt="" width="30" height="30" /><span>shipyard</span></a>
       <nav class="links" aria-label="Main">
+        <a href="#about">What it is</a>
         <a href="#features">Features</a>
         <a href="#how">How it works</a>
-        <a href="#film">Watch</a>
+        <a href="#film">Promo</a>
         <a href="#shop">Customize</a>
         <a href="#safety">Safety</a>
         <a href="#faq">FAQ</a>
       </nav>
-      <a class="btn btn-ink btn-sm" href="https://github.com/nirmalplays/Shipyard/releases/latest/download/Shipyard.apk" rel="noopener">Download APK</a>
+      <a class="btn btn-ink btn-sm" href="#download" rel="noopener">Download APK</a>
     </div>
   </header>
 
@@ -43,12 +44,11 @@
           <h1>Jobless together.<br /><span class="serif">Hired together.</span></h1>
           <p class="lead">Job hunting is lonely. Shipyard puts you in a small Pod of people at your level with your goals, gives you honest skill checks, a jobs board that screens out scams, and friends who cheer when you ship.</p>
           <div class="cta">
-            <a class="btn btn-brand" href="https://github.com/nirmalplays/Shipyard/releases/latest/download/Shipyard.apk" rel="noopener" data-apk><span aria-hidden="true">⬇</span> Download for Android</a>
+            <a class="btn btn-brand" href="#download" rel="noopener" data-apk><span aria-hidden="true">⬇</span> Download for Android</a>
             <a class="btn btn-ghost" href="#film">Watch the film</a>
           </div>
           <ul class="ticks">
-            <li>Free to download</li>
-            <li>About 206 MB</li>
+            <li>Free, no account to download</li>
             <li>Sign in with Google or email</li>
           </ul>
         </div>
@@ -71,11 +71,31 @@
       </div>
     </section>
 
-    <!-- WHO -->
-    <section class="strip">
-      <div class="wrap strip-in">
-        <p>Built for</p>
-        <ul><li>Students</li><li>Bootcamp grads</li><li>Career switchers</li><li>Self-taught devs</li><li>Devs between jobs</li></ul>
+    <!-- ABOUT -->
+    <section class="section about" id="about">
+      <div class="wrap">
+        <div class="head reveal">
+          <p class="kicker">What Shipyard is for</p>
+          <h2>Getting hired is easier with people beside you.</h2>
+          <p class="sub">Learning to code and job hunting can feel lonely and confusing. Shipyard is a community app that puts you with people at your level, shows you where you really stand, and points you to real, safe opportunities.</p>
+        </div>
+        <div class="purpose">
+          <div class="p-item reveal"><b>1</b><div><h3>Find your people</h3><p>Join a small Pod matched on your goals, level and stack. Ask questions, share wins and hold each other to a daily streak.</p></div></div>
+          <div class="p-item reveal"><b>2</b><div><h3>Know your level</h3><p>Take Skill Checks and practice tests to see your strengths and gaps, then learn the weak spots with your Pod.</p></div></div>
+          <div class="p-item reveal"><b>3</b><div><h3>Land the role</h3><p>Browse a scam-checked board of jobs, internships and hackathons, build a profile that works as a portfolio and practise interviews on calls.</p></div></div>
+        </div>
+
+        <div class="head reveal who-head">
+          <p class="kicker">Who it's for</p>
+          <h2>If you are building toward a tech career, this is for you.</h2>
+        </div>
+        <div class="who">
+          <article class="who-card reveal"><h3>Students</h3><p>Still in college and starting to look for internships and a first job.</p></article>
+          <article class="who-card reveal"><h3>Bootcamp and self-taught grads</h3><p>Finished the course, now need real practice, feedback and a network.</p></article>
+          <article class="who-card reveal"><h3>Career switchers</h3><p>Moving into tech from another field and wanting a friendly place to start.</p></article>
+          <article class="who-card reveal"><h3>Devs between jobs</h3><p>Looking for the next role and wanting company, interview practice and leads.</p></article>
+          <article class="who-card reveal"><h3>Freelancers and builders</h3><p>Showing projects, finding gigs and teaming up on hackathons.</p></article>
+        </div>
       </div>
     </section>
 
@@ -83,7 +103,7 @@
     <section class="section film" id="film">
       <div class="wrap">
         <div class="head reveal">
-          <p class="kicker">The film</p>
+          <p class="kicker">Our promo</p>
           <h2>See Shipyard in 36 seconds.</h2>
         </div>
         <div class="video reveal">
@@ -197,8 +217,13 @@
           <h2>Download the Android app.</h2>
           <p class="sub">One file, no account needed to download. Install it, sign in with Google or email and you are in your Pod in minutes.</p>
           <div class="dl">
-            <a class="btn btn-brand btn-lg" href="https://github.com/nirmalplays/Shipyard/releases/latest/download/Shipyard.apk" rel="noopener" data-apk><span aria-hidden="true">⬇</span> Download Shipyard.apk</a>
-            <p class="dl-meta">Version 1.0.0 · about 206 MB · Android</p>
+            <a class="btn btn-brand btn-lg" id="dl-main" href="downloads/Shipyard-64bit.apk" download data-apk><span aria-hidden="true">⬇</span> <span id="dl-main-label">Download for Android</span></a>
+            <p class="dl-meta" id="dl-meta">Version 1.0.0 · free · Android</p>
+            <div class="dl-alt">
+              <p>Not sure which one? Most phones use the 64-bit app. Pick the other one only if it won't install.</p>
+              <a class="alt" href="downloads/Shipyard-64bit.apk" download data-apk>64-bit <small>(most phones) · about 72 MB</small></a>
+              <a class="alt" href="downloads/Shipyard-32bit.apk" download data-apk>32-bit <small>(older / low-end phones) · about 54 MB</small></a>
+            </div>
           </div>
           <p class="note">On iPhone or a computer? <a href="https://shipyard-orcin.vercel.app" rel="noopener">Use Shipyard in your browser</a>.</p>
         </div>
@@ -219,10 +244,22 @@
         </div>
         <details class="qa reveal"><summary>Is Shipyard free?</summary><p>Yes. Downloading, joining, Pods, Skill Checks, the jobs board and chat are free.</p></details>
         <details class="qa reveal"><summary>Why do I install it from a website and not from Google Play?</summary><p>Shipyard is new and is shared directly as an Android app file for now. Android shows a standard warning for apps installed this way, which is why the steps above mention it.</p></details>
-        <details class="qa reveal"><summary>Which phones does it work on?</summary><p>Any Android phone. If you have an iPhone or want to use a computer, open Shipyard in your browser instead.</p></details>
+        <details class="qa reveal"><summary>Which phones does it work on?</summary><p>Any Android phone. Choose the 64-bit download for most phones and the 32-bit one for older, low-end phones. If you have an iPhone or want to use a computer, open Shipyard in your browser instead.</p></details>
         <details class="qa reveal"><summary>How are Skill Checks graded?</summary><p>Every attempt is written fresh by an AI on our servers. A Skill Check is 20 questions in 40 minutes with multiple choice, written and coding tasks, graded against a rubric. You get an explanation and a model answer for each question.</p></details>
         <details class="qa reveal"><summary>How do you keep job scams out?</summary><p>Each new listing is risk-scored. Risky ones are held for admin review, reports hide a listing automatically, and anyone who applied to a removed listing is warned.</p></details>
         <details class="qa reveal"><summary>How do I update the app or delete my account?</summary><p>Most updates arrive on their own when you open the app. You can delete your account from Settings. Read our <a href="https://shipyard-orcin.vercel.app/privacy" rel="noopener">Privacy Policy</a> and <a href="https://shipyard-orcin.vercel.app/terms" rel="noopener">Terms</a>.</p></details>
+      </div>
+    </section>
+
+    <!-- SOCIALS -->
+    <section class="section socials" id="socials" hidden>
+      <div class="wrap narrow">
+        <div class="head reveal">
+          <p class="kicker">Stay in touch</p>
+          <h2>Follow Shipyard.</h2>
+          <p class="sub">News, new features and member wins.</p>
+        </div>
+        <div class="soc-list" id="soc-list"></div>
       </div>
     </section>
 
@@ -231,7 +268,7 @@
       <div class="wrap final-in reveal">
         <h2>Your Pod is waiting.</h2>
         <p>Download Shipyard today. Jobless together, hired together.</p>
-        <a class="btn btn-lime" href="https://github.com/nirmalplays/Shipyard/releases/latest/download/Shipyard.apk" rel="noopener" data-apk>⬇ Download for Android</a>
+        <a class="btn btn-lime" href="#download" rel="noopener" data-apk>⬇ Download for Android</a>
       </div>
     </section>
   </main>
@@ -245,6 +282,7 @@
         <a href="https://shipyard-orcin.vercel.app/privacy" rel="noopener">Privacy</a>
         <a href="https://shipyard-orcin.vercel.app/terms" rel="noopener">Terms</a>
       </nav>
+      <div class="foot-soc" id="foot-soc"></div>
       <small>© <span id="yr">2026</span> Shipyard. Jobless together. Hired together.</small>
     </div>
   </footer>

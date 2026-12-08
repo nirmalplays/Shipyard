@@ -57,3 +57,6 @@ public/canvaskit.wasm
 google-services.json
 *firebase*key*.json
 *-firebase-adminsdk-*.json
+
+# APK builds for the download site (hosted on Vercel, too big for git)
+website/downloads/
