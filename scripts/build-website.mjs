@@ -15,7 +15,7 @@ import { APP, VERSION, SUPPORT, SOCIALS, GROUPS } from './site/content.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'website');
 const SITE = 'https://shipyardapp.vercel.app';
-const V = '62';
+const V = '65';
 const ANDROID_MIN = '7.0'; // React Native minSdk 24
 // From `apksigner verify --print-certs` on both builds (same certificate). Update when the signing key changes.
 const CERT_SHA256 = 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c';
@@ -104,7 +104,7 @@ const foot = (scripts = '') => `  </main>
       <nav aria-label="Product"><b>Product</b><a href="index.html#how">How it works</a><a href="download.html">Download for Android</a><a href="${APP}" rel="noopener">Web app</a><a href="index.html#look">Customize</a></nav>
       <nav aria-label="Help"><b>Help</b><a href="help.html">Help centre</a><a href="help.html#install">Install guide</a><a href="support.html">Ask Ducky (help bot)</a><a href="download.html#safety">Is it safe?</a></nav>
       <nav aria-label="Legal"><b>Legal</b><a href="${APP}/terms" rel="noopener">Terms</a><a href="${APP}/privacy" rel="noopener">Privacy</a><a href="${APP}/guidelines" rel="noopener">Guidelines</a></nav>
-      <nav aria-label="Contact"><b>Contact</b><a href="mailto:${SUPPORT}" class="mail">${SUPPORT}</a><a href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener">Discord server</a></nav>
+      <nav aria-label="Contact"><b>Contact</b><a href="mailto:${SUPPORT}" class="mail">${SUPPORT.replace("@","<wbr>@")}</a><a href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener">Discord server</a></nav>
     </div>
     <div class="foot-word" aria-hidden="true">
       <span>SHIPYARD</span>
@@ -173,7 +173,7 @@ const FLAGS = [
 
 const LISTING = (x) => {
   const m = (n, t, lab) => x ? `<mark class="fl"><span>${t}</span><em>${n} · ${lab}</em></mark>` : `<span>${t}</span>`;
-  return `<div class="um-top"><span class="um-logo">DL</span><div><b>${FAKE.co}</b><small>Made-up example · not a real company</small></div><span class="um-hot">${x ? 'SCAM RISK · HIGH' : '🔥 HOT'}</span></div>
+  return `<div class="um-top"><span class="um-logo">DL</span><div><b>${FAKE.co}</b><small>Made-up example · not a real company</small></div><span class="um-hot">${x ? 'SCAM RISK' : '🔥 HOT'}</span></div>
           <h3>${FAKE.role}</h3>
           <p class="um-pay">${m(2, FAKE.pay, 'Unrealistic pay')}</p>
           <ul><li>${m(3, FAKE.bullets[0], 'No interview')}</li><li>${m(3, FAKE.bullets[1], 'Guaranteed job')}</li><li>${FAKE.bullets[2]}</li></ul>
@@ -229,7 +229,7 @@ const home = head('Shipyard: Jobless together. Hired together.', 'Shipyard is a 
         <span class="note n2" aria-hidden="true">drag the charms!<svg viewBox="0 0 80 60"><path d="M10 52 C 30 44, 52 30, 66 8 M66 8 l1 13 M66 8 l-12 5"/></svg></span>
       </div>
       <div class="arch" id="arch" aria-label="What is inside Shipyard">
-        ${ARCH.map((a, i) => `<a class="acard c-${a.c}" href="#how" style="--i:${i}"><span class="ak">${a.k}</span>${st(a.s, '', '')}<b>${a.t}</b></a>`).join('\n        ')}
+        ${ARCH.map((a, i) => `<div class="acard c-${a.c}" style="--i:${i}"><span class="ak">${a.k}</span>${st(a.s, '', '')}<b>${a.t}</b></div>`).join('\n        ')}
       </div>
       <div class="boat-at" data-boat="hero" aria-hidden="true"></div>
     </section>

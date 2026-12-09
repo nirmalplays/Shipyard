@@ -110,11 +110,29 @@ document.addEventListener('click', (e) => {
     e.preventDefault();
     const [to, qs = ''] = href.slice(7).split('?');
     const q = new URLSearchParams(qs);
-    const g = new URLSearchParams({ view: 'cm', fs: '1', to: decodeURIComponent(to) });
-    if (q.get('subject')) g.set('su', q.get('subject'));
-    if (q.get('body')) g.set('body', q.get('body'));
-    const url = `https://mail.google.com/mail/?${g}`;
-    if (desktop) window.open(url, '_blank', 'noopener'); else location.href = url;
+    const addr = decodeURIComponent(to), su = q.get('subject') || '', body = q.get('body') || '';
+    const g = new URLSearchParams({ view: 'cm', fs: '1', to: addr });
+    if (su) g.set('su', su);
+    if (body) g.set('body', body);
+    const web = `https://mail.google.com/mail/?${g}`;
+    const ua = navigator.userAgent;
+    if (/Android/i.test(ua)) {
+      // Opens the Gmail app directly; Gmail on the web if the app is not installed.
+      const m = new URLSearchParams(); if (su) m.set('subject', su); if (body) m.set('body', body);
+      const ms = m.toString().replaceAll('+', '%20');
+      location.href = `intent:${encodeURIComponent(addr)}${ms ? '?' + ms : ''}#Intent;scheme=mailto;package=com.google.android.gm;S.browser_fallback_url=${encodeURIComponent(web)};end`;
+    } else if (/iPhone|iPad|iPod/i.test(ua)) {
+      // Gmail app if installed, otherwise Gmail on the web.
+      const app = new URLSearchParams({ to: addr }); if (su) app.set('subject', su); if (body) app.set('body', body);
+      const t = setTimeout(() => { if (!document.hidden) location.href = web; }, 1200);
+      document.addEventListener('visibilitychange', () => document.hidden && clearTimeout(t), { once: true });
+      location.href = `googlegmail://co?${app.toString().replaceAll('+', '%20')}`;
+    } else {
+      // Computers: Gmail has no desktop app, so open its compose box in a small window.
+      const W = 620, H = 680, x = Math.max(0, (screen.availWidth - W) / 2), y = Math.max(0, (screen.availHeight - H) / 2);
+      const win = window.open(web, 'gmail-compose', `popup=yes,width=${W},height=${H},left=${x},top=${y}`);
+      if (!win) window.open(web, '_blank');
+    }
     return;
   }
   if (/^https:\/\/shipyard-orcin\.vercel\.app/i.test(a.href)) {

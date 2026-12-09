@@ -609,3 +609,42 @@ kbd { display: inline-block; font: 700 12px var(--mono); background: #fff; color
 @media (max-width: 760px) { .um-fake { min-height: 0; } .um-hint { display: none; } .um-stage { margin-top: 22px; } .um-card ul { gap: 18px; } }
 /* wide screens: the scam card grows with the wider page */
 .um-stage { max-width: 720px; }
+/* sub-page clouds: drift back and forth on the right, never across the text */
+.sky-soft .cloud { animation: sway 14s ease-in-out infinite alternate; }
+.sky-soft .c2 { animation-duration: 18s; animation-delay: -6s; }
+.sky-soft .c3 { animation-duration: 22s; animation-delay: -11s; }
+.sky-soft .c4 { animation-duration: 16s; animation-delay: -3s; }
+.sky-soft .c5 { animation-duration: 20s; animation-delay: -9s; }
+@keyframes sway { 0% { translate: 0 0; } 50% { translate: -45px -8px; } 100% { translate: -90px 4px; } }
+@media (max-width: 1600px) { .sky-soft .c3, .sky-soft .c5 { display: none; } }
+@media (prefers-reduced-motion: reduce) { .sky-soft .cloud { animation: none; } }
+/* support: the chat box fills the right, so its clouds float in the open sky under the cards */
+[data-page="support"] .sky-soft .c1 { right: auto; left: 3%; top: auto; bottom: 70px; scale: .8; }
+[data-page="support"] .sky-soft .c4 { right: auto; left: 34%; top: auto; bottom: 30px; scale: .55; animation-direction: alternate-reverse; }
+[data-page="support"] .sky-soft .cloud { animation-name: sway-r; }
+@keyframes sway-r { 0% { translate: 0 0; } 50% { translate: 50px -8px; } 100% { translate: 100px 4px; } }
+/* phones: requirement cards and builds never push the page sideways */
+.two > *, .builds > *, .dl-grid > * { min-width: 0; }
+@media (max-width: 600px) {
+  .req { padding: 22px 18px; border-radius: 22px; }
+  .req h2 { font-size: clamp(28px, 8.5vw, 36px); }
+  .spec { font-size: 14px; } .spec th, .spec td { padding: 11px 12px; } .spec th { width: 40%; }
+}
+.notes a, .req a, .scard span, .chat-note a { overflow-wrap: anywhere; }
+/* the two listing copies must line up exactly, so both corner chips are the same width */
+.um-hot { width: 104px; padding: 6px 0; text-align: center; flex: none; }
+/* hero feature cards are a feature list, not links */
+.acard { cursor: default; }
+/* footer email: break only before the @ */
+.foot .mail { overflow-wrap: normal; word-break: normal; }
+@media (max-width: 600px) {
+  /* shelf categories: two tidy rows with full names instead of truncated labels */
+  .ruler { display: grid; grid-template-columns: repeat(4, 1fr); border-radius: 18px; }
+  .ruler button { flex: none !important; font-size: 12.5px; padding: 11px 2px; white-space: normal; line-height: 1.15; border-bottom: 2px solid var(--ink); }
+  .ruler button:nth-child(4) { border-right: 0; }
+  .ruler button:nth-child(n+5) { border-bottom: 0; }
+  .ruler-dot { display: none; }
+  /* support: the duck sticker no longer sits on top of the badge */
+  .duck-big { display: none; }
+  .chat-reset { white-space: nowrap; }
+}

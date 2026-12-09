@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Caveat:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=62" />
+  <link rel="stylesheet" href="styles.css?v=65" />
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head>
 <body data-page="home">
@@ -63,13 +63,13 @@
         <span class="note n2" aria-hidden="true">drag the charms!<svg viewBox="0 0 80 60"><path d="M10 52 C 30 44, 52 30, 66 8 M66 8 l1 13 M66 8 l-12 5"/></svg></span>
       </div>
       <div class="arch" id="arch" aria-label="What is inside Shipyard">
-        <a class="acard c-lime" href="#how" style="--i:0"><span class="ak">Pods</span><img class="stk " src="stk/frog_prince.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>A crew at your level</b></a>
-        <a class="acard c-pink" href="#how" style="--i:1"><span class="ak">Learn</span><img class="stk " src="stk/latte_cat.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>49 skill topics</b></a>
-        <a class="acard c-violet" href="#how" style="--i:2"><span class="ak">Skill Check</span><img class="stk " src="stk/ghost_buddy.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>20 Qs · 40 min</b></a>
-        <a class="acard c-sun" href="#how" style="--i:3"><span class="ak">Jobs</span><img class="stk " src="stk/lucky_daruma.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>Pay shown up front</b></a>
-        <a class="acard c-sky" href="#how" style="--i:4"><span class="ak">Study Buddy</span><img class="stk " src="stk/nightcap_nap.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>One-to-one study</b></a>
-        <a class="acard c-orange" href="#how" style="--i:5"><span class="ak">Clips</span><img class="stk " src="stk/phones.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>Swipe study tips</b></a>
-        <a class="acard c-mint" href="#how" style="--i:6"><span class="ak">Play</span><img class="stk " src="stk/game_controller.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>5-minute games</b></a>
+        <div class="acard c-lime" style="--i:0"><span class="ak">Pods</span><img class="stk " src="stk/frog_prince.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>A crew at your level</b></div>
+        <div class="acard c-pink" style="--i:1"><span class="ak">Learn</span><img class="stk " src="stk/latte_cat.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>49 skill topics</b></div>
+        <div class="acard c-violet" style="--i:2"><span class="ak">Skill Check</span><img class="stk " src="stk/ghost_buddy.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>20 Qs · 40 min</b></div>
+        <div class="acard c-sun" style="--i:3"><span class="ak">Jobs</span><img class="stk " src="stk/lucky_daruma.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>Pay shown up front</b></div>
+        <div class="acard c-sky" style="--i:4"><span class="ak">Study Buddy</span><img class="stk " src="stk/nightcap_nap.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>One-to-one study</b></div>
+        <div class="acard c-orange" style="--i:5"><span class="ak">Clips</span><img class="stk " src="stk/phones.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>Swipe study tips</b></div>
+        <div class="acard c-mint" style="--i:6"><span class="ak">Play</span><img class="stk " src="stk/game_controller.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>5-minute games</b></div>
       </div>
       <div class="boat-at" data-boat="hero" aria-hidden="true"></div>
     </section>
@@ -160,7 +160,7 @@
           <p class="um-apply">Apply here: <span>bit.ly/•••••</span></p>
         </div>
         <div class="um-card um-xray" id="um-x" aria-hidden="true">
-          <div class="um-top"><span class="um-logo">DL</span><div><b>Definitely Legit Careers™</b><small>Made-up example · not a real company</small></div><span class="um-hot">SCAM RISK · HIGH</span></div>
+          <div class="um-top"><span class="um-logo">DL</span><div><b>Definitely Legit Careers™</b><small>Made-up example · not a real company</small></div><span class="um-hot">SCAM RISK</span></div>
           <h3>Work From Home Intern</h3>
           <p class="um-pay"><mark class="fl"><span>Earn lakhs from home!</span><em>2 · Unrealistic pay</em></mark></p>
           <ul><li><mark class="fl"><span>No interview needed, start today!</span><em>3 · No interview</em></mark></li><li><mark class="fl"><span>Guaranteed placement, 100%</span><em>3 · Guaranteed job</em></mark></li><li>Only 3 seats left, apply in 1 hour</li></ul>
@@ -221,7 +221,7 @@
       <nav aria-label="Product"><b>Product</b><a href="index.html#how">How it works</a><a href="download.html">Download for Android</a><a href="https://shipyard-orcin.vercel.app" rel="noopener">Web app</a><a href="index.html#look">Customize</a></nav>
       <nav aria-label="Help"><b>Help</b><a href="help.html">Help centre</a><a href="help.html#install">Install guide</a><a href="support.html">Ask Ducky (help bot)</a><a href="download.html#safety">Is it safe?</a></nav>
       <nav aria-label="Legal"><b>Legal</b><a href="https://shipyard-orcin.vercel.app/terms" rel="noopener">Terms</a><a href="https://shipyard-orcin.vercel.app/privacy" rel="noopener">Privacy</a><a href="https://shipyard-orcin.vercel.app/guidelines" rel="noopener">Guidelines</a></nav>
-      <nav aria-label="Contact"><b>Contact</b><a href="mailto:shipyardcustomersupport@gmail.com" class="mail">shipyardcustomersupport@gmail.com</a><a href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener">Discord server</a></nav>
+      <nav aria-label="Contact"><b>Contact</b><a href="mailto:shipyardcustomersupport@gmail.com" class="mail">shipyardcustomersupport<wbr>@gmail.com</a><a href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener">Discord server</a></nav>
     </div>
     <div class="foot-word" aria-hidden="true">
       <span>SHIPYARD</span>
@@ -229,7 +229,7 @@
     </div>
     <div class="foot-bar"><span>© <span id="yr">2026</span> Shipyard</span><span>Android app v1.0.0</span><span>Nobody ships alone ⚓</span></div>
   </footer>
-  <script src="script.js?v=62" defer></script>
-  <script type="module" src="home.js?v=62"></script>
+  <script src="script.js?v=65" defer></script>
+  <script type="module" src="home.js?v=65"></script>
 </body>
 </html>
