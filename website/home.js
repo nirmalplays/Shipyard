@@ -139,7 +139,7 @@ const inView = (el, m = 0) => { const r = el.getBoundingClientRect(); return r.b
       else text.append(n);
     });
     const parts = [...text.children];
-    const slots = $$('.slot', text), flies = $$('.tile .fly', say);
+    const slots = $$('.slot', text), flies = $('.ph .fly', say);
     const placed = new Array(slots.length).fill(false);
     const place = (k, on) => {
       const f = flies[k], s = slots[k];
@@ -255,29 +255,32 @@ const inView = (el, m = 0) => { const r = el.getBoundingClientRect(); return r.b
   }
 }
 
-// ---------------------------------------------------------------- unmask (MONS): a blobby cursor trail reveals the scam check underneath
+// ---------------------------------------------------------------- unmask (MONS): a round lens shows the scam check marked on the same listing
 {
-  const st = $('#um'), x = $('#um-x');
-  if (st && x) {
-    const pts = []; let last = 0, demo = 0;
-    const add = (px, py) => { pts.push({ x: px, y: py, t: performance.now() }); if (pts.length > 60) pts.shift(); };
-    st.addEventListener('pointermove', (e) => { const r = st.getBoundingClientRect(); add(e.clientX - r.left, e.clientY - r.top); last = performance.now(); });
-    st.addEventListener('pointerdown', (e) => { const r = st.getBoundingClientRect(); add(e.clientX - r.left, e.clientY - r.top); last = performance.now(); });
-    const LIFE = 1100;
+  const st = $('#um'), x = $('#um-x'), lens = $('#um-l'), all = $('#um-all');
+  if (st && x && lens) {
+    let tx = -999, ty = -999, cx = -999, cy = -999, last = 0, demo = 0, full = false, hover = false;
+    const at = (e) => { const r = st.getBoundingClientRect(); tx = e.clientX - r.left; ty = e.clientY - r.top; last = performance.now(); hover = true; };
+    st.addEventListener('pointermove', at);
+    st.addEventListener('pointerdown', at);
+    st.addEventListener('pointerleave', () => { hover = false; last = performance.now(); });
+    if (all) all.addEventListener('click', () => { full = !full; all.setAttribute('aria-pressed', String(full)); st.classList.toggle('all', full); all.textContent = full ? 'Hide the warning signs' : 'Show every warning sign'; });
     const loop = (now) => {
       requestAnimationFrame(loop);
       if (!inView(st)) return;
-      const r = st.getBoundingClientRect();
-      if (now - last > 2600 && !reduce) { // idle: a little demo swipe so everyone sees the trick
-        demo += 0.035;
-        const t = demo % (Math.PI * 2);
-        if (t < Math.PI * 1.2) add(r.width * (0.5 + 0.32 * Math.sin(t * 1.6)), r.height * (0.32 + 0.3 * Math.sin(t * 0.8)));
+      const r = st.getBoundingClientRect(), R = Math.max(80, r.width * 0.2);
+      if (full) { x.style.webkitMaskImage = x.style.maskImage = 'none'; return; }
+      if (!hover && now - last > 1800) { // idle: the lens wanders over each warning sign so everyone sees the trick
+        demo += reduce ? 0 : 0.012;
+        tx = r.width * (0.5 + 0.3 * Math.sin(demo * 1.3)); ty = r.height * (0.52 + 0.3 * Math.sin(demo * 0.7));
       }
-      while (pts.length && now - pts[0].t > LIFE) pts.shift();
-      const R = Math.max(90, r.width * 0.22);
-      const g = pts.map((p) => { const k = 1 - (now - p.t) / LIFE; const rad = R * Math.sqrt(Math.max(0, k)); return `radial-gradient(circle ${rad.toFixed(1)}px at ${p.x.toFixed(1)}px ${p.y.toFixed(1)}px, #000 62%, transparent 100%)`; });
-      const m = g.length ? g.join(',') : 'radial-gradient(circle at -200px -200px, #000 0, transparent 1px)';
+      if (cx < -900) { cx = tx; cy = ty; }
+      cx += (tx - cx) * 0.2; cy += (ty - cy) * 0.2;
+      const m = `radial-gradient(circle ${R}px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, #000 ${R - 1.5}px, transparent ${R}px)`;
       x.style.webkitMaskImage = m; x.style.maskImage = m;
+      lens.style.width = lens.style.height = `${R * 2}px`;
+      lens.style.transform = `translate(${cx - R}px, ${cy - R}px)`;
+      lens.style.opacity = '1';
     };
     requestAnimationFrame(loop);
   }

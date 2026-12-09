@@ -97,3 +97,28 @@
     if (h && document.getElementById(h)) { var first = $('#' + h + ' .qa'); if (first) first.open = true; }
   }
 })();
+
+// Links, handled once for every page (including links Ducky writes into the chat later):
+// - email links open Gmail's compose window, not the computer's default mail app (often Outlook)
+// - the web app opens in a new tab on a computer and in the same tab on a phone
+document.addEventListener('click', (e) => {
+  const a = e.target.closest && e.target.closest('a[href]');
+  if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const href = a.getAttribute('href');
+  const desktop = window.matchMedia('(hover: hover) and (pointer: fine)').matches && window.innerWidth >= 900;
+  if (/^mailto:/i.test(href)) {
+    e.preventDefault();
+    const [to, qs = ''] = href.slice(7).split('?');
+    const q = new URLSearchParams(qs);
+    const g = new URLSearchParams({ view: 'cm', fs: '1', to: decodeURIComponent(to) });
+    if (q.get('subject')) g.set('su', q.get('subject'));
+    if (q.get('body')) g.set('body', q.get('body'));
+    const url = `https://mail.google.com/mail/?${g}`;
+    if (desktop) window.open(url, '_blank', 'noopener'); else location.href = url;
+    return;
+  }
+  if (/^https:\/\/shipyard-orcin\.vercel\.app/i.test(a.href)) {
+    e.preventDefault();
+    if (desktop) window.open(a.href, '_blank', 'noopener'); else location.href = a.href;
+  }
+});

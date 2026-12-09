@@ -15,7 +15,7 @@ import { APP, VERSION, SUPPORT, SOCIALS, GROUPS } from './site/content.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'website');
 const SITE = 'https://shipyardapp.vercel.app';
-const V = '60'; // cache-buster for css / js
+const V = '61';
 const ANDROID_MIN = '7.0'; // React Native minSdk 24
 // From `apksigner verify --print-certs` on both builds (same certificate). Update when the signing key changes.
 const CERT_SHA256 = 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c';
@@ -124,19 +124,19 @@ const ARCH = [
   { s: 'frog_prince', k: 'Pods', t: 'A crew at your level', c: 'lime' },
   { s: 'latte_cat', k: 'Learn', t: '49 skill topics', c: 'pink' },
   { s: 'ghost_buddy', k: 'Skill Check', t: '20 Qs · 40 min', c: 'violet' },
-  { s: 'lucky_daruma', k: 'Jobs', t: 'Stipend up front', c: 'sun' },
+  { s: 'lucky_daruma', k: 'Jobs', t: 'Pay shown up front', c: 'sun' },
   { s: 'nightcap_nap', k: 'Study Buddy', t: 'One-to-one study', c: 'sky' },
   { s: 'phones', k: 'Clips', t: 'Swipe study tips', c: 'orange' },
   { s: 'game_controller', k: 'Play', t: '5-minute games', c: 'mint' },
 ];
-const TICK1 = ['Free forever', '49 skill topics', 'Stipend on every listing', 'You never pay to apply', 'Scam-risk checks', 'Voice + video calls'];
+const TICK1 = ['100% free', '49 skill topics', 'Pay shown on every listing', 'You never pay to apply', 'Scam-risk checks', 'Voice + video calls'];
 const TICK2 = ['20 questions · 40 minutes', 'Graded against a model answer', 'Study Buddy', 'Daily coding games', 'Original sticker art', 'Same account on the web'];
 const STEPS = [
   { s: 'frog_prince', t: 'Join a Pod', p: 'Get matched into a small crew on your goals, level, stack, city and graduation year. Group chat and calls from day one.', c: 'lime' },
   { s: 'latte_cat', t: 'Learn what gets asked', p: '49 skill topics, from the basics to what interviewers dig into, plus live classes from mentors.', c: 'pink' },
   { s: 'ghost_buddy', t: 'Take a Skill Check', p: '20 questions in 40 minutes: multiple choice, written and coding. AI marks them against a model answer.', c: 'violet' },
   { s: 'phones', t: 'Run mock interviews', p: 'Call your Pod and take turns as interviewer, or book a free one-to-one mock with another member.', c: 'sky' },
-  { s: 'lucky_daruma', t: 'Apply, minus the scams', p: 'Internships and jobs with the stipend shown up front, and every listing checked for scam warning signs.', c: 'sun' },
+  { s: 'lucky_daruma', t: 'Apply, minus the scams', p: 'Internships and jobs posted by members show the pay up front (or say unpaid), and every listing is checked for scam warning signs.', c: 'sun' },
   { s: 'game_controller', t: 'Show up daily', p: 'Five-minute coding games, a streak, Rep and ranks keep the habit going until the offer lands.', c: 'orange' },
 ];
 const SHELF = [
@@ -162,16 +162,50 @@ const CLOSET = [
   ['koi_lantern', 'Koi Lantern', '#08362F', '#FF7A3D', '#FFFFFF'],
   ['angel_wings', 'Angel Wings', '#FFF7D6', '#F5C451', '#1B1433'],
 ];
-const FAKE = { co: 'GlobalTech Careers', role: 'Remote Data Entry Intern', pay: '₹50,000 / week', bullets: ['No interview needed, start today!', 'Guaranteed placement after 2 weeks', 'Limited seats, apply in 1 hour'] };
+const FAKE = { co: 'Definitely Legit Careers™', role: 'Work From Home Intern', pay: 'Earn lakhs from home!', bullets: ['No interview needed, start today!', 'Guaranteed placement, 100%', 'Only 3 seats left, apply in 1 hour'] };
 const FLAGS = [
-  ['Mentions a fee, deposit or payment from applicants', '“Pay ₹1,999 registration to confirm your seat”'],
-  ['Pay looks unrealistic for this role', '₹50,000 a week for data entry'],
+  ['Mentions a fee, deposit or payment from applicants', '“Pay a registration fee to confirm your seat”'],
+  ['Pay looks unrealistic for this role', '“Earn lakhs from home”'],
   ['Promises guaranteed jobs, no interview or daily earnings', '“No interview · guaranteed placement”'],
-  ['Sends applicants to Telegram, WhatsApp or a phone number', '“DM HR on Telegram @globaltech_hr”'],
-  ['Uses a shortened link', 'bit.ly/gt-apply-now'],
+  ['Sends applicants to Telegram, WhatsApp or a phone number', '“Message HR on Telegram to join”'],
+  ['Uses a shortened link', 'A short link that hides where it goes'],
 ];
 
-const home = head('Shipyard: Jobless together. Hired together.', 'Shipyard is a free Android app for students and developers hunting for internships and jobs. Join a small crew at your level, learn 49 skill topics, prove it with Skill Checks and apply to listings checked for scams.', 'home', `
+const LISTING = (x) => {
+  const m = (n, t, lab) => x ? `<mark class="fl"><span>${t}</span><em>${n} · ${lab}</em></mark>` : `<span>${t}</span>`;
+  return `<div class="um-top"><span class="um-logo">DL</span><div><b>${FAKE.co}</b><small>Made-up example · not a real company</small></div><span class="um-hot">${x ? 'SCAM RISK · HIGH' : '🔥 HOT'}</span></div>
+          <h3>${FAKE.role}</h3>
+          <p class="um-pay">${m(2, FAKE.pay, 'Unrealistic pay')}</p>
+          <ul><li>${m(3, FAKE.bullets[0], 'No interview')}</li><li>${m(3, FAKE.bullets[1], 'Guaranteed job')}</li><li>${FAKE.bullets[2]}</li></ul>
+          <p class="um-fee">${m(1, 'Pay a small registration fee to confirm your seat', 'Asks you to pay')}</p>
+          <p class="um-dm">${m(4, 'Message HR on Telegram to join', 'Off-app chat')}</p>
+          <p class="um-apply">Apply here: ${m(5, 'bit.ly/•••••', 'Short link')}</p>`;
+};
+
+// Mock app screens for the statement section: illustrative templates with made-up data (no real members).
+const av = (l, c) => `<i class="av" style="background:${c}">${l}</i>`;
+const PHONES = [
+  { s: 'ghost_buddy', cap: 'Alone: ghosted', html: `<div class="sb"><span>9:41</span><span>●●●</span></div><h4>Applications</h4><p class="mut">Last 30 days</p>
+    ${[['Frontend Intern', '21 days'], ['SDE Intern', '18 days'], ['React Developer', '14 days']].map(([r, d]) => `<div class="row"><div><b>${r}</b><small>applied ${d} ago</small></div><span class="chip grey">No reply</span></div>`).join('')}
+    <div class="big-zero"><b>0</b><small>replies this month</small></div>` },
+  { s: 'frog_prince', cap: 'Your crew', html: `<div class="sb"><span>9:41</span><span>●●●</span></div><div class="chat-h">${av('R', '#FF5EA8')}<div><b>React Night Owls</b><small><i class="on"></i>Pod · 5 online</small></div></div>
+    <div class="bub l">${av('A', '#5CC8FF')}<p>anyone up for a mock interview at 9?</p></div>
+    <div class="bub r"><p>me! revising hooks rn</p></div>
+    <div class="bub l">${av('K', '#FFCB3D')}<p>dropped the DSA sheet in files 🔥</p></div>
+    <div class="bub l">${av('M', '#C6F35A')}<p>I got the interview!! ty for the mock</p></div>
+    <div class="call">📞 Join call · 3 in room</div>` },
+  { s: 'latte_cat', cap: 'Learn', html: `<div class="sb"><span>9:41</span><span>●●●</span></div><p class="mut up">Skill topic</p><h4>React</h4><div class="bar"><i style="width:62%"></i></div><p class="mut">8 of 13 lessons · 62%</p>
+    ${[['useEffect cleanup', 'done'], ['Lifting state up', 'done'], ['useMemo vs useCallback', 'now'], ['Custom hooks', 'lock'], ['Context without re-renders', 'lock']].map(([t, k]) => `<div class="les ${k}"><span>${k === 'done' ? '✓' : k === 'now' ? '▶' : '🔒'}</span>${t}</div>`).join('')}
+    <div class="streak">🔥 12-day streak</div>` },
+  { s: 'astro_helmet', cap: 'Prove it', html: `<div class="sb"><span>9:41</span><span>●●●</span></div><div class="sc-top"><span class="chip lime">Skill Check</span><b class="timer">32:14</b></div><p class="mut">Question 7 of 20 · JavaScript</p><div class="bar"><i style="width:35%"></i></div>
+    <h5>What does this log?</h5><pre>console.log(typeof [])</pre>
+    ${['"array"', '"object"', '"list"', '"undefined"'].map((o, i) => `<div class="opt${i === 1 ? ' pick' : ''}"><span>${'ABCD'[i]}</span>${o}</div>`).join('')}` },
+  { s: 'lucky_daruma', cap: 'Hired', html: `<div class="sb"><span>9:41</span><span>●●●</span></div><div class="offer"><span class="conf">🎉</span><b>Offer received!</b><small>Frontend Intern</small><span class="pay">Logged in your tracker</span></div>
+    <div class="track3">${['Applied', 'Interview', 'Offer'].map((t) => `<div><i>✓</i>${t}</div>`).join('')}</div>
+    <div class="react"><span>Your Pod reacted</span><b>🎉 🔥 🙌 +5</b></div><div class="cta-m">Share the news</div>` },
+];
+
+const home = head('Shipyard: Jobless together. Hired together.', 'Shipyard is a free Android app for students and developers hunting for internships and jobs. Join a small crew at your level, learn 49 skill topics, prove it with Skill Checks and stay clear of job scams.', 'home', `
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>`) + `
     <div class="loader" id="loader" aria-hidden="true"><div class="ld-row">${st('debug_duck', 'ld ld1')}${st('latte_cat', 'ld ld2')}${st('frog_prince', 'ld ld3')}</div><b>Shipyard</b></div>
 
@@ -185,13 +219,13 @@ const home = head('Shipyard: Jobless together. Hired together.', 'Shipyard is a 
       <div class="hero-in">
         <span class="badge"><i></i>Free Android app · for students &amp; devs</span>
         <h1 class="h-hero"><span class="ln">Jobless <mark class="hl hl-pink">together.</mark></span><span class="ln">Hired <mark class="hl hl-lime">together.</mark></span></h1>
-        <p class="sub">Stop job hunting alone. Join a small crew at your level, learn what interviews actually ask, prove it, and apply to listings checked for scams.</p>
+        <p class="sub">Stop job hunting alone. Join a small crew at your level, learn what interviews actually ask, prove it, and stay clear of job scams.</p>
         <div class="cta">
           <a class="btn btn-pop btn-lg" id="dl-main" href="downloads/${B64.file}" download>${I.down}Download for Android</a>
           <a class="btn btn-white btn-lg" href="${APP}" rel="noopener">Use on the web ${I.ext}</a>
         </div>
         ${trust}
-        <span class="note n1" aria-hidden="true">no paywall,<br/>promise<svg viewBox="0 0 80 60"><path d="M6 6 C 30 10, 52 22, 66 48 M66 48 l-12 -4 M66 48 l2 -12"/></svg></span>
+        <span class="note n1" aria-hidden="true">no paywall,<br/>no card<svg viewBox="0 0 80 60"><path d="M6 6 C 30 10, 52 22, 66 48 M66 48 l-12 -4 M66 48 l2 -12"/></svg></span>
         <span class="note n2" aria-hidden="true">drag the charms!<svg viewBox="0 0 80 60"><path d="M10 52 C 30 44, 52 30, 66 8 M66 8 l1 13 M66 8 l-12 5"/></svg></span>
       </div>
       <div class="arch" id="arch" aria-label="What is inside Shipyard">
@@ -209,9 +243,10 @@ const home = head('Shipyard: Jobless together. Hired together.', 'Shipyard is a 
       <div class="say-in">
         <span class="kick" data-scr>The problem</span>
         <p class="say-text">Job hunting alone is <span class="slot" data-k="0"></span> lonely. You study alone, apply alone and get ghosted alone. Shipyard puts you in a <span class="slot" data-k="1"></span> crew at your level, so you <span class="slot" data-k="2"></span> learn, <span class="slot" data-k="3"></span> prove it and get <span class="slot" data-k="4"></span> hired, together.</p>
-        <div class="tray" id="tray" aria-hidden="true">
-          ${['ghost_buddy', 'frog_prince', 'latte_cat', 'astro_helmet', 'lucky_daruma'].map((s, i) => `<div class="tile" data-k="${i}"><span>0${i + 1}</span>${st(s, 'fly')}</div>`).join('')}
+        <div class="phones" id="tray" aria-label="Example app screens">
+          ${PHONES.map((ph, i) => `<figure class="ph" style="--i:${i}">${st(ph.s, 'fly')}<div class="ph-frame"><div class="scr">${ph.html}</div></div><figcaption><b>0${i + 1}</b> ${ph.cap}</figcaption></figure>`).join('')}
         </div>
+        <p class="ph-note">Example screens with made-up data.</p>
       </div>
       <div class="boat-at" data-boat="say" aria-hidden="true"></div>
     </section>
@@ -247,26 +282,24 @@ const home = head('Shipyard: Jobless together. Hired together.', 'Shipyard is a 
       <div class="um-copy">
         <span class="kick" data-scr>Jobs &amp; internships</span>
         <h2>Some listings are <mark class="hl hl-sun">too good</mark> to be true.</h2>
-        <p class="sub">Every listing on Shipyard is checked for scam warning signs before it reaches you. Flagged posts wait for a moderator. <b>Rub the listing</b> to see what the check sees.</p>
+        <p class="sub">Every internship or job posted on Shipyard is checked for scam warning signs before it reaches you. Flagged posts wait for a moderator. <b>Drag the lens</b> over the listing to see what the check sees.</p>
         <ul class="um-list">
-          <li><b>₹</b>The stipend is on the listing, before you apply.</li>
+          <li><b>₹</b>Every listing shows its pay, or says it is unpaid.</li>
           <li><b>0</b>You never pay to apply. Ever.</li>
           <li><b>!</b>Several reports hide a post until it is reviewed.</li>
         </ul>
+        <button class="btn um-all" id="um-all" type="button" aria-pressed="false">Show every warning sign</button>
       </div>
-      <div class="um-stage" id="um" aria-label="Example of a scam listing with its warning signs">
+      <div class="um-stage" id="um" role="img" aria-label="Example scam listing. Warning signs: ${FLAGS.map((f) => f[0]).join('; ')}.">
+        <span class="um-stamp" aria-hidden="true">EXAMPLE · NOT A REAL LISTING</span>
         <div class="um-card um-fake">
-          <div class="um-top"><span class="um-logo">GT</span><div><b>${FAKE.co}</b><small>Remote · posted 2h ago</small></div><span class="um-hot">🔥 HOT</span></div>
-          <h3>${FAKE.role}</h3>
-          <p class="um-pay">${FAKE.pay}</p>
-          <ul>${FAKE.bullets.map((b) => `<li>✨ ${b}</li>`).join('')}</ul>
-          <span class="um-apply">Apply now →</span>
-          <span class="um-hint" aria-hidden="true">rub me ✦</span>
+          ${LISTING(false)}
         </div>
         <div class="um-card um-xray" id="um-x" aria-hidden="true">
-          <div class="um-risk">SCAM RISK · HIGH</div>
-          <ol>${FLAGS.map(([f, ev]) => `<li><b>${f}</b><span>${ev}</span></li>`).join('')}</ol>
+          ${LISTING(true)}
         </div>
+        <div class="um-lens" id="um-l" aria-hidden="true"></div>
+        <span class="um-hint" aria-hidden="true">drag the lens ✦</span>
       </div>
       <div class="boat-at" data-boat="safe" aria-hidden="true"></div>
     </section>
@@ -337,7 +370,7 @@ const download = head('Download Shipyard for Android', 'Download the free Shipya
         <div class="appc">
           ${st('debug_duck', 'appc-stk')}
           <div class="app-top"><img src="img/icon.svg" alt="Shipyard app icon" width="72" height="72" /><div><b>Shipyard</b><small>Jobless together. Hired together.</small></div></div>
-          <div class="facts"><div><b>Free</b><small>forever</small></div><div><b>${B64.mb} MB</b><small>64-bit</small></div><div><b>${ANDROID_MIN}+</b><small>Android</small></div></div>
+          <div class="facts"><div><b>Free</b><small>no card</small></div><div><b>${B64.mb} MB</b><small>64-bit</small></div><div><b>${ANDROID_MIN}+</b><small>Android</small></div></div>
           <ul class="ticks"><li>${I.tick}SHA-256 checksum for both builds</li><li>${I.tick}Every permission explained</li><li>${I.tick}Same account as the web app</li></ul>
           <p class="alt">No Android phone? <a href="${APP}" rel="noopener">Use Shipyard in your browser ${I.ext}</a></p>
         </div>
@@ -441,12 +474,12 @@ const support = head('Support | Shipyard', 'Get help with Shipyard: chat with Du
       <div class="sky sky-soft" aria-hidden="true"><div class="cloud c1"></div><div class="cloud c4"></div></div>
       <div class="sup-in">
         <div class="sup-l">
-          <span class="badge"><i></i>Support · we reply to every message</span>
+          <span class="badge"><i></i>Support · real humans read every email</span>
           <h1 class="h-page">Ask <mark class="hl hl-sun">Ducky.</mark></h1>
           <p class="sub">Ducky is Shipyard's help bot. Ask anything about installing, signing in, Pods, Study Buddy, Skill Checks or staying safe. Rubber-duck debugging, but for your job hunt.</p>
           ${st('debug_duck', 'duck-big')}
           <div class="sup-cards">
-            <a class="scard c-pink" href="mailto:${SUPPORT}">${I.mail}<b>Email a human</b><span>${SUPPORT}</span></a>
+            <a class="scard c-pink" href="mailto:${SUPPORT}">${I.mail}<b>Email a human</b><span class="em">${SUPPORT.replace("@","<wbr>@")}</span></a>
             <a class="scard c-violet" href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener">${I.chat}<b>Discord</b><span>Chat with members and the team</span></a>
             <a class="scard c-lime" href="help.html">${I.search}<b>Help centre</b><span>${GROUPS.reduce((n, g) => n + g[3].length, 0)} detailed answers</span></a>
             <a class="scard c-sun" href="mailto:${SUPPORT}?subject=Bug%20report&body=Phone%20model%3A%0AAndroid%20version%3A%0AApp%20version%3A%20${VERSION}%0AWhat%20I%20tapped%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%3A">${I.bug}<b>Report a bug</b><span>Opens a ready-made email</span></a>
