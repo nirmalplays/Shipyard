@@ -12,7 +12,7 @@ import { Icon, MonoLabel, useWide, Wordmark } from './ui';
 export const CONTACT_EMAIL = 'shipyardcustomersupport@gmail.com';
 export const GRIEVANCE_OFFICER = 'Nirmal, Founder, Shipyard';
 export { LEGAL_VERSION };
-export const LEGAL_UPDATED = '30 November 2026';
+export const LEGAL_UPDATED = '9 December 2026';
 
 export type Section = { id: string; title: string; body: (string | string[])[] };
 

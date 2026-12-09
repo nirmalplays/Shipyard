@@ -10,6 +10,7 @@ import { AppState as RNAppState, Platform } from 'react-native';
 import { cloudConfigured, supabase } from '../lib/supabase';
 import { unregisterPush } from '../lib/push';
 import { cloud, fetchConversation, fetchUserPosts, loadBuild, loadCloud, subscribe } from './cloud';
+import { eraseMemberFiles } from './privacy';
 import { placeNewMember } from './placement';
 import { REP } from './rep';
 import { createSeedState, STATE_VERSION, uid } from './seed';
@@ -1537,6 +1538,7 @@ function useStoreValue() {
       },
       async deleteAccount() {
         if (isCloud()) {
+          await eraseMemberFiles(meId); // DPDP erasure: uploaded photos, videos and files go too
           const { error: e } = await cloud.deleteAccount();
           if (e) throw new Error(e.message);
           await AsyncStorage.removeItem(cloudKey(meId));

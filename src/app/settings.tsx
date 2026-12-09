@@ -11,6 +11,7 @@ import { Sheet } from '../components/Sheet';
 import { Avatar, Button, Icon, Input, MonoLabel, useWide, Wordmark } from '../components/ui';
 import { builderId, rankFor } from '../data/rep';
 import { useMe, useStore } from '../data/store';
+import { downloadMyData } from '../data/privacy';
 import type { User } from '../data/types';
 import { getHapticLevel, haptic, HapticLevel, setHapticLevel } from '../theme/haptics';
 import { c, scheme, THEME_KEY, type, weight } from '../theme/tokens';
@@ -84,7 +85,7 @@ const HAP_DESC: Record<HapticLevel, string> = {
 };
 
 export default function Settings() {
-  const { state, actions, auth, mode } = useStore();
+  const { state, actions, auth, mode, showToast } = useStore();
   const me = useMe();
   const wide = useWide();
   const [q, setQ] = useState('');
@@ -243,6 +244,20 @@ export default function Settings() {
       [
         'YOUR DATA',
         [
+          ...(mode === 'cloud'
+            ? [
+                {
+                  kind: 'nav' as const,
+                  label: 'Download my data',
+                  value: 'A copy of everything',
+                  onPress: () => {
+                    showToast('Preparing your data...');
+                    downloadMyData().catch((e) => showToast(e instanceof Error ? e.message : String(e)));
+                  },
+                },
+              ]
+            : []),
+          { kind: 'nav' as const, label: 'Privacy Policy', value: 'Your rights', onPress: () => router.push('/privacy') },
           ...(mode === 'cloud' ? [{ kind: 'nav' as const, label: 'Two-factor authentication', onPress: () => router.push('/two-factor') }] : []),
           ...(mode === 'cloud' ? [{ kind: 'nav' as const, label: 'Change password', onPress: () => { setPw({ a: '', b: '', msg: '', ok: false }); setSheet('password'); } }] : []),
           { kind: 'danger', label: mode === 'cloud' ? 'Log out' : 'Exit demo', onPress: () => auth.signOut() },
@@ -434,7 +449,7 @@ export default function Settings() {
       </Sheet>
       <Sheet visible={sheet === 'delete'} onClose={() => setSheet(null)} title="Delete your account?">
         <View style={{ gap: 10 }}>
-          <Text style={[type.callout, { color: c.sub }]}>Your profile, messages, posts and wins are removed for everyone. There is no undo.</Text>
+          <Text style={[type.callout, { color: c.sub }]}>Your profile, messages, posts, wins and every photo, video and file you uploaded are deleted for everyone. There is no undo. Want a copy first? Use Download my data.</Text>
           {error ? <Text style={[type.footnote, { color: c.danger }]}>{error}</Text> : null}
           <Button
             title="Yes, delete everything"

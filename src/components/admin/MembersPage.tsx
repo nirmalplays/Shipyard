@@ -2,6 +2,7 @@
 // action an operator needs: sanctions, profile fixes, roles, a direct notification, their content, rewards, networks.
 import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
+import { eraseMemberFiles } from '../../data/privacy';
 import { actionLabel, adminUserAction, adminUserDetail, sanctionLabel, type UserAction, type UserDetail } from '../../data/moderation';
 import { adminGrantBadge, adminGrantCosmetic, adminGrantPro } from '../../data/rewards';
 import { useStore } from '../../data/store';
@@ -400,11 +401,12 @@ function MemberRecord({ userId, onGone }: { userId: string; onGone: () => void }
             onPress={() =>
               ask({
                 title: `Delete ${u.name}'s account permanently?`,
-                body: 'Their profile, login, posts, comments and messages are deleted. Groups and Threads they led pass to another member. This cannot be undone. Use Ban if they may appeal.',
+                body: 'Their profile, login, posts, comments, messages and uploaded files are deleted. Groups and Threads they led pass to another member. This cannot be undone. Use Ban if they may appeal.',
                 confirm: 'Delete account',
                 danger: true,
                 needsReason: true,
                 run: async (r) => {
+                  await eraseMemberFiles(u.id);
                   await rpc('admin_delete_account', { p_user: u.id, p_reason: r });
                   showToast('Account deleted. Logged.');
                   onGone();
