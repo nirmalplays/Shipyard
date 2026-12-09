@@ -1,7 +1,11 @@
-﻿// Generates the public website: website/index.html, download.html, help.html.
-// Dark Veil/Hozeh-style site, revised after the design judge's review (2026-12-08):
-// filled primary CTAs, trust line, no light section, no repeated films, a safety section on the download page,
-// three type voices, one numbering system per page, 12px label floor.
+﻿// Generates the public website: website/index.html, download.html, help.html, support.html.
+// 2026-12-09 redesign: "Sunny Harbour Pop". Light, loud and playful for Gen Z: cream paper, chunky ink outlines, hard
+// sticker shadows, Shipyard's own cosmetic art as stickers, and a 3D toy tugboat that sails down the page.
+// Mechanics adapted from the user's prompt pack: arched card row + hand-drawn notes (Reelmark), sunny drifting sky
+// (Meadowbell), physics keychain of charms (Glaze), fact ticker that flips with scroll (Glaze/PHOSPHOR), sentence slots
+// that stickers fly into (Glaze), a pinned card pile that fans into a wheel (Tidewell), a curved shelf with a turned
+// active item and a ruler (Leon Vasari), a cursor "unmask" trail (MONS), a re-theming picker (Aero Drift), binary
+// scramble headings (PHOSPHOR), a scroll-flown 3D object (Melli) and a particle field that bursts on hover (Lilac Arbor).
 // Usage: node scripts/build-website.mjs
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -11,7 +15,7 @@ import { APP, VERSION, SUPPORT, SOCIALS, GROUPS } from './site/content.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'website');
 const SITE = 'https://shipyardapp.vercel.app';
-const V = '52'; // cache-buster for styles.css / script.js
+const V = '60'; // cache-buster for css / js
 const ANDROID_MIN = '7.0'; // React Native minSdk 24
 // From `apksigner verify --print-certs` on both builds (same certificate). Update when the signing key changes.
 const CERT_SHA256 = 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c';
@@ -23,24 +27,24 @@ const B64 = { file: 'Shipyard-64bit.apk', mb: sizeMB('Shipyard-64bit.apk') ?? 72
 const B32 = { file: 'Shipyard-32bit.apk', mb: sizeMB('Shipyard-32bit.apk') ?? 54, sha: sha('Shipyard-32bit.apk') };
 const RELEASED = fs.existsSync(apkPath(B64.file)) ? fs.statSync(apkPath(B64.file)).mtime.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 
-const svg = (d, w = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const svg = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const I = {
-  down: svg('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', 2),
-  chev: svg('<path d="M9 6l6 6-6 6"/>', 2),
-  arrow: svg('<path d="M7 17L17 7M9 7h8v8"/>', 2),
-  search: svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>', 2),
-  menu: svg('<path d="M4 8h16M4 16h16"/>', 2),
-  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>',
-  free: svg('<path d="M20 12v8H4v-8M2 7h20v5H2zM12 22V7M12 7H8a2.5 2.5 0 1 1 0-5c3 0 4 5 4 5zM12 7h4a2.5 2.5 0 1 0 0-5c-3 0-4 5-4 5z"/>'),
-  coin: svg('<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5c0-1 1-1.5 2.5-1.5s2.5.6 2.5 1.5-1 1.3-2.5 1.5-2.5.6-2.5 1.5 1 1.5 2.5 1.5 2.5-.5 2.5-1.5"/>'),
-  shield: svg('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
-  check: svg('<path d="M4 6h16M4 12h10M4 18h7"/><path d="M15 17l2 2 4-4"/>'),
-  brush: svg('<path d="M14 4l6 6-8 8H6v-6z"/><path d="M4 20h4"/>'),
-  tick: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 2.2),
+  down: svg('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', 2.4),
+  arrow: svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 2.4),
+  ext: svg('<path d="M7 17L17 7M9 7h8v8"/>', 2.4),
+  search: svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>', 2.4),
+  menu: svg('<path d="M4 8h16M4 16h16"/>', 2.4),
+  left: svg('<path d="M15 6l-6 6 6 6"/>', 2.6),
+  right: svg('<path d="M9 6l6 6-6 6"/>', 2.6),
+  tick: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 2.6),
+  send: svg('<path d="M4 12l16-8-6 16-2-7z"/>', 2.2),
+  mail: svg('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/>', 2.2),
+  chat: svg('<path d="M4 5h16v11H9l-5 4z"/>', 2.2),
+  bug: svg('<rect x="7" y="8" width="10" height="12" rx="5"/><path d="M12 8V5M9 5l1.5 2M15 5l-1.5 2M3 13h4M17 13h4M4 19l3-2M20 19l-3-2M4 8l3 2M20 8l-3 2"/>', 2),
 };
-const em = (s) => `<em>${s}</em>`; // Instrument Serif italic: rationed to 2–3 headings per page
+const st = (name, cls = '', alt = '') => `<img class="stk ${cls}" src="stk/${name}.webp" alt="${alt}" width="420" height="420" loading="lazy" decoding="async" />`;
 
-const NAV = [['Home', 'index.html', 'home'], ['Features', 'index.html#inside', ''], ['Download', 'download.html', 'download'], ['Help', 'help.html', 'help'], ['Web app', APP, '']];
+const NAV = [['Home', 'index.html', 'home'], ['Download', 'download.html', 'download'], ['Help', 'help.html', 'help'], ['Support', 'support.html', 'support'], ['Web app', APP, '']];
 const SOC_ICON = {
   Instagram: '<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="17" cy="7" r=".6" fill="currentColor"/>',
   Threads: '<path d="M16.5 11.2c-.4-2.4-2-3.7-4.4-3.7-2.6 0-4.4 1.9-4.4 4.6 0 2.9 1.8 4.9 4.6 4.9 2.3 0 4.2-1.3 4.2-3.3 0-1.7-1.4-2.7-3.6-2.7-1.6 0-2.7.8-2.7 2 0 1 .9 1.7 2.1 1.7 2 0 2.9-1.7 2.9-4.2"/>',
@@ -50,211 +54,267 @@ const SOC_ICON = {
 };
 const socIcon = (s) => `<a class="soc-i" href="${s.url}" target="_blank" rel="noopener" aria-label="${s.name}">${svg(SOC_ICON[s.name] || '<circle cx="12" cy="12" r="8"/>')}</a>`;
 
-const head = (title, desc, page) => `<!doctype html>
+const head = (title, desc, page, extraHead = '') => `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>${title}</title>
   <meta name="description" content="${desc}" />
-  <meta name="theme-color" content="#07070a" />
-  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#FFF4E4" />
+  <meta name="color-scheme" content="light" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="${title}" />
   <meta property="og:description" content="${desc}" />
-  <meta property="og:image" content="${SITE}/scenes/final.jpg" />
-  <meta property="og:image:width" content="1280" />
-  <meta property="og:image:height" content="720" />
+  <meta property="og:image" content="${SITE}/img/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="favicon.ico" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet" />
-  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=${V}" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Caveat:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=${V}" />${extraHead}
 </head>
 <body data-page="${page}">
   <a class="skip" href="#main">Skip to content</a>
   <header class="nav" id="nav">
-    <div class="nav-in">
-      <a class="brand" href="index.html" aria-label="Shipyard home"><img src="img/icon.svg" alt="" width="34" height="34" /><span>SHIPYARD</span></a>
-      <nav class="tabs" aria-label="Main">${NAV.map(([t, h, p]) => `<a href="${h}"${p && p === page ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
-      <div class="nav-r">
-        <a class="btn btn-white btn-sm" href="download.html">${I.down}Download</a>
-        <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="mnav" aria-label="Open menu">${I.menu}</button>
-      </div>
-    </div>
+    <a class="brand" href="index.html" aria-label="Shipyard home"><img src="img/icon.svg" alt="" width="36" height="36" /><span>Shipyard</span></a>
+    <nav class="tabs" aria-label="Main">${NAV.map(([t, h, p]) => `<a href="${h}"${p && p === page ? ' aria-current="page"' : ''}${h.startsWith('http') ? ' rel="noopener"' : ''}>${t}</a>`).join('')}</nav>
+    <a class="btn btn-pop btn-sm nav-dl" href="download.html">${I.down}<span>Get the app</span></a>
+    <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="mnav" aria-label="Open menu">${I.menu}</button>
   </header>
-  <div class="mnav" id="mnav" role="dialog" aria-modal="true" aria-label="Menu">
-    <button class="menu-x" id="menu-x" type="button">Close</button>
-    ${NAV.map(([t, h]) => `<a href="${h}">${t}</a>`).join('\n    ')}
-    <a class="btn btn-white" href="download.html">${I.down}Download for Android</a>
+  <div class="mnav" id="mnav" role="dialog" aria-modal="true" aria-label="Menu" hidden>
+    <button class="menu-x" id="menu-x" type="button">Close ✕</button>
+    ${NAV.map(([t, h], i) => `<a href="${h}" style="--i:${i}">${t}</a>`).join('\n    ')}
+    <a class="btn btn-pop" href="download.html">${I.down}Download for Android</a>
   </div>
   <main id="main">
 `;
 
-const foot = `  </main>
+const foot = (scripts = '') => `  </main>
   <footer class="foot">
-    <div class="foot-top">
+    <div class="foot-in">
       <div class="foot-brand">
-        <a class="brand" href="index.html"><img src="img/icon.svg" alt="" width="34" height="34" /><span>SHIPYARD</span></a>
-        <p>Jobless together. Hired together. A free app for developers and students who are still looking.</p>
+        <a class="brand brand-light" href="index.html"><img src="img/icon.svg" alt="" width="36" height="36" /><span>Shipyard</span></a>
+        <p>Jobless together. Hired together. A free app for students and developers who are still looking.</p>
         <div class="soc">${SOCIALS.map(socIcon).join('')}</div>
       </div>
-      <div class="foot-cols">
-        <nav aria-label="Product"><span class="mono">Product</span><a href="index.html#inside">Features</a><a href="download.html">Download for Android</a><a href="${APP}" rel="noopener">Web app</a><a href="index.html#film">Launch film</a></nav>
-        <nav aria-label="Help"><span class="mono">Help</span><a href="help.html">Help centre</a><a href="help.html#install">Install guide</a><a href="download.html#safety">Is it safe?</a><a href="help.html#account">Sign-in help</a></nav>
-        <nav aria-label="Legal"><span class="mono">Legal</span><a href="${APP}/terms" rel="noopener">Terms</a><a href="${APP}/privacy" rel="noopener">Privacy</a><a href="${APP}/guidelines" rel="noopener">Guidelines</a></nav>
-        <nav aria-label="Support"><span class="mono">Support</span><span class="foot-note">Email us, we reply to every message</span><a href="mailto:${SUPPORT}" class="mail">${SUPPORT}</a></nav>
-      </div>
+      <nav aria-label="Product"><b>Product</b><a href="index.html#how">How it works</a><a href="download.html">Download for Android</a><a href="${APP}" rel="noopener">Web app</a><a href="index.html#look">Customize</a></nav>
+      <nav aria-label="Help"><b>Help</b><a href="help.html">Help centre</a><a href="help.html#install">Install guide</a><a href="support.html">Ask Ducky (help bot)</a><a href="download.html#safety">Is it safe?</a></nav>
+      <nav aria-label="Legal"><b>Legal</b><a href="${APP}/terms" rel="noopener">Terms</a><a href="${APP}/privacy" rel="noopener">Privacy</a><a href="${APP}/guidelines" rel="noopener">Guidelines</a></nav>
+      <nav aria-label="Contact"><b>Contact</b><a href="mailto:${SUPPORT}" class="mail">${SUPPORT}</a><a href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener">Discord server</a></nav>
     </div>
-    <div class="foot-bar mono"><span>© <span id="yr">2026</span> Shipyard</span><span>Android app v${VERSION}</span><span>Nobody ships alone</span></div>
+    <div class="foot-word" aria-hidden="true">
+      <span>SHIPYARD</span>
+      ${st('debug_duck', 'fw fw1')}${st('latte_cat', 'fw fw2')}${st('frog_prince', 'fw fw3')}
+    </div>
+    <div class="foot-bar"><span>© <span id="yr">2026</span> Shipyard</span><span>Android app v${VERSION}</span><span>Nobody ships alone ⚓</span></div>
   </footer>
-  <script src="script.js?v=${V}" defer></script>
+  <script src="script.js?v=${V}" defer></script>${scripts}
 </body>
 </html>
 `;
 
+const trust = `<p class="trust">Free · ${B64.mb} MB · Android ${ANDROID_MIN}+ · v${VERSION} · <a href="download.html#safety">checksums published</a></p>`;
+
 // ------------------------------------------------------------------ HOME
-const LOOP = [
-  { w: 'Join', t: 'Join a Pod', p: 'You are matched into a small crew on your goals, level, stack, city and graduation year. Group chat, voice and video calls from day one.', m: 'Pods · Study Buddy' },
-  { w: 'Learn', t: 'Learn what gets asked', p: 'Forty-nine skill topics, from the basics to what interviewers dig into, plus live classes from mentors and Learning Pods.', m: '49 skill topics · live classes' },
-  { w: 'Prove', t: 'Take a Skill Check', p: 'Twenty questions in forty minutes: multiple choice, written answers and coding tasks, graded by AI against a model answer.', m: '20 questions · 40 minutes' },
-  { w: 'Practise', t: 'Run mock interviews', p: 'Call your Pod and take turns as interviewer, or book a free one-to-one mock interview with another member.', m: 'Voice and video calls' },
-  { w: 'Apply', t: 'Apply with fewer red flags', p: 'Internships and jobs with the stipend shown up front. You never pay to apply, and every listing carries a scam-risk score.', m: 'Internships · jobs · tracker' },
-  { w: 'Repeat', t: 'Show up every day', p: 'Five-minute coding games, a streak, Rep and badges keep the habit going until the offer lands.', m: 'Daily games · streaks · Rep' },
+const ARCH = [
+  { s: 'frog_prince', k: 'Pods', t: 'A crew at your level', c: 'lime' },
+  { s: 'latte_cat', k: 'Learn', t: '49 skill topics', c: 'pink' },
+  { s: 'ghost_buddy', k: 'Skill Check', t: '20 Qs · 40 min', c: 'violet' },
+  { s: 'lucky_daruma', k: 'Jobs', t: 'Stipend up front', c: 'sun' },
+  { s: 'nightcap_nap', k: 'Study Buddy', t: 'One-to-one study', c: 'sky' },
+  { s: 'phones', k: 'Clips', t: 'Swipe study tips', c: 'orange' },
+  { s: 'game_controller', k: 'Play', t: '5-minute games', c: 'mint' },
 ];
-const INSIDE = [
-  { id: 'pods', scene: 'pods', tab: 'Pods', h: 'A crew at your level.', p: 'Small groups matched on goals, level, stack, city and graduation year. Chat, call and run mock interviews together.', facts: [['Matching', 'Five profile fields decide your crew'], ['Talk', 'Group chat, voice and video calls'], ['One to one', 'Study Buddy pairs you with a single partner']] },
-  { id: 'learn', scene: 'learn', tab: 'Learn', h: 'Learn what gets asked.', p: 'Short lessons across forty-nine topics, live classes from mentors, and progress saved to your account.', facts: [['Depth', 'From the basics to interview-level detail'], ['Live', 'Classes from mentors and Learning Pods'], ['Progress', 'Carry on from any phone or the web']] },
-  { id: 'skill', scene: 'skill', tab: 'Skill Check', h: 'Prove it in forty minutes.', p: 'Twenty questions on one topic, mixing multiple choice, written answers and coding tasks.', facts: [['Grading', 'AI marks answers against a model answer'], ['Feedback', 'See exactly where you lost marks'], ['Next step', 'A low score tells you what to study']] },
-  { id: 'jobs', scene: 'jobs', tab: 'Jobs', h: 'Listings you can trust more.', p: 'Internships and jobs from companies, startups and clubs, remote, hybrid and on-site.', facts: [['Pay', 'The stipend is on the listing'], ['Cost', 'You never pay to apply'], ['Safety', 'Every listing carries a scam-risk score']] },
-  { id: 'career', scene: 'career', tab: 'Career', h: 'Run your search like a project.', p: 'Build your resume, track every application and get a second pair of eyes before you send it.', facts: [['Resume', 'Builder plus reviews from mentors and peers'], ['Tracker', 'Applications and interviews in one place'], ['Mocks', 'Book a free one-to-one with a member']] },
-  { id: 'play', scene: 'play', tab: 'Play', h: 'Five minutes a day.', p: 'Short daily coding games keep you sharp, and a streak keeps you coming back.', facts: [['Games', 'Guess the tech word, Output, Spot the Bug'], ['Habit', 'Streaks count the days you show up'], ['Rank', 'Climb the leaderboard with your Pod']] },
+const TICK1 = ['Free forever', '49 skill topics', 'Stipend on every listing', 'You never pay to apply', 'Scam-risk checks', 'Voice + video calls'];
+const TICK2 = ['20 questions · 40 minutes', 'Graded against a model answer', 'Study Buddy', 'Daily coding games', 'Original sticker art', 'Same account on the web'];
+const STEPS = [
+  { s: 'frog_prince', t: 'Join a Pod', p: 'Get matched into a small crew on your goals, level, stack, city and graduation year. Group chat and calls from day one.', c: 'lime' },
+  { s: 'latte_cat', t: 'Learn what gets asked', p: '49 skill topics, from the basics to what interviewers dig into, plus live classes from mentors.', c: 'pink' },
+  { s: 'ghost_buddy', t: 'Take a Skill Check', p: '20 questions in 40 minutes: multiple choice, written and coding. AI marks them against a model answer.', c: 'violet' },
+  { s: 'phones', t: 'Run mock interviews', p: 'Call your Pod and take turns as interviewer, or book a free one-to-one mock with another member.', c: 'sky' },
+  { s: 'lucky_daruma', t: 'Apply, minus the scams', p: 'Internships and jobs with the stipend shown up front, and every listing checked for scam warning signs.', c: 'sun' },
+  { s: 'game_controller', t: 'Show up daily', p: 'Five-minute coding games, a streak, Rep and ranks keep the habit going until the offer lands.', c: 'orange' },
 ];
-const DIFF = [
-  [I.free, 'Free to use', 'Learning, practice and applying are never behind a paywall. Cosmetics are optional.', 'money'],
-  [I.coin, 'Stipend up front', 'Internship pay is on the listing, before you spend time applying.', 'money'],
-  [I.shield, 'Scam-risk score', 'Listings are flagged for warning signs, like asking you for money.', 'safe'],
-  [I.check, 'Graded, not guessed', 'Skill Check answers are marked against a model answer, so you see where you lost marks.', ''],
-  [I.brush, 'Original art', 'Card frames, nameplates and decorations drawn for Shipyard, earned with Rep.', ''],
+const SHELF = [
+  ['Web', ['HTML and accessibility', 'CSS and layout', 'JavaScript', 'TypeScript', 'Async JavaScript', 'React', 'Next.js', 'Browser and web performance', 'Web security', 'WebSockets and real-time']],
+  ['Mobile', ['Android (Kotlin, Jetpack)', 'iOS and Swift', 'Flutter and Dart', 'React Native', 'Kotlin']],
+  ['Backend', ['Node.js', 'Building APIs (REST and GraphQL)', 'Auth and sessions (JWT, OAuth)', 'SQL and databases', 'MongoDB and NoSQL', 'Caching and Redis', 'Django', 'Spring Boot', 'PHP and Laravel']],
+  ['Languages', ['Python', 'Java', 'C', 'C++', 'C# and .NET', 'Go', 'Rust']],
+  ['Data & AI', ['Machine learning', 'Data science (pandas, NumPy)', 'LLMs and AI apps']],
+  ['CS core', ['Arrays, strings and hashing', 'Trees, graphs and DP', 'Algorithms and complexity', 'OOP and design patterns', 'Operating systems', 'Computer networks and HTTP', 'System design']],
+  ['Tools & more', ['Git and tooling', 'Linux and the shell', 'Testing', 'Docker and Kubernetes', 'CI/CD and DevOps', 'Cloud (AWS, GCP, Azure)', 'UI and UX', 'Web3 and smart contracts']],
 ];
-const STATEMENT = 'Job hunting is lonely. You study alone, apply alone and get ghosted alone. Shipyard puts you in a small crew at your level, so you keep going together until somebody says yes.';
-const trust = `<p class="trust mono">Free · ${B64.mb} MB · Android ${ANDROID_MIN}+ · v${VERSION} · <a href="download.html#safety">SHA-256 published</a></p>`;
+const CLOSET = [
+  ['debug_duck', 'Debug Duck', '#FFE27A', '#FFB648', '#1B1433'],
+  ['latte_cat', 'Latte Cat', '#FFD9E6', '#FF8FB8', '#1B1433'],
+  ['orbit_kitty', 'Orbit Kitty', '#2A1C5C', '#7A5CFF', '#FFFFFF'],
+  ['oni_mask', 'Oni Mask', '#2B0F1A', '#FF4D5E', '#FFFFFF'],
+  ['starlight_wink', 'Starlight Wink', '#E9E1FF', '#9B7BFF', '#1B1433'],
+  ['perched_crane', 'Perched Crane', '#D6F7E8', '#2FC58E', '#1B1433'],
+  ['frog_prince', 'Frog Prince', '#E2F9B8', '#7BD143', '#1B1433'],
+  ['strawberry_milk', 'Strawberry Milk', '#FFE3EC', '#FF6F9B', '#1B1433'],
+  ['astro_helmet', 'Astro Helmet', '#0F1638', '#FF8A3D', '#FFFFFF'],
+  ['game_controller', 'Game Controller', '#E6E0FF', '#6C47FF', '#1B1433'],
+  ['koi_lantern', 'Koi Lantern', '#08362F', '#FF7A3D', '#FFFFFF'],
+  ['angel_wings', 'Angel Wings', '#FFF7D6', '#F5C451', '#1B1433'],
+];
+const FAKE = { co: 'GlobalTech Careers', role: 'Remote Data Entry Intern', pay: '₹50,000 / week', bullets: ['No interview needed, start today!', 'Guaranteed placement after 2 weeks', 'Limited seats, apply in 1 hour'] };
+const FLAGS = [
+  ['Mentions a fee, deposit or payment from applicants', '“Pay ₹1,999 registration to confirm your seat”'],
+  ['Pay looks unrealistic for this role', '₹50,000 a week for data entry'],
+  ['Promises guaranteed jobs, no interview or daily earnings', '“No interview · guaranteed placement”'],
+  ['Sends applicants to Telegram, WhatsApp or a phone number', '“DM HR on Telegram @globaltech_hr”'],
+  ['Uses a shortened link', 'bit.ly/gt-apply-now'],
+];
 
-const ring = () => {
-  const n = LOOP.length, R = 150, cx = 200, cy = 200;
-  const pts = LOOP.map((s, i) => { const a = -Math.PI / 2 + (i / n) * Math.PI * 2; return { x: cx + R * Math.cos(a), y: cy + R * Math.sin(a), lx: cx + (R + 30) * Math.cos(a), ly: cy + (R + 30) * Math.sin(a), s, i }; });
-  return `<svg class="ring" viewBox="-40 0 480 400" aria-hidden="true">
-            <circle cx="200" cy="200" r="${R}" class="ring-base" />
-            <circle cx="200" cy="200" r="${R}" class="ring-arc" id="ring-arc" pathLength="100" transform="rotate(-90 200 200)" />
-            ${pts.map((p) => `<g class="node" data-i="${p.i}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5" /><text x="${p.lx.toFixed(1)}" y="${(p.ly + 4).toFixed(1)}" text-anchor="${Math.abs(p.lx - cx) < 8 ? 'middle' : p.lx > cx ? 'start' : 'end'}">${p.s.w.toUpperCase()}</text></g>`).join('\n            ')}
-          </svg>`;
-};
+const home = head('Shipyard: Jobless together. Hired together.', 'Shipyard is a free Android app for students and developers hunting for internships and jobs. Join a small crew at your level, learn 49 skill topics, prove it with Skill Checks and apply to listings checked for scams.', 'home', `
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>`) + `
+    <div class="loader" id="loader" aria-hidden="true"><div class="ld-row">${st('debug_duck', 'ld ld1')}${st('latte_cat', 'ld ld2')}${st('frog_prince', 'ld ld3')}</div><b>Shipyard</b></div>
 
-const home = head('Shipyard: jobless together, hired together', 'Shipyard is a free Android app where developers and students who are still job hunting learn, prove their skills and get hired together.', 'home') + `
-    <section class="hero">
-      <video class="film-bg" autoplay muted loop playsinline preload="auto" poster="media/bg-a.jpg"><source src="media/bg-a.mp4" type="video/mp4" /></video>
-      <div class="hero-shade" aria-hidden="true"></div>
+    <section class="hero" id="top">
+      <div class="sky" aria-hidden="true">
+        <div class="sun"><i></i></div>
+        <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div><div class="cloud c4"></div><div class="cloud c5"></div>
+        <div class="sea"><svg viewBox="0 0 1440 120" preserveAspectRatio="none"><path d="M0 60 Q 90 20 180 60 T 360 60 T 540 60 T 720 60 T 900 60 T 1080 60 T 1260 60 T 1440 60 V120 H0z"/></svg></div>
+      </div>
+      <canvas class="keys" id="keys" aria-hidden="true"></canvas>
       <div class="hero-in">
-        <div class="hero-l">
-          <span class="mono kick"><i class="dot"></i>Free Android app</span>
-          <h1><span class="ln"><span>Jobless together.</span></span><span class="ln"><span>Hired ${em('together.')}</span></span></h1>
-          <p class="lead">For students chasing a first internship and developers switching jobs. Join a small crew at your level, learn what interviews ask, prove it, and apply to honest listings.</p>
-          <div class="cta"><a class="btn btn-white" id="dl-main" href="download.html">${I.down}Download for Android</a><a class="btn btn-ghost" href="${APP}" rel="noopener">Use on the web</a></div>
-          ${trust}
+        <span class="badge"><i></i>Free Android app · for students &amp; devs</span>
+        <h1 class="h-hero"><span class="ln">Jobless <mark class="hl hl-pink">together.</mark></span><span class="ln">Hired <mark class="hl hl-lime">together.</mark></span></h1>
+        <p class="sub">Stop job hunting alone. Join a small crew at your level, learn what interviews actually ask, prove it, and apply to listings checked for scams.</p>
+        <div class="cta">
+          <a class="btn btn-pop btn-lg" id="dl-main" href="downloads/${B64.file}" download>${I.down}Download for Android</a>
+          <a class="btn btn-white btn-lg" href="${APP}" rel="noopener">Use on the web ${I.ext}</a>
         </div>
-        <aside class="hero-r" aria-label="Get started">
-          <div class="stat"><b data-count="49">49</b><p>skill topics, from the basics to what interviewers dig into</p></div>
-          <div class="stat list"><span class="mono">Start here</span>
-            <a href="download.html"><span><b>Download the app</b><small>Choose 64-bit or 32-bit</small></span>${I.chev}</a>
-            <a href="help.html#install"><span><b>Install guide</b><small>One minute, three steps</small></span>${I.chev}</a>
-          </div>
-        </aside>
+        ${trust}
+        <span class="note n1" aria-hidden="true">no paywall,<br/>promise<svg viewBox="0 0 80 60"><path d="M6 6 C 30 10, 52 22, 66 48 M66 48 l-12 -4 M66 48 l2 -12"/></svg></span>
+        <span class="note n2" aria-hidden="true">drag the charms!<svg viewBox="0 0 80 60"><path d="M10 52 C 30 44, 52 30, 66 8 M66 8 l1 13 M66 8 l-12 5"/></svg></span>
       </div>
+      <div class="arch" id="arch" aria-label="What is inside Shipyard">
+        ${ARCH.map((a, i) => `<a class="acard c-${a.c}" href="#how" style="--i:${i}"><span class="ak">${a.k}</span>${st(a.s, '', '')}<b>${a.t}</b></a>`).join('\n        ')}
+      </div>
+      <div class="boat-at" data-boat="hero" aria-hidden="true"></div>
     </section>
 
-    <section class="statement-s">
-      <span class="mono label">The problem</span>
-      <p class="statement" id="statement">${STATEMENT.split(' ').map((w) => `<span>${w}</span>`).join(' ')}</p>
+    <section class="ticker" aria-label="Shipyard in short">
+      <div class="strip s1"><div class="track">${[...TICK1, ...TICK1, ...TICK1].map((t) => `<span>${t}</span><i>✦</i>`).join('')}</div></div>
+      <div class="strip s2"><div class="track">${[...TICK2, ...TICK2, ...TICK2].map((t) => `<span>${t}</span><i>★</i>`).join('')}</div></div>
     </section>
 
-    <section class="try" id="film">
-      <div class="try-l">
-        <span class="mono label">Launch film</span>
-        <h2>A day in Shipyard, in 37 seconds.</h2>
-        <p>Pods, lessons, Skill Checks, listings and the daily games, exactly as they look on your phone.</p>
-      </div>
-      <div class="try-card">
-        <div class="tc-video" id="film-box">
-          <video id="film-v" preload="none" playsinline><source src="img/launch.mp4" type="video/mp4" /></video>
-          <button class="film-play" id="film-play" type="button" aria-label="Play the launch film"><span class="fp-btn">${I.play}</span><span class="fp-t"><b>Watch the launch film</b><small class="mono">37 s · sound on</small></span></button>
+    <section class="say" id="say">
+      <div class="say-in">
+        <span class="kick" data-scr>The problem</span>
+        <p class="say-text">Job hunting alone is <span class="slot" data-k="0"></span> lonely. You study alone, apply alone and get ghosted alone. Shipyard puts you in a <span class="slot" data-k="1"></span> crew at your level, so you <span class="slot" data-k="2"></span> learn, <span class="slot" data-k="3"></span> prove it and get <span class="slot" data-k="4"></span> hired, together.</p>
+        <div class="tray" id="tray" aria-hidden="true">
+          ${['ghost_buddy', 'frog_prince', 'latte_cat', 'astro_helmet', 'lucky_daruma'].map((s, i) => `<div class="tile" data-k="${i}"><span>0${i + 1}</span>${st(s, 'fly')}</div>`).join('')}
         </div>
       </div>
+      <div class="boat-at" data-boat="say" aria-hidden="true"></div>
     </section>
 
-    <section class="loop" id="how">
-      <div class="loop-in">
-        <div class="loop-grid">
-          <div>
-            <span class="mono label">How it works</span>
-            <h2>Nobody ships alone. Here is the loop.</h2>
-            <ol class="steps-l">
-              ${LOOP.map((s, i) => `<li class="step" data-i="${i}" data-w="${s.w}"><span class="n">0${i + 1}</span><div><h3>${s.t}</h3><p>${s.p}</p><span class="mono">${s.m}</span></div></li>`).join('\n              ')}
-            </ol>
-          </div>
-          <div class="loop-card-wrap">
-            <div class="loop-card">
-              <div class="lc-top mono"><span>The loop</span><span id="lc-n">1 of 6</span></div>
-              ${ring()}
-              <div class="lc-word" id="lc-word">Join</div>
-              <div class="lc-bot mono" id="lc-next">Next: Learn</div>
-            </div>
-          </div>
+    <section class="fan" id="how">
+      <div class="fan-pin">
+        <div class="fan-head">
+          <span class="kick" data-scr>How it works</span>
+          <h2>From jobless to hired,<br/>in <mark class="hl hl-sun">six moves.</mark></h2>
+        </div>
+        <div class="deck" id="deck">
+          ${STEPS.map((s, i) => `<article class="fcard c-${s.c}" style="--i:${i}"><span class="fn">0${i + 1}</span>${st(s.s)}<h3>${s.t}</h3><p>${s.p}</p></article>`).join('\n          ')}
         </div>
       </div>
     </section>
 
-    <section class="inside" id="inside">
-      <span class="mono label">What's inside</span>
-      <h2>Pick a part of the app.</h2>
-      <div class="seg" role="tablist" aria-label="App sections">${INSIDE.map((s, i) => `<button type="button" role="tab" data-t="${s.id}" aria-selected="${i === 0}"${i === 0 ? ' class="on"' : ''}>${s.tab}</button>`).join('')}</div>
-      ${INSIDE.map((s, i) => `<div class="panel${i === 0 ? ' on' : ''}" data-p="${s.id}" role="tabpanel"${i === 0 ? '' : ' hidden'}>
-        <img src="scenes/${s.scene}.jpg" alt="" loading="lazy" decoding="async" width="1280" height="720" />
-        <div class="panel-in">
-          <div class="panel-top"><span class="mono">${s.tab}</span><h3>${s.h}</h3><p>${s.p}</p></div>
-          <ul class="facts-row">${s.facts.map(([k, t]) => `<li><span class="mono">${k}</span><b>${t}</b></li>`).join('')}</ul>
+    <section class="shelf" id="topics">
+      <div class="shelf-head">
+        <span class="kick" data-scr>Learn</span>
+        <h2>49 topics on the shelf.<br/><mark class="hl hl-pink">Pull one out.</mark></h2>
+        <p class="sub">From the basics to the stuff interviewers dig into. Spin the shelf, or tap a book.</p>
+      </div>
+      <div class="shelf-stage" id="shelf" tabindex="0" aria-label="Skill topics shelf. Use the arrow keys to browse." data-topics='${JSON.stringify(SHELF.flatMap(([cat, ts], ci) => ts.map((t) => [t, cat, ci])))}'>
+        <div class="books" id="books"></div>
+        <button class="sh-btn sh-l" type="button" id="sh-prev" aria-label="Previous topic">${I.left}</button>
+        <button class="sh-btn sh-r" type="button" id="sh-next" aria-label="Next topic">${I.right}</button>
+      </div>
+      <div class="ruler" id="ruler">${SHELF.map(([cat, ts], ci) => `<button type="button" data-ci="${ci}" style="flex:${Math.max(ts.length, 7)}">${cat} <small>${ts.length}</small></button>`).join('')}<i class="ruler-dot" id="ruler-dot"></i></div>
+      <p class="shelf-live" id="shelf-live" aria-live="polite"></p>
+    </section>
+
+    <section class="unmask" id="safe">
+      <div class="um-copy">
+        <span class="kick" data-scr>Jobs &amp; internships</span>
+        <h2>Some listings are <mark class="hl hl-sun">too good</mark> to be true.</h2>
+        <p class="sub">Every listing on Shipyard is checked for scam warning signs before it reaches you. Flagged posts wait for a moderator. <b>Rub the listing</b> to see what the check sees.</p>
+        <ul class="um-list">
+          <li><b>₹</b>The stipend is on the listing, before you apply.</li>
+          <li><b>0</b>You never pay to apply. Ever.</li>
+          <li><b>!</b>Several reports hide a post until it is reviewed.</li>
+        </ul>
+      </div>
+      <div class="um-stage" id="um" aria-label="Example of a scam listing with its warning signs">
+        <div class="um-card um-fake">
+          <div class="um-top"><span class="um-logo">GT</span><div><b>${FAKE.co}</b><small>Remote · posted 2h ago</small></div><span class="um-hot">🔥 HOT</span></div>
+          <h3>${FAKE.role}</h3>
+          <p class="um-pay">${FAKE.pay}</p>
+          <ul>${FAKE.bullets.map((b) => `<li>✨ ${b}</li>`).join('')}</ul>
+          <span class="um-apply">Apply now →</span>
+          <span class="um-hint" aria-hidden="true">rub me ✦</span>
         </div>
-      </div>`).join('\n      ')}
+        <div class="um-card um-xray" id="um-x" aria-hidden="true">
+          <div class="um-risk">SCAM RISK · HIGH</div>
+          <ol>${FLAGS.map(([f, ev]) => `<li><b>${f}</b><span>${ev}</span></li>`).join('')}</ol>
+        </div>
+      </div>
+      <div class="boat-at" data-boat="safe" aria-hidden="true"></div>
     </section>
 
-    <section class="diff">
-      <span class="mono label">Different by design</span>
-      <h2>Built to be fair to the people still looking.</h2>
-      <div class="diff-grid">${DIFF.map(([ic, t, p, tone], i) => `<div class="dc reveal${tone ? ' ' + tone : ''}" style="--d:${i * 60}ms"><span class="ic">${ic}</span><h3>${t}</h3><p>${p}</p></div>`).join('')}</div>
+    <section class="closet" id="look" style="--b1:${CLOSET[0][2]};--b2:${CLOSET[0][3]};--fg:${CLOSET[0][4]}">
+      <div class="cl-name" id="cl-name" aria-hidden="true">${CLOSET[0][1]}</div>
+      <div class="cl-top">
+        <span class="kick kick-ink" data-scr>Customize</span>
+        <h2>Make your profile<br/>look like <mark class="hl hl-white">you.</mark></h2>
+      </div>
+      <div class="cl-hud">
+        <span class="hex">✦</span>
+        <div><small>Avatar decoration</small><b id="cl-title">${CLOSET[0][1]}</b></div>
+        <span class="rank">ORIGINAL ART</span>
+      </div>
+      <div class="cl-stage">
+        <button class="cl-btn" id="cl-prev" type="button" aria-label="Previous item">${I.left}</button>
+        <div class="cl-av" id="cl-av"><div class="you">YOU</div><img id="cl-img" src="stk/${CLOSET[0][0]}.webp" alt="${CLOSET[0][1]} avatar decoration" width="420" height="420" /></div>
+        <button class="cl-btn" id="cl-next" type="button" aria-label="Next item">${I.right}</button>
+      </div>
+      <div class="cl-bar"><i id="cl-prog"></i></div>
+      <div class="cl-row" id="cl-row" role="listbox" aria-label="Decorations">
+        ${CLOSET.map(([k, n, b1, b2, fg], i) => `<button type="button" role="option" aria-selected="${i === 0}" data-i="${i}" data-k="${k}" data-n="${n}" data-b1="${b1}" data-b2="${b2}" data-fg="${fg}"><img src="stk/${k}.webp" alt="${n}" width="420" height="420" loading="lazy" /></button>`).join('')}
+      </div>
+      <p class="cl-foot"><kbd>←</kbd><kbd>→</kbd> to browse · cosmetic only, they never change what you can learn or apply for</p>
     </section>
 
-    <section class="closer">
-      <img class="closer-bg" src="scenes/final.jpg" alt="" loading="lazy" decoding="async" width="1280" height="720" />
-      <div class="closer-shade" aria-hidden="true"></div>
-      <div class="closer-in">
-        <span class="mono label">Built for people still looking</span>
-        <h2>Ready to ship ${em('together?')}</h2>
-        <p>Free on Android ${ANDROID_MIN} and newer. About a minute to install, or open it in your browser.</p>
-        <div class="cta"><a class="btn btn-white" href="download.html">${I.down}Download for Android</a><a class="btn btn-ghost" href="${APP}" rel="noopener">Use on the web</a></div>
+    <section class="finale" id="get">
+      <video class="fin-bg" id="fin-v" muted loop playsinline preload="none" poster="media/meadow.webp" aria-hidden="true"><source src="media/meadow.mp4" type="video/mp4" /></video>
+      <canvas id="burst" aria-hidden="true"></canvas>
+      <div class="fin-in">
+        <span class="kick" data-scr>Ready?</span>
+        <h2>Nobody ships alone.</h2>
+        <p class="sub">Install in about a minute. Free, no card, no catch.</p>
+        <div class="cta"><a class="btn btn-pop btn-xl" id="fin-dl" href="downloads/${B64.file}" download>${I.down}Download for Android</a><a class="btn btn-white btn-lg" href="${APP}" rel="noopener">Use on the web ${I.ext}</a></div>
         ${trust}
       </div>
+      <div class="boat-at" data-boat="fin" aria-hidden="true"></div>
     </section>
-` + foot;
+    <canvas class="boat3d" id="boat3d" aria-hidden="true"></canvas>
+` + foot(`\n  <script type="module" src="home.js?v=${V}"></script>`);
 
 // ------------------------------------------------------------------ DOWNLOAD
-const shaBlock = (b) => `<div class="sha"><span class="mono">APK SHA-256</span><div class="sha-row"><code>${b.sha || 'Published with each release'}</code>${b.sha ? `<button class="copy" type="button" data-copy="${b.sha}">Copy</button>` : ''}</div></div>`;
+const shaBlock = (b) => `<div class="sha"><small>APK SHA-256</small><div class="sha-row"><code>${b.sha || 'Published with each release'}</code>${b.sha ? `<button class="copy" type="button" data-copy="${b.sha}">Copy</button>` : ''}</div></div>`;
 const PERMS = [
   ['Camera', 'Video calls with your Pod, and taking a profile photo if you choose to'],
   ['Microphone', 'Voice and video calls, including mock interviews'],
-  ['Notifications', 'Messages from your Pod, call invites and reminders. You can turn them off'],
+  ['Notifications', 'Messages from your Pod, call invites, Study Buddy requests and reminders. You can turn them off'],
   ['Bluetooth', 'Using a Bluetooth headset during a call'],
   ['Audio settings', 'Switching call audio between speaker and earpiece'],
   ['Run in background', 'Keeping a call connected when the screen turns off'],
@@ -262,65 +322,61 @@ const PERMS = [
   ['Internet and network state', 'Signing in, loading content, and noticing when you are offline'],
   ['Vibration and wake lock', 'Notification buzz, and keeping the phone awake during a call'],
 ];
-
-const download = head('Download Shipyard for Android', 'Download the Shipyard Android app (APK): choose the 64-bit or 32-bit build, follow the install steps and check the file is genuine.', 'download') + `
-    <section class="ptop">
-      <img class="ptop-bg" src="scenes/dock.jpg" alt="" width="1280" height="720" />
-      <div class="hero-shade" aria-hidden="true"></div>
+const phone = (inner) => `<div class="mphone" aria-hidden="true"><div class="mph-in">${inner}</div></div>`;
+const download = head('Download Shipyard for Android', 'Download the free Shipyard Android app (APK): pick the 64-bit or 32-bit build, follow the three install steps and check the file is genuine.', 'download') + `
+    <section class="ptop dl-top">
+      <div class="sky sky-soft" aria-hidden="true"><div class="cloud c1"></div><div class="cloud c3"></div><div class="cloud c5"></div></div>
       <div class="ptop-in dl-grid">
         <div>
-          <span class="mono kick"><i class="dot"></i>Download</span>
-          <h1>Shipyard<br />${em('for Android.')}</h1>
-          <p class="lead">Free, and no account needed to install. Download the file, open it, allow your browser to install apps once, and you are in. About a minute, start to finish.</p>
-          <div class="cta"><a class="btn btn-white" id="dl-main" href="downloads/${B64.file}" download>${I.down}Download for Android</a><a class="btn btn-ghost" href="#install">Install steps</a></div>
-          <p class="trust mono" id="dl-meta" data-32="v${VERSION} · 32-bit · ${B32.mb} MB · Android ${ANDROID_MIN}+ · Released ${RELEASED}">v${VERSION} · 64-bit · ${B64.mb} MB · Android ${ANDROID_MIN}+ · Released ${RELEASED}</p>
+          <span class="badge"><i></i>Download · v${VERSION}</span>
+          <h1 class="h-page">Shipyard for <mark class="hl hl-lime">Android.</mark></h1>
+          <p class="sub">Free, and no account needed to install. Download the file, open it, allow your browser to install apps once, done. About a minute.</p>
+          <div class="cta"><a class="btn btn-pop btn-lg" id="dl-main" href="downloads/${B64.file}" download>${I.down}Download for Android</a><a class="btn btn-white btn-lg" href="#install">How to install</a></div>
+          <p class="trust" id="dl-meta" data-32="v${VERSION} · 32-bit · ${B32.mb} MB · Android ${ANDROID_MIN}+ · Released ${RELEASED}">v${VERSION} · 64-bit · ${B64.mb} MB · Android ${ANDROID_MIN}+ · Released ${RELEASED}</p>
         </div>
-        <div class="card appc">
-          <div class="app-top"><img src="img/icon.svg" alt="Shipyard app icon" width="64" height="64" /><div><b>Shipyard</b><small class="mono">v${VERSION} · Android ${ANDROID_MIN}+</small></div></div>
-          <div class="facts"><div><b class="money">Free</b><small>No charge</small></div><div><b>${B64.mb} MB</b><small>64-bit build</small></div><div><b>APK</b><small>Direct install</small></div></div>
-          <ul class="ticks">
-            <li>${I.tick}SHA-256 checksum published for both builds</li>
-            <li>${I.tick}Every permission explained below</li>
-            <li>${I.tick}Same account as the web app</li>
-          </ul>
-          <p class="alt">No Android phone? <a href="${APP}" rel="noopener">Use Shipyard in your browser ${I.arrow}</a></p>
+        <div class="appc">
+          ${st('debug_duck', 'appc-stk')}
+          <div class="app-top"><img src="img/icon.svg" alt="Shipyard app icon" width="72" height="72" /><div><b>Shipyard</b><small>Jobless together. Hired together.</small></div></div>
+          <div class="facts"><div><b>Free</b><small>forever</small></div><div><b>${B64.mb} MB</b><small>64-bit</small></div><div><b>${ANDROID_MIN}+</b><small>Android</small></div></div>
+          <ul class="ticks"><li>${I.tick}SHA-256 checksum for both builds</li><li>${I.tick}Every permission explained</li><li>${I.tick}Same account as the web app</li></ul>
+          <p class="alt">No Android phone? <a href="${APP}" rel="noopener">Use Shipyard in your browser ${I.ext}</a></p>
         </div>
       </div>
     </section>
 
     <section class="blk" id="builds">
-      <span class="mono label">Choose your build</span>
-      <h2>Two builds, one app.</h2>
-      <p class="sub">Same app, same account. Pick the one that matches your phone's processor. If you are not sure, choose 64-bit.</p>
+      <span class="kick" data-scr>Choose your build</span>
+      <h2>Two builds. Same app.</h2>
+      <p class="sub">Pick the one that matches your phone's processor. Not sure? Go 64-bit, it fits almost every phone from the last several years.</p>
       <div class="builds">
-        <div class="card build rec" id="b64"><span class="tag mono">Recommended · most phones</span><h3>64-bit</h3><p>For almost every Android phone made in the last several years.</p><a class="btn btn-white" href="downloads/${B64.file}" download>${I.down}Download 64-bit · ${B64.mb} MB</a>${shaBlock(B64)}</div>
-        <div class="card build" id="b32"><span class="tag mono">Older phones</span><h3>32-bit</h3><p>For older or budget phones. Use this if the 64-bit file says it will not install.</p><a class="btn btn-ghost" href="downloads/${B32.file}" download>${I.down}Download 32-bit · ${B32.mb} MB</a>${shaBlock(B32)}</div>
+        <div class="build rec c-lime" id="b64"><span class="tag">⭐ Recommended</span><h3>64-bit</h3><p>For almost every Android phone made in the last several years.</p><a class="btn btn-pop" href="downloads/${B64.file}" download>${I.down}Download 64-bit · ${B64.mb} MB</a>${shaBlock(B64)}</div>
+        <div class="build c-sky" id="b32"><span class="tag">Older phones</span><h3>32-bit</h3><p>For older or budget phones. Use this if the 64-bit file says it will not install.</p><a class="btn btn-white" href="downloads/${B32.file}" download>${I.down}Download 32-bit · ${B32.mb} MB</a>${shaBlock(B32)}</div>
       </div>
     </section>
 
     <section class="blk" id="install">
-      <span class="mono label">Install</span>
-      <h2>Three steps, one minute.</h2>
-      <p class="sub">Wording differs a little between phone brands, but the steps are the same.</p>
+      <span class="kick" data-scr>Install</span>
+      <h2>Three taps. <mark class="hl hl-pink">One minute.</mark></h2>
+      <p class="sub">The wording changes a little between phone brands, but the steps are always the same.</p>
       <ol class="isteps">
-        <li class="card"><span class="n">01</span><h3>Download the file</h3><p>Tap <b>Download for Android</b>. Your browser may warn that this type of file can harm your device; it says this for every app installed outside Google Play. Tap <b>Download anyway</b>.</p></li>
-        <li class="card"><span class="n">02</span><h3>Allow your browser</h3><p>Open the downloaded file. Android asks whether your browser may install apps: tap <b>Settings</b>, switch on <b>Allow from this source</b>, then go back.</p></li>
-        <li class="card"><span class="n">03</span><h3>Install and open</h3><p>Tap <b>Install</b>, then <b>Open</b>. Sign in with Google or email and join your first Pod. You can switch the permission off again afterwards.</p></li>
+        <li class="istep c-sun"><span class="n">1</span>${phone('<div class="dlg"><b>Download file?</b><p>This type of file can harm your device.</p><div class="dlg-b"><span>Cancel</span><span class="on">Download anyway</span></div></div>')}<h3>Download the file</h3><p>Tap <b>Download for Android</b>. Browsers warn about <i>every</i> app from outside Google Play, so tap <b>Download anyway</b>.</p></li>
+        <li class="istep c-pink"><span class="n">2</span>${phone('<div class="set"><small>Install unknown apps</small><b>Chrome</b><div class="tg"><span>Allow from this source</span><i class="sw"></i></div></div>')}<h3>Allow your browser</h3><p>Open the file. Android asks if your browser may install apps: tap <b>Settings</b>, switch on <b>Allow from this source</b>, go back.</p></li>
+        <li class="istep c-lime"><span class="n">3</span>${phone('<div class="dlg ins"><img src="img/icon.svg" alt="" width="44" height="44"/><b>Shipyard</b><p>Do you want to install this app?</p><div class="dlg-b"><span>Cancel</span><span class="on">Install</span></div></div>')}<h3>Install and open</h3><p>Tap <b>Install</b>, then <b>Open</b>. Sign in with Google or email and join your first Pod. You can switch the permission off again after.</p></li>
       </ol>
-      <p class="alt">Stuck? See <a href="help.html#install">install troubleshooting ${I.arrow}</a></p>
+      <p class="alt">Stuck? <a href="help.html#install">Install troubleshooting ${I.arrow}</a> or <a href="support.html">ask Ducky, our help bot ${I.arrow}</a></p>
     </section>
 
     <section class="blk" id="safety">
-      <span class="mono label">Safety</span>
+      <span class="kick" data-scr>Safety</span>
       <h2>Is it safe to install?</h2>
-      <p class="sub">Here is everything you can check before you tap Install.</p>
+      <p class="sub">Everything you can check before you tap Install.</p>
       <div class="two">
-        <div class="safe-l">
-          <div class="qcard"><h3>Why isn't it on Google Play?</h3><p>Shipyard is not on Google Play yet, so you install it straight from this site. That is why Android asks you to allow your browser to install apps.</p></div>
-          <div class="qcard"><h3>How do I know the file is ours?</h3><p>Compare the SHA-256 checksum of the file you downloaded with the one shown for your build. A free checksum app on your phone can compute it. If they match, the file is exactly the one we published.</p></div>
-          <div class="qcard"><h3>What happens to my data?</h3><p>Your account and progress are stored so the app works across devices. We do not sell personal data. <a href="${APP}/privacy" rel="noopener">Read the Privacy Policy ${I.arrow}</a></p></div>
+        <div class="qcards">
+          <div class="qcard c-sun"><h3>Why isn't it on Google Play?</h3><p>Shipyard is not on Google Play yet, so you install it straight from this site. That is why Android asks you to allow your browser to install apps.</p></div>
+          <div class="qcard c-mint"><h3>How do I know the file is ours?</h3><p>Compare the SHA-256 checksum of the file you downloaded with the one shown for your build. A free checksum app can compute it. If they match, it is exactly the file we published.</p></div>
+          <div class="qcard c-pink"><h3>What happens to my data?</h3><p>Your account and progress are stored so the app works across devices. We do not sell personal data. <a href="${APP}/privacy" rel="noopener">Read the Privacy Policy ${I.ext}</a></p></div>
         </div>
-        <div>
+        <div class="specs">
           <table class="spec">
             <tr><th>Released</th><td>${RELEASED} · v${VERSION}</td></tr>
             <tr><th>64-bit SHA-256</th><td><code>${B64.sha}</code></td></tr>
@@ -336,46 +392,97 @@ const download = head('Download Shipyard for Android', 'Download the Shipyard An
     </section>
 
     <section class="blk two" id="requirements">
-      <div><span class="mono label">Requirements</span><h2>What you need.</h2>
-        <table class="spec">
+      <div class="req c-violet"><span class="kick kick-light">Requirements</span><h2>What you need.</h2>
+        <table class="spec spec-light">
           <tr><th>Android</th><td>${ANDROID_MIN} or newer</td></tr>
           <tr><th>Free space</th><td>About 150 MB while installing</td></tr>
           <tr><th>Internet</th><td>Needed for sign-in, Pods, calls and Clips</td></tr>
           <tr><th>Account</th><td>Free, created in the app (Google or email)</td></tr>
         </table></div>
-      <div><span class="mono label">After installing</span><h2>Good to know.</h2>
+      <div class="req c-cream"><span class="kick">After installing</span><h2>Good to know.</h2>
         <ul class="notes">
           <li>The app updates itself when new content is ready, so you normally download the file only once.</li>
           <li>Your account and progress live in the cloud: reinstalling or changing phones does not lose them.</li>
-          <li>Questions? Email support at <a href="mailto:${SUPPORT}">${SUPPORT}</a>.</li>
+          <li>Questions? <a href="support.html">Ask Ducky</a> or email <a href="mailto:${SUPPORT}">${SUPPORT}</a>.</li>
         </ul></div>
     </section>
-` + foot;
+` + foot();
 
 // ------------------------------------------------------------------ HELP
-const qa = (cat, q, a) => `<details class="qa" data-cat="${cat}"><summary>${q}<i aria-hidden="true"></i></summary><div class="ans">${a}</div></details>`;
-const help = head('Help centre | Shipyard', 'Install guide, account help and detailed answers about Pods, Skill Checks, listings, safety and troubleshooting for the Shipyard app.', 'help') + `
-    <section class="ptop ptop-s">
-      <div class="hero-shade" aria-hidden="true"></div>
+const GROUP_STK = { start: ['frog_prince', 'lime'], install: ['phones', 'sky'], account: ['chrome_heart', 'pink'], features: ['game_controller', 'violet'], safety: ['perched_crane', 'mint'], trouble: ['debug_duck', 'sun'], contact: ['latte_cat', 'orange'] };
+const qa = (cat, q, a) => `<details class="qa" data-cat="${cat}"><summary><span>${q}</span><i aria-hidden="true"></i></summary><div class="ans">${a}</div></details>`;
+const help = head('Help centre | Shipyard', 'Detailed answers about installing Shipyard, signing in, Pods, Study Buddy, Skill Checks, Rep, scam-risk checks, safety and troubleshooting.', 'help') + `
+    <section class="ptop help-top">
+      <div class="sky sky-soft" aria-hidden="true"><div class="cloud c2"></div><div class="cloud c4"></div></div>
       <div class="ptop-in">
-        <span class="mono kick"><i class="dot"></i>Help centre</span>
-        <h1>How can we ${em('help?')}</h1>
-        <p class="lead">Plain, detailed answers about installing, signing in and every part of Shipyard. Search, or pick a topic.</p>
-        <label class="search">${I.search}<span class="sr">Search help</span><input id="q" type="search" placeholder="Search: install, Skill Check, password…" autocomplete="off" /></label>
-        <div class="seg cats" role="group" aria-label="Topics"><button class="cat on" type="button" data-cat="all">All topics</button>${GROUPS.map(([id, t]) => `<button class="cat" type="button" data-cat="${id}">${t}</button>`).join('')}</div>
+        <span class="badge"><i></i>Help centre · ${GROUPS.reduce((n, g) => n + g[3].length, 0)} answers</span>
+        <h1 class="h-page">How can we <mark class="hl hl-sun">help?</mark></h1>
+        <p class="sub">Real, detailed answers about installing, signing in and every part of Shipyard. Search, pick a topic, or <a href="support.html">ask Ducky</a>.</p>
+        <label class="search">${I.search}<span class="sr">Search help</span><input id="q" type="search" placeholder="Try: install, Study Buddy, password, Rep…" autocomplete="off" /></label>
       </div>
     </section>
-    <section class="blk help-blk">
-      ${GROUPS.map(([id, t, dsc, items]) => `<div class="group" id="${id}"><h2>${t}</h2><p>${dsc}</p>${items.map(([q, a]) => qa(id, q, a)).join('')}</div>`).join('\n      ')}
-      <p class="empty" id="empty" hidden>Nothing matched that search. Try fewer words, or <a href="mailto:${SUPPORT}">email us</a> and we will answer personally.</p>
+    <section class="help-grid">
+      <aside class="help-side" aria-label="Help topics">
+        <button class="cat on" type="button" data-cat="all">✦ All topics</button>
+        ${GROUPS.map(([id, t, , items]) => `<button class="cat" type="button" data-cat="${id}"><img src="stk/${GROUP_STK[id][0]}.webp" alt="" width="420" height="420" />${t}<small>${items.length}</small></button>`).join('\n        ')}
+        <a class="side-bot" href="support.html">${st('debug_duck')}<b>Can't find it?</b><span>Ask Ducky, our help bot ${I.arrow}</span></a>
+      </aside>
+      <div class="help-main">
+        ${GROUPS.map(([id, t, dsc, items]) => `<div class="group c-${GROUP_STK[id][1]}" id="${id}"><div class="g-head">${st(GROUP_STK[id][0])}<div><h2>${t}</h2><p>${dsc}</p></div></div>${items.map(([q, a]) => qa(id, q, a)).join('')}</div>`).join('\n        ')}
+        <p class="empty" id="empty" hidden>Nothing matched that search. Try fewer words, <a href="support.html">ask Ducky</a>, or <a href="mailto:${SUPPORT}">email us</a> and we will answer personally.</p>
+      </div>
     </section>
-    <section class="final">
-      <h2>Still stuck?</h2>
-      <p>Email support at <a href="mailto:${SUPPORT}">${SUPPORT}</a>. We read every message.</p>
+` + foot();
+
+// ------------------------------------------------------------------ SUPPORT
+const SUGGEST = ['How do I install the APK?', 'Google sign-in keeps failing', 'How does Study Buddy work?', 'Which build do I need, 64 or 32-bit?', 'How are Skill Checks graded?', 'A listing asked me for money'];
+const support = head('Support | Shipyard', 'Get help with Shipyard: chat with Ducky, our help bot, or email the team. Install, sign-in, Pods, Study Buddy and more.', 'support') + `
+    <section class="sup">
+      <div class="sky sky-soft" aria-hidden="true"><div class="cloud c1"></div><div class="cloud c4"></div></div>
+      <div class="sup-in">
+        <div class="sup-l">
+          <span class="badge"><i></i>Support · we reply to every message</span>
+          <h1 class="h-page">Ask <mark class="hl hl-sun">Ducky.</mark></h1>
+          <p class="sub">Ducky is Shipyard's help bot. Ask anything about installing, signing in, Pods, Study Buddy, Skill Checks or staying safe. Rubber-duck debugging, but for your job hunt.</p>
+          ${st('debug_duck', 'duck-big')}
+          <div class="sup-cards">
+            <a class="scard c-pink" href="mailto:${SUPPORT}">${I.mail}<b>Email a human</b><span>${SUPPORT}</span></a>
+            <a class="scard c-violet" href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener">${I.chat}<b>Discord</b><span>Chat with members and the team</span></a>
+            <a class="scard c-lime" href="help.html">${I.search}<b>Help centre</b><span>${GROUPS.reduce((n, g) => n + g[3].length, 0)} detailed answers</span></a>
+            <a class="scard c-sun" href="mailto:${SUPPORT}?subject=Bug%20report&body=Phone%20model%3A%0AAndroid%20version%3A%0AApp%20version%3A%20${VERSION}%0AWhat%20I%20tapped%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%3A">${I.bug}<b>Report a bug</b><span>Opens a ready-made email</span></a>
+          </div>
+        </div>
+        <div class="chat" id="chat">
+          <div class="chat-top"><img src="stk/debug_duck.webp" alt="" width="420" height="420" /><div><b>Ducky</b><small><i></i>Shipyard help bot · usually instant</small></div><button type="button" id="chat-reset" class="chat-reset">New chat</button></div>
+          <div class="chat-log" id="chat-log" aria-live="polite">
+            <div class="msg bot"><p>Quack! I'm Ducky 🦆 I know Shipyard inside out. What can I help you with?</p></div>
+          </div>
+          <div class="chips" id="chips">${SUGGEST.map((s) => `<button type="button">${s}</button>`).join('')}</div>
+          <form class="chat-in" id="chat-form"><label class="sr" for="chat-q">Your question</label><input id="chat-q" maxlength="500" placeholder="Type your question…" autocomplete="off" /><button type="submit" aria-label="Send">${I.send}</button></form>
+          <p class="chat-note">Ducky is an AI and can make mistakes. For account problems, <a href="mailto:${SUPPORT}">email a human</a>. Don't share passwords or codes here.</p>
+        </div>
+      </div>
     </section>
-` + foot;
+` + foot(`\n  <script src="support.js?v=${V}" defer></script>`);
+
+// The help bot's knowledge: every Help answer as plain text, plus core facts. Read by api/chat.js.
+const strip = (h) => h.replace(/<li>/g, '\n- ').replace(/<[^>]+>/g, '').replace(/&ldquo;|&rdquo;/g, '"').replace(/&rsquo;/g, "'").replace(/&amp;/g, '&').replace(/\n\s*\n/g, '\n').trim();
+const KB = `FACTS
+- Shipyard: free app for students and developers looking for internships and jobs. Tagline: Jobless together. Hired together.
+- Android app v${VERSION}, needs Android ${ANDROID_MIN}+. Download page: ${SITE}/download.html. 64-bit build ${B64.mb} MB (recommended), 32-bit build ${B32.mb} MB for older phones. Released ${RELEASED}.
+- Not on Google Play yet; installed as an APK from the website. Web app (same account, works on iPhone and computers): ${APP}
+- Support email: ${SUPPORT}. Discord: https://discord.gg/hCWFPThfC. Help centre: ${SITE}/help.html
+- 49 skill topics: ${SHELF.flatMap(([, t]) => t).join(', ')}.
+- Permissions: ${PERMS.map(([k, v]) => `${k} (${v})`).join('; ')}.
+
+HELP CENTRE
+${GROUPS.map(([, t, , items]) => `## ${t}\n` + items.map(([q, a]) => `Q: ${strip(q)}\nA: ${strip(a)}`).join('\n')).join('\n\n')}
+`;
+fs.mkdirSync(path.join(root, 'api'), { recursive: true });
+fs.writeFileSync(path.join(root, 'api', '_kb.js'), `// Generated by scripts/build-website.mjs. Do not edit.\nexport const KB = ${JSON.stringify(KB)};\n`);
 
 fs.writeFileSync(path.join(root, 'index.html'), home);
 fs.writeFileSync(path.join(root, 'download.html'), download);
 fs.writeFileSync(path.join(root, 'help.html'), help);
-console.log('website built: index.html, download.html, help.html');
+fs.writeFileSync(path.join(root, 'support.html'), support);
+console.log('website built: index, download, help, support (+ api/_kb.js,', KB.length, 'chars)');

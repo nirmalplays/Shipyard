@@ -3,207 +3,209 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Shipyard: jobless together, hired together</title>
-  <meta name="description" content="Shipyard is a free Android app where developers and students who are still job hunting learn, prove their skills and get hired together." />
-  <meta name="theme-color" content="#07070a" />
-  <meta name="color-scheme" content="dark" />
+  <title>Shipyard: Jobless together. Hired together.</title>
+  <meta name="description" content="Shipyard is a free Android app for students and developers hunting for internships and jobs. Join a small crew at your level, learn 49 skill topics, prove it with Skill Checks and apply to listings checked for scams." />
+  <meta name="theme-color" content="#FFF4E4" />
+  <meta name="color-scheme" content="light" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Shipyard: jobless together, hired together" />
-  <meta property="og:description" content="Shipyard is a free Android app where developers and students who are still job hunting learn, prove their skills and get hired together." />
-  <meta property="og:image" content="https://shipyardapp.vercel.app/scenes/final.jpg" />
-  <meta property="og:image:width" content="1280" />
-  <meta property="og:image:height" content="720" />
+  <meta property="og:title" content="Shipyard: Jobless together. Hired together." />
+  <meta property="og:description" content="Shipyard is a free Android app for students and developers hunting for internships and jobs. Join a small crew at your level, learn 49 skill topics, prove it with Skill Checks and apply to listings checked for scams." />
+  <meta property="og:image" content="https://shipyardapp.vercel.app/img/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="favicon.ico" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet" />
-  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=52" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Caveat:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=60" />
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head>
 <body data-page="home">
   <a class="skip" href="#main">Skip to content</a>
   <header class="nav" id="nav">
-    <div class="nav-in">
-      <a class="brand" href="index.html" aria-label="Shipyard home"><img src="img/icon.svg" alt="" width="34" height="34" /><span>SHIPYARD</span></a>
-      <nav class="tabs" aria-label="Main"><a href="index.html" aria-current="page">Home</a><a href="index.html#inside">Features</a><a href="download.html">Download</a><a href="help.html">Help</a><a href="https://shipyard-orcin.vercel.app">Web app</a></nav>
-      <div class="nav-r">
-        <a class="btn btn-white btn-sm" href="download.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download</a>
-        <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="mnav" aria-label="Open menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg></button>
-      </div>
-    </div>
+    <a class="brand" href="index.html" aria-label="Shipyard home"><img src="img/icon.svg" alt="" width="36" height="36" /><span>Shipyard</span></a>
+    <nav class="tabs" aria-label="Main"><a href="index.html" aria-current="page">Home</a><a href="download.html">Download</a><a href="help.html">Help</a><a href="support.html">Support</a><a href="https://shipyard-orcin.vercel.app" rel="noopener">Web app</a></nav>
+    <a class="btn btn-pop btn-sm nav-dl" href="download.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Get the app</span></a>
+    <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="mnav" aria-label="Open menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg></button>
   </header>
-  <div class="mnav" id="mnav" role="dialog" aria-modal="true" aria-label="Menu">
-    <button class="menu-x" id="menu-x" type="button">Close</button>
-    <a href="index.html">Home</a>
-    <a href="index.html#inside">Features</a>
-    <a href="download.html">Download</a>
-    <a href="help.html">Help</a>
-    <a href="https://shipyard-orcin.vercel.app">Web app</a>
-    <a class="btn btn-white" href="download.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Android</a>
+  <div class="mnav" id="mnav" role="dialog" aria-modal="true" aria-label="Menu" hidden>
+    <button class="menu-x" id="menu-x" type="button">Close ✕</button>
+    <a href="index.html" style="--i:0">Home</a>
+    <a href="download.html" style="--i:1">Download</a>
+    <a href="help.html" style="--i:2">Help</a>
+    <a href="support.html" style="--i:3">Support</a>
+    <a href="https://shipyard-orcin.vercel.app" style="--i:4">Web app</a>
+    <a class="btn btn-pop" href="download.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Android</a>
   </div>
   <main id="main">
 
-    <section class="hero">
-      <video class="film-bg" autoplay muted loop playsinline preload="auto" poster="media/bg-a.jpg"><source src="media/bg-a.mp4" type="video/mp4" /></video>
-      <div class="hero-shade" aria-hidden="true"></div>
+    <div class="loader" id="loader" aria-hidden="true"><div class="ld-row"><img class="stk ld ld1" src="stk/debug_duck.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><img class="stk ld ld2" src="stk/latte_cat.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><img class="stk ld ld3" src="stk/frog_prince.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /></div><b>Shipyard</b></div>
+
+    <section class="hero" id="top">
+      <div class="sky" aria-hidden="true">
+        <div class="sun"><i></i></div>
+        <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div><div class="cloud c4"></div><div class="cloud c5"></div>
+        <div class="sea"><svg viewBox="0 0 1440 120" preserveAspectRatio="none"><path d="M0 60 Q 90 20 180 60 T 360 60 T 540 60 T 720 60 T 900 60 T 1080 60 T 1260 60 T 1440 60 V120 H0z"/></svg></div>
+      </div>
+      <canvas class="keys" id="keys" aria-hidden="true"></canvas>
       <div class="hero-in">
-        <div class="hero-l">
-          <span class="mono kick"><i class="dot"></i>Free Android app</span>
-          <h1><span class="ln"><span>Jobless together.</span></span><span class="ln"><span>Hired <em>together.</em></span></span></h1>
-          <p class="lead">For students chasing a first internship and developers switching jobs. Join a small crew at your level, learn what interviews ask, prove it, and apply to honest listings.</p>
-          <div class="cta"><a class="btn btn-white" id="dl-main" href="download.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Android</a><a class="btn btn-ghost" href="https://shipyard-orcin.vercel.app" rel="noopener">Use on the web</a></div>
-          <p class="trust mono">Free · 72 MB · Android 7.0+ · v1.0.0 · <a href="download.html#safety">SHA-256 published</a></p>
+        <span class="badge"><i></i>Free Android app · for students &amp; devs</span>
+        <h1 class="h-hero"><span class="ln">Jobless <mark class="hl hl-pink">together.</mark></span><span class="ln">Hired <mark class="hl hl-lime">together.</mark></span></h1>
+        <p class="sub">Stop job hunting alone. Join a small crew at your level, learn what interviews actually ask, prove it, and apply to listings checked for scams.</p>
+        <div class="cta">
+          <a class="btn btn-pop btn-lg" id="dl-main" href="downloads/Shipyard-64bit.apk" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Android</a>
+          <a class="btn btn-white btn-lg" href="https://shipyard-orcin.vercel.app" rel="noopener">Use on the web <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
         </div>
-        <aside class="hero-r" aria-label="Get started">
-          <div class="stat"><b data-count="49">49</b><p>skill topics, from the basics to what interviewers dig into</p></div>
-          <div class="stat list"><span class="mono">Start here</span>
-            <a href="download.html"><span><b>Download the app</b><small>Choose 64-bit or 32-bit</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-            <a href="help.html#install"><span><b>Install guide</b><small>One minute, three steps</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-          </div>
-        </aside>
+        <p class="trust">Free · 72 MB · Android 7.0+ · v1.0.0 · <a href="download.html#safety">checksums published</a></p>
+        <span class="note n1" aria-hidden="true">no paywall,<br/>promise<svg viewBox="0 0 80 60"><path d="M6 6 C 30 10, 52 22, 66 48 M66 48 l-12 -4 M66 48 l2 -12"/></svg></span>
+        <span class="note n2" aria-hidden="true">drag the charms!<svg viewBox="0 0 80 60"><path d="M10 52 C 30 44, 52 30, 66 8 M66 8 l1 13 M66 8 l-12 5"/></svg></span>
       </div>
+      <div class="arch" id="arch" aria-label="What is inside Shipyard">
+        <a class="acard c-lime" href="#how" style="--i:0"><span class="ak">Pods</span><img class="stk " src="stk/frog_prince.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>A crew at your level</b></a>
+        <a class="acard c-pink" href="#how" style="--i:1"><span class="ak">Learn</span><img class="stk " src="stk/latte_cat.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>49 skill topics</b></a>
+        <a class="acard c-violet" href="#how" style="--i:2"><span class="ak">Skill Check</span><img class="stk " src="stk/ghost_buddy.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>20 Qs · 40 min</b></a>
+        <a class="acard c-sun" href="#how" style="--i:3"><span class="ak">Jobs</span><img class="stk " src="stk/lucky_daruma.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>Stipend up front</b></a>
+        <a class="acard c-sky" href="#how" style="--i:4"><span class="ak">Study Buddy</span><img class="stk " src="stk/nightcap_nap.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>One-to-one study</b></a>
+        <a class="acard c-orange" href="#how" style="--i:5"><span class="ak">Clips</span><img class="stk " src="stk/phones.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>Swipe study tips</b></a>
+        <a class="acard c-mint" href="#how" style="--i:6"><span class="ak">Play</span><img class="stk " src="stk/game_controller.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><b>5-minute games</b></a>
+      </div>
+      <div class="boat-at" data-boat="hero" aria-hidden="true"></div>
     </section>
 
-    <section class="statement-s">
-      <span class="mono label">The problem</span>
-      <p class="statement" id="statement"><span>Job</span> <span>hunting</span> <span>is</span> <span>lonely.</span> <span>You</span> <span>study</span> <span>alone,</span> <span>apply</span> <span>alone</span> <span>and</span> <span>get</span> <span>ghosted</span> <span>alone.</span> <span>Shipyard</span> <span>puts</span> <span>you</span> <span>in</span> <span>a</span> <span>small</span> <span>crew</span> <span>at</span> <span>your</span> <span>level,</span> <span>so</span> <span>you</span> <span>keep</span> <span>going</span> <span>together</span> <span>until</span> <span>somebody</span> <span>says</span> <span>yes.</span></p>
+    <section class="ticker" aria-label="Shipyard in short">
+      <div class="strip s1"><div class="track"><span>Free forever</span><i>✦</i><span>49 skill topics</span><i>✦</i><span>Stipend on every listing</span><i>✦</i><span>You never pay to apply</span><i>✦</i><span>Scam-risk checks</span><i>✦</i><span>Voice + video calls</span><i>✦</i><span>Free forever</span><i>✦</i><span>49 skill topics</span><i>✦</i><span>Stipend on every listing</span><i>✦</i><span>You never pay to apply</span><i>✦</i><span>Scam-risk checks</span><i>✦</i><span>Voice + video calls</span><i>✦</i><span>Free forever</span><i>✦</i><span>49 skill topics</span><i>✦</i><span>Stipend on every listing</span><i>✦</i><span>You never pay to apply</span><i>✦</i><span>Scam-risk checks</span><i>✦</i><span>Voice + video calls</span><i>✦</i></div></div>
+      <div class="strip s2"><div class="track"><span>20 questions · 40 minutes</span><i>★</i><span>Graded against a model answer</span><i>★</i><span>Study Buddy</span><i>★</i><span>Daily coding games</span><i>★</i><span>Original sticker art</span><i>★</i><span>Same account on the web</span><i>★</i><span>20 questions · 40 minutes</span><i>★</i><span>Graded against a model answer</span><i>★</i><span>Study Buddy</span><i>★</i><span>Daily coding games</span><i>★</i><span>Original sticker art</span><i>★</i><span>Same account on the web</span><i>★</i><span>20 questions · 40 minutes</span><i>★</i><span>Graded against a model answer</span><i>★</i><span>Study Buddy</span><i>★</i><span>Daily coding games</span><i>★</i><span>Original sticker art</span><i>★</i><span>Same account on the web</span><i>★</i></div></div>
     </section>
 
-    <section class="try" id="film">
-      <div class="try-l">
-        <span class="mono label">Launch film</span>
-        <h2>A day in Shipyard, in 37 seconds.</h2>
-        <p>Pods, lessons, Skill Checks, listings and the daily games, exactly as they look on your phone.</p>
-      </div>
-      <div class="try-card">
-        <div class="tc-video" id="film-box">
-          <video id="film-v" preload="none" playsinline><source src="img/launch.mp4" type="video/mp4" /></video>
-          <button class="film-play" id="film-play" type="button" aria-label="Play the launch film"><span class="fp-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span><span class="fp-t"><b>Watch the launch film</b><small class="mono">37 s · sound on</small></span></button>
+    <section class="say" id="say">
+      <div class="say-in">
+        <span class="kick" data-scr>The problem</span>
+        <p class="say-text">Job hunting alone is <span class="slot" data-k="0"></span> lonely. You study alone, apply alone and get ghosted alone. Shipyard puts you in a <span class="slot" data-k="1"></span> crew at your level, so you <span class="slot" data-k="2"></span> learn, <span class="slot" data-k="3"></span> prove it and get <span class="slot" data-k="4"></span> hired, together.</p>
+        <div class="tray" id="tray" aria-hidden="true">
+          <div class="tile" data-k="0"><span>01</span><img class="stk fly" src="stk/ghost_buddy.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /></div><div class="tile" data-k="1"><span>02</span><img class="stk fly" src="stk/frog_prince.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /></div><div class="tile" data-k="2"><span>03</span><img class="stk fly" src="stk/latte_cat.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /></div><div class="tile" data-k="3"><span>04</span><img class="stk fly" src="stk/astro_helmet.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /></div><div class="tile" data-k="4"><span>05</span><img class="stk fly" src="stk/lucky_daruma.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /></div>
         </div>
       </div>
+      <div class="boat-at" data-boat="say" aria-hidden="true"></div>
     </section>
 
-    <section class="loop" id="how">
-      <div class="loop-in">
-        <div class="loop-grid">
-          <div>
-            <span class="mono label">How it works</span>
-            <h2>Nobody ships alone. Here is the loop.</h2>
-            <ol class="steps-l">
-              <li class="step" data-i="0" data-w="Join"><span class="n">01</span><div><h3>Join a Pod</h3><p>You are matched into a small crew on your goals, level, stack, city and graduation year. Group chat, voice and video calls from day one.</p><span class="mono">Pods · Study Buddy</span></div></li>
-              <li class="step" data-i="1" data-w="Learn"><span class="n">02</span><div><h3>Learn what gets asked</h3><p>Forty-nine skill topics, from the basics to what interviewers dig into, plus live classes from mentors and Learning Pods.</p><span class="mono">49 skill topics · live classes</span></div></li>
-              <li class="step" data-i="2" data-w="Prove"><span class="n">03</span><div><h3>Take a Skill Check</h3><p>Twenty questions in forty minutes: multiple choice, written answers and coding tasks, graded by AI against a model answer.</p><span class="mono">20 questions · 40 minutes</span></div></li>
-              <li class="step" data-i="3" data-w="Practise"><span class="n">04</span><div><h3>Run mock interviews</h3><p>Call your Pod and take turns as interviewer, or book a free one-to-one mock interview with another member.</p><span class="mono">Voice and video calls</span></div></li>
-              <li class="step" data-i="4" data-w="Apply"><span class="n">05</span><div><h3>Apply with fewer red flags</h3><p>Internships and jobs with the stipend shown up front. You never pay to apply, and every listing carries a scam-risk score.</p><span class="mono">Internships · jobs · tracker</span></div></li>
-              <li class="step" data-i="5" data-w="Repeat"><span class="n">06</span><div><h3>Show up every day</h3><p>Five-minute coding games, a streak, Rep and badges keep the habit going until the offer lands.</p><span class="mono">Daily games · streaks · Rep</span></div></li>
-            </ol>
-          </div>
-          <div class="loop-card-wrap">
-            <div class="loop-card">
-              <div class="lc-top mono"><span>The loop</span><span id="lc-n">1 of 6</span></div>
-              <svg class="ring" viewBox="-40 0 480 400" aria-hidden="true">
-            <circle cx="200" cy="200" r="150" class="ring-base" />
-            <circle cx="200" cy="200" r="150" class="ring-arc" id="ring-arc" pathLength="100" transform="rotate(-90 200 200)" />
-            <g class="node" data-i="0"><circle cx="200.0" cy="50.0" r="5" /><text x="200.0" y="24.0" text-anchor="middle">JOIN</text></g>
-            <g class="node" data-i="1"><circle cx="329.9" cy="125.0" r="5" /><text x="355.9" y="114.0" text-anchor="start">LEARN</text></g>
-            <g class="node" data-i="2"><circle cx="329.9" cy="275.0" r="5" /><text x="355.9" y="294.0" text-anchor="start">PROVE</text></g>
-            <g class="node" data-i="3"><circle cx="200.0" cy="350.0" r="5" /><text x="200.0" y="384.0" text-anchor="middle">PRACTISE</text></g>
-            <g class="node" data-i="4"><circle cx="70.1" cy="275.0" r="5" /><text x="44.1" y="294.0" text-anchor="end">APPLY</text></g>
-            <g class="node" data-i="5"><circle cx="70.1" cy="125.0" r="5" /><text x="44.1" y="114.0" text-anchor="end">REPEAT</text></g>
-          </svg>
-              <div class="lc-word" id="lc-word">Join</div>
-              <div class="lc-bot mono" id="lc-next">Next: Learn</div>
-            </div>
-          </div>
+    <section class="fan" id="how">
+      <div class="fan-pin">
+        <div class="fan-head">
+          <span class="kick" data-scr>How it works</span>
+          <h2>From jobless to hired,<br/>in <mark class="hl hl-sun">six moves.</mark></h2>
+        </div>
+        <div class="deck" id="deck">
+          <article class="fcard c-lime" style="--i:0"><span class="fn">01</span><img class="stk " src="stk/frog_prince.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><h3>Join a Pod</h3><p>Get matched into a small crew on your goals, level, stack, city and graduation year. Group chat and calls from day one.</p></article>
+          <article class="fcard c-pink" style="--i:1"><span class="fn">02</span><img class="stk " src="stk/latte_cat.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><h3>Learn what gets asked</h3><p>49 skill topics, from the basics to what interviewers dig into, plus live classes from mentors.</p></article>
+          <article class="fcard c-violet" style="--i:2"><span class="fn">03</span><img class="stk " src="stk/ghost_buddy.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><h3>Take a Skill Check</h3><p>20 questions in 40 minutes: multiple choice, written and coding. AI marks them against a model answer.</p></article>
+          <article class="fcard c-sky" style="--i:3"><span class="fn">04</span><img class="stk " src="stk/phones.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><h3>Run mock interviews</h3><p>Call your Pod and take turns as interviewer, or book a free one-to-one mock with another member.</p></article>
+          <article class="fcard c-sun" style="--i:4"><span class="fn">05</span><img class="stk " src="stk/lucky_daruma.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><h3>Apply, minus the scams</h3><p>Internships and jobs with the stipend shown up front, and every listing checked for scam warning signs.</p></article>
+          <article class="fcard c-orange" style="--i:5"><span class="fn">06</span><img class="stk " src="stk/game_controller.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><h3>Show up daily</h3><p>Five-minute coding games, a streak, Rep and ranks keep the habit going until the offer lands.</p></article>
         </div>
       </div>
     </section>
 
-    <section class="inside" id="inside">
-      <span class="mono label">What's inside</span>
-      <h2>Pick a part of the app.</h2>
-      <div class="seg" role="tablist" aria-label="App sections"><button type="button" role="tab" data-t="pods" aria-selected="true" class="on">Pods</button><button type="button" role="tab" data-t="learn" aria-selected="false">Learn</button><button type="button" role="tab" data-t="skill" aria-selected="false">Skill Check</button><button type="button" role="tab" data-t="jobs" aria-selected="false">Jobs</button><button type="button" role="tab" data-t="career" aria-selected="false">Career</button><button type="button" role="tab" data-t="play" aria-selected="false">Play</button></div>
-      <div class="panel on" data-p="pods" role="tabpanel">
-        <img src="scenes/pods.jpg" alt="" loading="lazy" decoding="async" width="1280" height="720" />
-        <div class="panel-in">
-          <div class="panel-top"><span class="mono">Pods</span><h3>A crew at your level.</h3><p>Small groups matched on goals, level, stack, city and graduation year. Chat, call and run mock interviews together.</p></div>
-          <ul class="facts-row"><li><span class="mono">Matching</span><b>Five profile fields decide your crew</b></li><li><span class="mono">Talk</span><b>Group chat, voice and video calls</b></li><li><span class="mono">One to one</span><b>Study Buddy pairs you with a single partner</b></li></ul>
-        </div>
+    <section class="shelf" id="topics">
+      <div class="shelf-head">
+        <span class="kick" data-scr>Learn</span>
+        <h2>49 topics on the shelf.<br/><mark class="hl hl-pink">Pull one out.</mark></h2>
+        <p class="sub">From the basics to the stuff interviewers dig into. Spin the shelf, or tap a book.</p>
       </div>
-      <div class="panel" data-p="learn" role="tabpanel" hidden>
-        <img src="scenes/learn.jpg" alt="" loading="lazy" decoding="async" width="1280" height="720" />
-        <div class="panel-in">
-          <div class="panel-top"><span class="mono">Learn</span><h3>Learn what gets asked.</h3><p>Short lessons across forty-nine topics, live classes from mentors, and progress saved to your account.</p></div>
-          <ul class="facts-row"><li><span class="mono">Depth</span><b>From the basics to interview-level detail</b></li><li><span class="mono">Live</span><b>Classes from mentors and Learning Pods</b></li><li><span class="mono">Progress</span><b>Carry on from any phone or the web</b></li></ul>
-        </div>
+      <div class="shelf-stage" id="shelf" tabindex="0" aria-label="Skill topics shelf. Use the arrow keys to browse." data-topics='[["HTML and accessibility","Web",0],["CSS and layout","Web",0],["JavaScript","Web",0],["TypeScript","Web",0],["Async JavaScript","Web",0],["React","Web",0],["Next.js","Web",0],["Browser and web performance","Web",0],["Web security","Web",0],["WebSockets and real-time","Web",0],["Android (Kotlin, Jetpack)","Mobile",1],["iOS and Swift","Mobile",1],["Flutter and Dart","Mobile",1],["React Native","Mobile",1],["Kotlin","Mobile",1],["Node.js","Backend",2],["Building APIs (REST and GraphQL)","Backend",2],["Auth and sessions (JWT, OAuth)","Backend",2],["SQL and databases","Backend",2],["MongoDB and NoSQL","Backend",2],["Caching and Redis","Backend",2],["Django","Backend",2],["Spring Boot","Backend",2],["PHP and Laravel","Backend",2],["Python","Languages",3],["Java","Languages",3],["C","Languages",3],["C++","Languages",3],["C# and .NET","Languages",3],["Go","Languages",3],["Rust","Languages",3],["Machine learning","Data & AI",4],["Data science (pandas, NumPy)","Data & AI",4],["LLMs and AI apps","Data & AI",4],["Arrays, strings and hashing","CS core",5],["Trees, graphs and DP","CS core",5],["Algorithms and complexity","CS core",5],["OOP and design patterns","CS core",5],["Operating systems","CS core",5],["Computer networks and HTTP","CS core",5],["System design","CS core",5],["Git and tooling","Tools & more",6],["Linux and the shell","Tools & more",6],["Testing","Tools & more",6],["Docker and Kubernetes","Tools & more",6],["CI/CD and DevOps","Tools & more",6],["Cloud (AWS, GCP, Azure)","Tools & more",6],["UI and UX","Tools & more",6],["Web3 and smart contracts","Tools & more",6]]'>
+        <div class="books" id="books"></div>
+        <button class="sh-btn sh-l" type="button" id="sh-prev" aria-label="Previous topic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <button class="sh-btn sh-r" type="button" id="sh-next" aria-label="Next topic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       </div>
-      <div class="panel" data-p="skill" role="tabpanel" hidden>
-        <img src="scenes/skill.jpg" alt="" loading="lazy" decoding="async" width="1280" height="720" />
-        <div class="panel-in">
-          <div class="panel-top"><span class="mono">Skill Check</span><h3>Prove it in forty minutes.</h3><p>Twenty questions on one topic, mixing multiple choice, written answers and coding tasks.</p></div>
-          <ul class="facts-row"><li><span class="mono">Grading</span><b>AI marks answers against a model answer</b></li><li><span class="mono">Feedback</span><b>See exactly where you lost marks</b></li><li><span class="mono">Next step</span><b>A low score tells you what to study</b></li></ul>
-        </div>
-      </div>
-      <div class="panel" data-p="jobs" role="tabpanel" hidden>
-        <img src="scenes/jobs.jpg" alt="" loading="lazy" decoding="async" width="1280" height="720" />
-        <div class="panel-in">
-          <div class="panel-top"><span class="mono">Jobs</span><h3>Listings you can trust more.</h3><p>Internships and jobs from companies, startups and clubs, remote, hybrid and on-site.</p></div>
-          <ul class="facts-row"><li><span class="mono">Pay</span><b>The stipend is on the listing</b></li><li><span class="mono">Cost</span><b>You never pay to apply</b></li><li><span class="mono">Safety</span><b>Every listing carries a scam-risk score</b></li></ul>
-        </div>
-      </div>
-      <div class="panel" data-p="career" role="tabpanel" hidden>
-        <img src="scenes/career.jpg" alt="" loading="lazy" decoding="async" width="1280" height="720" />
-        <div class="panel-in">
-          <div class="panel-top"><span class="mono">Career</span><h3>Run your search like a project.</h3><p>Build your resume, track every application and get a second pair of eyes before you send it.</p></div>
-          <ul class="facts-row"><li><span class="mono">Resume</span><b>Builder plus reviews from mentors and peers</b></li><li><span class="mono">Tracker</span><b>Applications and interviews in one place</b></li><li><span class="mono">Mocks</span><b>Book a free one-to-one with a member</b></li></ul>
-        </div>
-      </div>
-      <div class="panel" data-p="play" role="tabpanel" hidden>
-        <img src="scenes/play.jpg" alt="" loading="lazy" decoding="async" width="1280" height="720" />
-        <div class="panel-in">
-          <div class="panel-top"><span class="mono">Play</span><h3>Five minutes a day.</h3><p>Short daily coding games keep you sharp, and a streak keeps you coming back.</p></div>
-          <ul class="facts-row"><li><span class="mono">Games</span><b>Guess the tech word, Output, Spot the Bug</b></li><li><span class="mono">Habit</span><b>Streaks count the days you show up</b></li><li><span class="mono">Rank</span><b>Climb the leaderboard with your Pod</b></li></ul>
-        </div>
-      </div>
+      <div class="ruler" id="ruler"><button type="button" data-ci="0" style="flex:10">Web <small>10</small></button><button type="button" data-ci="1" style="flex:7">Mobile <small>5</small></button><button type="button" data-ci="2" style="flex:9">Backend <small>9</small></button><button type="button" data-ci="3" style="flex:7">Languages <small>7</small></button><button type="button" data-ci="4" style="flex:7">Data & AI <small>3</small></button><button type="button" data-ci="5" style="flex:7">CS core <small>7</small></button><button type="button" data-ci="6" style="flex:8">Tools & more <small>8</small></button><i class="ruler-dot" id="ruler-dot"></i></div>
+      <p class="shelf-live" id="shelf-live" aria-live="polite"></p>
     </section>
 
-    <section class="diff">
-      <span class="mono label">Different by design</span>
-      <h2>Built to be fair to the people still looking.</h2>
-      <div class="diff-grid"><div class="dc reveal money" style="--d:0ms"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12v8H4v-8M2 7h20v5H2zM12 22V7M12 7H8a2.5 2.5 0 1 1 0-5c3 0 4 5 4 5zM12 7h4a2.5 2.5 0 1 0 0-5c-3 0-4 5-4 5z"/></svg></span><h3>Free to use</h3><p>Learning, practice and applying are never behind a paywall. Cosmetics are optional.</p></div><div class="dc reveal money" style="--d:60ms"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5c0-1 1-1.5 2.5-1.5s2.5.6 2.5 1.5-1 1.3-2.5 1.5-2.5.6-2.5 1.5 1 1.5 2.5 1.5 2.5-.5 2.5-1.5"/></svg></span><h3>Stipend up front</h3><p>Internship pay is on the listing, before you spend time applying.</p></div><div class="dc reveal safe" style="--d:120ms"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><h3>Scam-risk score</h3><p>Listings are flagged for warning signs, like asking you for money.</p></div><div class="dc reveal" style="--d:180ms"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M15 17l2 2 4-4"/></svg></span><h3>Graded, not guessed</h3><p>Skill Check answers are marked against a model answer, so you see where you lost marks.</p></div><div class="dc reveal" style="--d:240ms"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4l6 6-8 8H6v-6z"/><path d="M4 20h4"/></svg></span><h3>Original art</h3><p>Card frames, nameplates and decorations drawn for Shipyard, earned with Rep.</p></div></div>
+    <section class="unmask" id="safe">
+      <div class="um-copy">
+        <span class="kick" data-scr>Jobs &amp; internships</span>
+        <h2>Some listings are <mark class="hl hl-sun">too good</mark> to be true.</h2>
+        <p class="sub">Every listing on Shipyard is checked for scam warning signs before it reaches you. Flagged posts wait for a moderator. <b>Rub the listing</b> to see what the check sees.</p>
+        <ul class="um-list">
+          <li><b>₹</b>The stipend is on the listing, before you apply.</li>
+          <li><b>0</b>You never pay to apply. Ever.</li>
+          <li><b>!</b>Several reports hide a post until it is reviewed.</li>
+        </ul>
+      </div>
+      <div class="um-stage" id="um" aria-label="Example of a scam listing with its warning signs">
+        <div class="um-card um-fake">
+          <div class="um-top"><span class="um-logo">GT</span><div><b>GlobalTech Careers</b><small>Remote · posted 2h ago</small></div><span class="um-hot">🔥 HOT</span></div>
+          <h3>Remote Data Entry Intern</h3>
+          <p class="um-pay">₹50,000 / week</p>
+          <ul><li>✨ No interview needed, start today!</li><li>✨ Guaranteed placement after 2 weeks</li><li>✨ Limited seats, apply in 1 hour</li></ul>
+          <span class="um-apply">Apply now →</span>
+          <span class="um-hint" aria-hidden="true">rub me ✦</span>
+        </div>
+        <div class="um-card um-xray" id="um-x" aria-hidden="true">
+          <div class="um-risk">SCAM RISK · HIGH</div>
+          <ol><li><b>Mentions a fee, deposit or payment from applicants</b><span>“Pay ₹1,999 registration to confirm your seat”</span></li><li><b>Pay looks unrealistic for this role</b><span>₹50,000 a week for data entry</span></li><li><b>Promises guaranteed jobs, no interview or daily earnings</b><span>“No interview · guaranteed placement”</span></li><li><b>Sends applicants to Telegram, WhatsApp or a phone number</b><span>“DM HR on Telegram @globaltech_hr”</span></li><li><b>Uses a shortened link</b><span>bit.ly/gt-apply-now</span></li></ol>
+        </div>
+      </div>
+      <div class="boat-at" data-boat="safe" aria-hidden="true"></div>
     </section>
 
-    <section class="closer">
-      <img class="closer-bg" src="scenes/final.jpg" alt="" loading="lazy" decoding="async" width="1280" height="720" />
-      <div class="closer-shade" aria-hidden="true"></div>
-      <div class="closer-in">
-        <span class="mono label">Built for people still looking</span>
-        <h2>Ready to ship <em>together?</em></h2>
-        <p>Free on Android 7.0 and newer. About a minute to install, or open it in your browser.</p>
-        <div class="cta"><a class="btn btn-white" href="download.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Android</a><a class="btn btn-ghost" href="https://shipyard-orcin.vercel.app" rel="noopener">Use on the web</a></div>
-        <p class="trust mono">Free · 72 MB · Android 7.0+ · v1.0.0 · <a href="download.html#safety">SHA-256 published</a></p>
+    <section class="closet" id="look" style="--b1:#FFE27A;--b2:#FFB648;--fg:#1B1433">
+      <div class="cl-name" id="cl-name" aria-hidden="true">Debug Duck</div>
+      <div class="cl-top">
+        <span class="kick kick-ink" data-scr>Customize</span>
+        <h2>Make your profile<br/>look like <mark class="hl hl-white">you.</mark></h2>
       </div>
+      <div class="cl-hud">
+        <span class="hex">✦</span>
+        <div><small>Avatar decoration</small><b id="cl-title">Debug Duck</b></div>
+        <span class="rank">ORIGINAL ART</span>
+      </div>
+      <div class="cl-stage">
+        <button class="cl-btn" id="cl-prev" type="button" aria-label="Previous item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <div class="cl-av" id="cl-av"><div class="you">YOU</div><img id="cl-img" src="stk/debug_duck.webp" alt="Debug Duck avatar decoration" width="420" height="420" /></div>
+        <button class="cl-btn" id="cl-next" type="button" aria-label="Next item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      </div>
+      <div class="cl-bar"><i id="cl-prog"></i></div>
+      <div class="cl-row" id="cl-row" role="listbox" aria-label="Decorations">
+        <button type="button" role="option" aria-selected="true" data-i="0" data-k="debug_duck" data-n="Debug Duck" data-b1="#FFE27A" data-b2="#FFB648" data-fg="#1B1433"><img src="stk/debug_duck.webp" alt="Debug Duck" width="420" height="420" loading="lazy" /></button><button type="button" role="option" aria-selected="false" data-i="1" data-k="latte_cat" data-n="Latte Cat" data-b1="#FFD9E6" data-b2="#FF8FB8" data-fg="#1B1433"><img src="stk/latte_cat.webp" alt="Latte Cat" width="420" height="420" loading="lazy" /></button><button type="button" role="option" aria-selected="false" data-i="2" data-k="orbit_kitty" data-n="Orbit Kitty" data-b1="#2A1C5C" data-b2="#7A5CFF" data-fg="#FFFFFF"><img src="stk/orbit_kitty.webp" alt="Orbit Kitty" width="420" height="420" loading="lazy" /></button><button type="button" role="option" aria-selected="false" data-i="3" data-k="oni_mask" data-n="Oni Mask" data-b1="#2B0F1A" data-b2="#FF4D5E" data-fg="#FFFFFF"><img src="stk/oni_mask.webp" alt="Oni Mask" width="420" height="420" loading="lazy" /></button><button type="button" role="option" aria-selected="false" data-i="4" data-k="starlight_wink" data-n="Starlight Wink" data-b1="#E9E1FF" data-b2="#9B7BFF" data-fg="#1B1433"><img src="stk/starlight_wink.webp" alt="Starlight Wink" width="420" height="420" loading="lazy" /></button><button type="button" role="option" aria-selected="false" data-i="5" data-k="perched_crane" data-n="Perched Crane" data-b1="#D6F7E8" data-b2="#2FC58E" data-fg="#1B1433"><img src="stk/perched_crane.webp" alt="Perched Crane" width="420" height="420" loading="lazy" /></button><button type="button" role="option" aria-selected="false" data-i="6" data-k="frog_prince" data-n="Frog Prince" data-b1="#E2F9B8" data-b2="#7BD143" data-fg="#1B1433"><img src="stk/frog_prince.webp" alt="Frog Prince" width="420" height="420" loading="lazy" /></button><button type="button" role="option" aria-selected="false" data-i="7" data-k="strawberry_milk" data-n="Strawberry Milk" data-b1="#FFE3EC" data-b2="#FF6F9B" data-fg="#1B1433"><img src="stk/strawberry_milk.webp" alt="Strawberry Milk" width="420" height="420" loading="lazy" /></button><button type="button" role="option" aria-selected="false" data-i="8" data-k="astro_helmet" data-n="Astro Helmet" data-b1="#0F1638" data-b2="#FF8A3D" data-fg="#FFFFFF"><img src="stk/astro_helmet.webp" alt="Astro Helmet" width="420" height="420" loading="lazy" /></button><button type="button" role="option" aria-selected="false" data-i="9" data-k="game_controller" data-n="Game Controller" data-b1="#E6E0FF" data-b2="#6C47FF" data-fg="#1B1433"><img src="stk/game_controller.webp" alt="Game Controller" width="420" height="420" loading="lazy" /></button><button type="button" role="option" aria-selected="false" data-i="10" data-k="koi_lantern" data-n="Koi Lantern" data-b1="#08362F" data-b2="#FF7A3D" data-fg="#FFFFFF"><img src="stk/koi_lantern.webp" alt="Koi Lantern" width="420" height="420" loading="lazy" /></button><button type="button" role="option" aria-selected="false" data-i="11" data-k="angel_wings" data-n="Angel Wings" data-b1="#FFF7D6" data-b2="#F5C451" data-fg="#1B1433"><img src="stk/angel_wings.webp" alt="Angel Wings" width="420" height="420" loading="lazy" /></button>
+      </div>
+      <p class="cl-foot"><kbd>←</kbd><kbd>→</kbd> to browse · cosmetic only, they never change what you can learn or apply for</p>
     </section>
+
+    <section class="finale" id="get">
+      <video class="fin-bg" id="fin-v" muted loop playsinline preload="none" poster="media/meadow.webp" aria-hidden="true"><source src="media/meadow.mp4" type="video/mp4" /></video>
+      <canvas id="burst" aria-hidden="true"></canvas>
+      <div class="fin-in">
+        <span class="kick" data-scr>Ready?</span>
+        <h2>Nobody ships alone.</h2>
+        <p class="sub">Install in about a minute. Free, no card, no catch.</p>
+        <div class="cta"><a class="btn btn-pop btn-xl" id="fin-dl" href="downloads/Shipyard-64bit.apk" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Android</a><a class="btn btn-white btn-lg" href="https://shipyard-orcin.vercel.app" rel="noopener">Use on the web <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a></div>
+        <p class="trust">Free · 72 MB · Android 7.0+ · v1.0.0 · <a href="download.html#safety">checksums published</a></p>
+      </div>
+      <div class="boat-at" data-boat="fin" aria-hidden="true"></div>
+    </section>
+    <canvas class="boat3d" id="boat3d" aria-hidden="true"></canvas>
   </main>
   <footer class="foot">
-    <div class="foot-top">
+    <div class="foot-in">
       <div class="foot-brand">
-        <a class="brand" href="index.html"><img src="img/icon.svg" alt="" width="34" height="34" /><span>SHIPYARD</span></a>
-        <p>Jobless together. Hired together. A free app for developers and students who are still looking.</p>
-        <div class="soc"><a class="soc-i" href="https://www.instagram.com/shipyard.app" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="17" cy="7" r=".6" fill="currentColor"/></svg></a><a class="soc-i" href="https://www.threads.com/@shipyard.app" target="_blank" rel="noopener" aria-label="Threads"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 11.2c-.4-2.4-2-3.7-4.4-3.7-2.6 0-4.4 1.9-4.4 4.6 0 2.9 1.8 4.9 4.6 4.9 2.3 0 4.2-1.3 4.2-3.3 0-1.7-1.4-2.7-3.6-2.7-1.6 0-2.7.8-2.7 2 0 1 .9 1.7 2.1 1.7 2 0 2.9-1.7 2.9-4.2"/></svg></a><a class="soc-i" href="https://x.com/shipyardsocials" target="_blank" rel="noopener" aria-label="X"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></a><a class="soc-i" href="https://www.reddit.com/u/shipyardapp/s/8tdVxkA3TY" target="_blank" rel="noopener" aria-label="Reddit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="6.5"/><circle cx="17.5" cy="5.5" r="1.3"/><path d="M12 7l1.2-3.5 4.3 2M9.5 15.5c1.4 1 3.6 1 5 0"/></svg></a><a class="soc-i" href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener" aria-label="Discord"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7.5c3.3-1.4 6.7-1.4 10 0 1.6 2.6 2.3 5.3 2 8.3-1.4 1-2.8 1.7-4.3 2l-1-1.8M7 7.5c-1.6 2.6-2.3 5.3-2 8.3 1.4 1 2.8 1.7 4.3 2l1-1.8"/><circle cx="9.5" cy="12.5" r="1"/><circle cx="14.5" cy="12.5" r="1"/></svg></a></div>
+        <a class="brand brand-light" href="index.html"><img src="img/icon.svg" alt="" width="36" height="36" /><span>Shipyard</span></a>
+        <p>Jobless together. Hired together. A free app for students and developers who are still looking.</p>
+        <div class="soc"><a class="soc-i" href="https://www.instagram.com/shipyard.app" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="17" cy="7" r=".6" fill="currentColor"/></svg></a><a class="soc-i" href="https://www.threads.com/@shipyard.app" target="_blank" rel="noopener" aria-label="Threads"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 11.2c-.4-2.4-2-3.7-4.4-3.7-2.6 0-4.4 1.9-4.4 4.6 0 2.9 1.8 4.9 4.6 4.9 2.3 0 4.2-1.3 4.2-3.3 0-1.7-1.4-2.7-3.6-2.7-1.6 0-2.7.8-2.7 2 0 1 .9 1.7 2.1 1.7 2 0 2.9-1.7 2.9-4.2"/></svg></a><a class="soc-i" href="https://x.com/shipyardsocials" target="_blank" rel="noopener" aria-label="X"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></a><a class="soc-i" href="https://www.reddit.com/u/shipyardapp/s/8tdVxkA3TY" target="_blank" rel="noopener" aria-label="Reddit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="6.5"/><circle cx="17.5" cy="5.5" r="1.3"/><path d="M12 7l1.2-3.5 4.3 2M9.5 15.5c1.4 1 3.6 1 5 0"/></svg></a><a class="soc-i" href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener" aria-label="Discord"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7.5c3.3-1.4 6.7-1.4 10 0 1.6 2.6 2.3 5.3 2 8.3-1.4 1-2.8 1.7-4.3 2l-1-1.8M7 7.5c-1.6 2.6-2.3 5.3-2 8.3 1.4 1 2.8 1.7 4.3 2l1-1.8"/><circle cx="9.5" cy="12.5" r="1"/><circle cx="14.5" cy="12.5" r="1"/></svg></a></div>
       </div>
-      <div class="foot-cols">
-        <nav aria-label="Product"><span class="mono">Product</span><a href="index.html#inside">Features</a><a href="download.html">Download for Android</a><a href="https://shipyard-orcin.vercel.app" rel="noopener">Web app</a><a href="index.html#film">Launch film</a></nav>
-        <nav aria-label="Help"><span class="mono">Help</span><a href="help.html">Help centre</a><a href="help.html#install">Install guide</a><a href="download.html#safety">Is it safe?</a><a href="help.html#account">Sign-in help</a></nav>
-        <nav aria-label="Legal"><span class="mono">Legal</span><a href="https://shipyard-orcin.vercel.app/terms" rel="noopener">Terms</a><a href="https://shipyard-orcin.vercel.app/privacy" rel="noopener">Privacy</a><a href="https://shipyard-orcin.vercel.app/guidelines" rel="noopener">Guidelines</a></nav>
-        <nav aria-label="Support"><span class="mono">Support</span><span class="foot-note">Email us, we reply to every message</span><a href="mailto:shipyardcustomersupport@gmail.com" class="mail">shipyardcustomersupport@gmail.com</a></nav>
-      </div>
+      <nav aria-label="Product"><b>Product</b><a href="index.html#how">How it works</a><a href="download.html">Download for Android</a><a href="https://shipyard-orcin.vercel.app" rel="noopener">Web app</a><a href="index.html#look">Customize</a></nav>
+      <nav aria-label="Help"><b>Help</b><a href="help.html">Help centre</a><a href="help.html#install">Install guide</a><a href="support.html">Ask Ducky (help bot)</a><a href="download.html#safety">Is it safe?</a></nav>
+      <nav aria-label="Legal"><b>Legal</b><a href="https://shipyard-orcin.vercel.app/terms" rel="noopener">Terms</a><a href="https://shipyard-orcin.vercel.app/privacy" rel="noopener">Privacy</a><a href="https://shipyard-orcin.vercel.app/guidelines" rel="noopener">Guidelines</a></nav>
+      <nav aria-label="Contact"><b>Contact</b><a href="mailto:shipyardcustomersupport@gmail.com" class="mail">shipyardcustomersupport@gmail.com</a><a href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener">Discord server</a></nav>
     </div>
-    <div class="foot-bar mono"><span>© <span id="yr">2026</span> Shipyard</span><span>Android app v1.0.0</span><span>Nobody ships alone</span></div>
+    <div class="foot-word" aria-hidden="true">
+      <span>SHIPYARD</span>
+      <img class="stk fw fw1" src="stk/debug_duck.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><img class="stk fw fw2" src="stk/latte_cat.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><img class="stk fw fw3" src="stk/frog_prince.webp" alt="" width="420" height="420" loading="lazy" decoding="async" />
+    </div>
+    <div class="foot-bar"><span>© <span id="yr">2026</span> Shipyard</span><span>Android app v1.0.0</span><span>Nobody ships alone ⚓</span></div>
   </footer>
-  <script src="script.js?v=52" defer></script>
+  <script src="script.js?v=60" defer></script>
+  <script type="module" src="home.js?v=60"></script>
 </body>
 </html>
