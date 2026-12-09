@@ -1,10 +1,10 @@
 // Admin inbox for in-app bug reports: read the report and screenshots, then mark it fixed or closed
 // (the reporter gets a notification either way). Admins only; RLS also blocks everyone else.
 import { Image } from 'expo-image';
-import { Bug, X } from 'lucide-react-native';
+import { Bug, PlayCircle } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
+import { MediaViewer, type ViewerMedia } from '../components/MediaViewer';
 import { Button, Empty, Header, MonoLabel, Row, Screen } from '../components/ui';
 import { allBugReports, setBugStatus, shotUrls, type BugReport } from '../data/bugReports';
 import { useMe, useStore } from '../data/store';
@@ -20,7 +20,7 @@ export default function BugReports() {
   const [list, setList] = useState<BugReport[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
-  const [zoom, setZoom] = useState<string | null>(null);
+  const [zoom, setZoom] = useState<ViewerMedia | null>(null);
 
   useEffect(() => {
     if (mode !== 'cloud' || !me.isAdmin) return;
@@ -55,27 +55,22 @@ export default function BugReports() {
       {list && list.length === 0 ? <Empty icon={Bug} title="Nothing here" body={`No ${tab} bug reports.`} /> : null}
       {list?.map((r) => <Card key={r.id} r={r} onZoom={setZoom} onDone={() => { setList(null); setTick((n) => n + 1); }} />)}
 
-      <Modal visible={!!zoom} transparent animationType="fade" onRequestClose={() => setZoom(null)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)' }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setZoom(null)} style={{ alignSelf: 'flex-end', padding: 16 }}>
-            <X size={26} color="#fff" />
-          </Pressable>
-          {zoom ? <Image source={{ uri: zoom }} style={{ flex: 1 }} contentFit="contain" /> : null}
-        </SafeAreaView>
-      </Modal>
+      <MediaViewer media={zoom} onClose={() => setZoom(null)} />
     </Screen>
   );
 }
 
-function Card({ r, onZoom, onDone }: { r: BugReport; onZoom: (u: string) => void; onDone: () => void }) {
+function Card({ r, onZoom, onDone }: { r: BugReport; onZoom: (m: ViewerMedia) => void; onDone: () => void }) {
   const { showToast } = useStore();
   const [urls, setUrls] = useState<string[]>([]);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [note, setNote] = useState(r.admin_note ?? '');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     shotUrls(r.screenshots).then(setUrls);
-  }, [r.screenshots]);
+    if (r.video) shotUrls([r.video]).then((u) => setVideoUrl(u[0] ?? null));
+  }, [r.screenshots, r.video]);
 
   const act = async (status: Tab) => {
     setBusy(true);
@@ -109,11 +104,14 @@ function Card({ r, onZoom, onDone }: { r: BugReport; onZoom: (u: string) => void
       {urls.length ? (
         <Row gap={8} style={{ flexWrap: 'wrap' }}>
           {urls.map((u, i) => (
-            <Pressable key={u} accessibilityRole="imagebutton" accessibilityLabel={`Open screenshot ${i + 1}`} onPress={() => onZoom(u)}>
+            <Pressable key={u} accessibilityRole="imagebutton" accessibilityLabel={`Open screenshot ${i + 1}`} onPress={() => onZoom({ kind: 'image', url: u })}>
               <Image source={{ uri: u }} style={{ width: 84, height: 150, borderRadius: 10, backgroundColor: c.s2 }} contentFit="cover" />
             </Pressable>
           ))}
         </Row>
+      ) : null}
+      {videoUrl ? (
+        <Button small variant="secondary" icon={PlayCircle} title="Play screen recording" onPress={() => onZoom({ kind: 'video', url: videoUrl })} style={{ alignSelf: 'flex-start' }} />
       ) : null}
       <Text style={[type.caption, { color: c.faint }]}>
         {r.device ?? 'Unknown device'} · app {r.app_version ?? '?'}

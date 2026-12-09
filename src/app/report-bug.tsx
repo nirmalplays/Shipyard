@@ -1,11 +1,11 @@
-// Report a bug: what happened, optional steps, up to 3 screenshots. Device and app version are attached
+// Report a bug: what happened, optional steps, up to 3 screenshots and one screen recording. Device and app version are attached
 // automatically. Below the form the member sees their own earlier reports and whether they were fixed.
 import { Image } from 'expo-image';
-import { Bug, CheckCircle2, ImagePlus, X } from 'lucide-react-native';
+import { Bug, CheckCircle2, ImagePlus, Video, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { Button, Empty, Header, MonoLabel, Row, Screen, Tag } from '../components/ui';
-import { appVersion, deviceInfo, MAX_SHOTS, myBugReports, sendBugReport, type BugReport } from '../data/bugReports';
+import { appVersion, deviceInfo, MAX_SHOTS, MAX_VIDEO_MB, MAX_VIDEO_SEC, myBugReports, pickRecording, sendBugReport, type BugReport } from '../data/bugReports';
 import { pickMedia, type Picked } from '../data/social';
 import { useMe, useStore } from '../data/store';
 import { haptic } from '../theme/haptics';
@@ -23,6 +23,8 @@ export default function ReportBug() {
   const [body, setBody] = useState('');
   const [steps, setSteps] = useState('');
   const [shots, setShots] = useState<Picked[]>([]);
+  const [video, setVideo] = useState<Picked | null>(null);
+  const [step, setStep] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
@@ -59,16 +61,30 @@ export default function ReportBug() {
     }
   };
 
+  const addVideo = async () => {
+    setError(null);
+    try {
+      const v = await pickRecording();
+      if (v) {
+        haptic('tick');
+        setVideo(v);
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
   const submit = async () => {
     setBusy(true);
     setError(null);
     try {
-      await sendBugReport(me.id, body, steps, shots);
+      await sendBugReport(me.id, body, steps, shots, video, setStep);
       haptic('success');
       showToast('Bug report sent. Thank you!');
       setBody('');
       setSteps('');
       setShots([]);
+      setVideo(null);
       setSent(true);
       load();
     } catch (e) {
@@ -76,6 +92,7 @@ export default function ReportBug() {
       setError((e as Error).message);
     } finally {
       setBusy(false);
+      setStep('');
     }
   };
 
@@ -160,11 +177,38 @@ export default function ReportBug() {
             ) : null}
           </View>
 
+          <View style={{ gap: 8 }}>
+            <MonoLabel>Screen recording (optional)</MonoLabel>
+            {video ? (
+              <Row gap={10} style={{ backgroundColor: c.s2, borderRadius: 12, padding: 10, justifyContent: 'space-between' }}>
+                <Row gap={10} style={{ flex: 1 }}>
+                  <Video size={20} color={c.tx} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[type.callout, { color: c.tx }]}>Recording added</Text>
+                    <Text style={[type.caption, { color: c.sub }]}>
+                      {video.durationMs ? `${Math.round(video.durationMs / 1000)} s` : 'Video'}
+                      {video.size ? ` · ${(video.size / 1024 / 1024).toFixed(1)} MB` : ''}
+                    </Text>
+                  </View>
+                </Row>
+                <Pressable accessibilityRole="button" accessibilityLabel="Remove recording" onPress={() => setVideo(null)} hitSlop={8}>
+                  <X size={18} color={c.sub} />
+                </Pressable>
+              </Row>
+            ) : (
+              <Button title="Add a screen recording" variant="secondary" small icon={Video} onPress={addVideo} style={{ alignSelf: 'flex-start' }} />
+            )}
+            <Text style={[type.caption, { color: c.faint }]}>
+              {Platform.OS === 'android' ? 'Record with Screen record in your quick settings (swipe down from the top), then add it here. ' : ''}
+              Up to {MAX_VIDEO_SEC / 60} minutes and {MAX_VIDEO_MB} MB.
+            </Text>
+          </View>
+
           <Text style={[type.caption, { color: c.faint }]}>
             Sent with your report: {deviceInfo()} · app {appVersion()}. Avoid screenshots that show passwords or codes.
           </Text>
           {error ? <Text style={[type.footnote, { color: c.danger }]}>{error}</Text> : null}
-          <Button title={busy ? 'Sending…' : 'Send bug report'} icon={Bug} loading={busy} disabled={!ok || busy} onPress={submit} />
+          <Button title={busy ? step || 'Sending…' : 'Send bug report'} icon={Bug} loading={busy} disabled={!ok || busy} onPress={submit} />
           {!ok && body.length > 0 ? <Text style={[type.caption, { color: c.faint }]}>A few more words, please (at least 10 characters).</Text> : null}
         </View>
       )}
@@ -182,7 +226,11 @@ export default function ReportBug() {
             <Text style={[type.callout, { color: c.tx }]} numberOfLines={3}>
               {r.body}
             </Text>
-            {r.screenshots.length ? <Text style={[type.caption, { color: c.sub }]}>{r.screenshots.length} screenshot{r.screenshots.length > 1 ? 's' : ''}</Text> : null}
+            {r.screenshots.length || r.video ? (
+              <Text style={[type.caption, { color: c.sub }]}>
+                {[r.screenshots.length ? `${r.screenshots.length} screenshot${r.screenshots.length > 1 ? 's' : ''}` : '', r.video ? '1 recording' : ''].filter(Boolean).join(' · ')}
+              </Text>
+            ) : null}
             {r.admin_note ? <Text style={[type.footnote, { color: c.tx }]}>Team note: {r.admin_note}</Text> : null}
           </View>
         ))}
