@@ -27,7 +27,8 @@ export type Tab =
   | 'ads'
   | 'controls'
   | 'security'
-  | 'log';
+  | 'log'
+  | 'team';
 
 /** Console-wide navigation: any page can open a member's record or jump to another page. */
 export const ConsoleNav = createContext<{ go: (t: Tab) => void; openMember: (id: string) => void }>({ go: () => {}, openMember: () => {} });

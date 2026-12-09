@@ -16,9 +16,13 @@ import { haptic } from '../theme/haptics';
 import { c, serifItalic, sig, type, weight } from '../theme/tokens';
 
 export default function Welcome() {
+  return ADMIN_SITE ? <StaffSignIn /> : <MemberWelcome />;
+}
+
+function MemberWelcome() {
   const { auth, error: loadError } = useStore();
   const wide = useWide();
-  const [tab, setTab] = useState<'signup' | 'signin'>(ADMIN_SITE ? 'signin' : 'signup');
+  const [tab, setTab] = useState<'signup' | 'signin'>('signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -219,6 +223,69 @@ export default function Welcome() {
           )}
           </>
           )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+/** Admin website only: staff sign in with the work email and password the owner gave them. No Google, no sign-up,
+ *  no self-service reset (only the owner changes staff passwords, in the console's Team page). */
+function StaffSignIn() {
+  const { auth } = useStore();
+  const wide = useWide();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const valid = /^\S+@\S+\.\S+$/.test(email.trim()) && password.length > 0;
+
+  const submit = async () => {
+    if (!valid || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await auth.signIn(email.trim(), password);
+    } catch (e) {
+      const m = e instanceof Error ? e.message : String(e);
+      setError(/invalid/i.test(m) ? 'Wrong email or password.' : m);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingVertical: 24, justifyContent: 'center' }} keyboardShouldPersistTaps="handled">
+        <View style={{ width: '100%', maxWidth: 400, alignSelf: 'center', gap: 22, paddingBottom: wide ? 80 : 0 }}>
+          <View style={{ gap: 6 }}>
+            <Wordmark size={22} />
+            <MonoLabel>Admin console · staff only</MonoLabel>
+          </View>
+          <Text style={{ fontSize: 34, lineHeight: 38, letterSpacing: -1.2, color: c.tx, ...weight(500) }} accessibilityRole="header">
+            Staff sign in
+          </Text>
+          {cloudConfigured ? (
+            <WebForm onSubmit={submit}>
+              <View style={{ gap: 14 }}>
+                <Input label="Work email" value={email} onChangeText={setEmail} placeholder="name@company.com" autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
+                <Input label="Password" value={password} onChangeText={setPassword} placeholder="Your staff password" secureTextEntry autoComplete="current-password" onSubmitEditing={submit} />
+                {error ? <Text style={[type.footnote, { color: c.danger }]}>{error}</Text> : null}
+              </View>
+            </WebForm>
+          ) : (
+            <Text style={[type.callout, { color: c.sub }]}>Accounts are not configured on this build.</Text>
+          )}
+          <PressableScale
+            onPress={submit}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !valid }}
+            style={{ height: 52, borderRadius: 26, backgroundColor: c.tx, alignItems: 'center', justifyContent: 'center', opacity: valid ? 1 : 0.35 }}
+          >
+            <Text style={[{ fontSize: 16, color: c.bg }, weight(500)]}>{busy ? 'Signing in...' : 'Sign in'}</Text>
+          </PressableScale>
+          <Text style={[type.footnote, { color: c.sub, textAlign: 'center' }]}>Forgot your password? Ask the Shipyard owner to set a new one.</Text>
         </View>
       </ScrollView>
     </SafeAreaView>

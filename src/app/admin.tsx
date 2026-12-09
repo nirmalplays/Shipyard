@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ContentPage } from '../components/admin/ContentPage';
 import { ControlsPage, NotifyPage } from '../components/admin/ControlsPage';
 import { RolesPage } from '../components/admin/RolesPage';
+import { TeamPage, type StaffRole } from '../components/admin/TeamPage';
 import { ConsoleNav, MemberLink, type Tab } from '../components/admin/kit';
 import { MediaPicker, uploadAdminMedia } from '../components/admin/MediaPicker';
 import { MemberDrawer, MembersPage } from '../components/admin/MembersPage';
@@ -48,19 +49,54 @@ export default function Admin() {
       </Screen>
     );
   }
-  if (mode !== 'cloud' || !me?.isAdmin) {
+  return <StaffGate signedIn={mode === 'cloud' && !!me} onSignOut={() => auth.signOut()} />;
+}
+
+type StaffMe = { role: StaffRole; name: string; email: string; password_login: boolean } | null;
+
+/** Only staff accounts signed in with their staff email + password get the console (not Google, not members). */
+function StaffGate({ signedIn, onSignOut }: { signedIn: boolean; onSignOut: () => void }) {
+  const [staff, setStaff] = useState<StaffMe | undefined>(undefined);
+  useEffect(() => {
+    if (!signedIn) return;
+    let alive = true;
+    supabase.rpc('staff_me').then(({ data }) => alive && setStaff((data as StaffMe) ?? null));
+    return () => {
+      alive = false;
+    };
+  }, [signedIn]);
+  if (signedIn && staff === undefined) {
     return (
       <Screen>
-        <Header title="Shipyard admin" />
-        <Empty icon={ShieldCheck} title="Admins only" body="This website is only for the Shipyard team. Your account doesn't have access." />
-        <Button title="Sign out" variant="secondary" onPress={() => auth.signOut()} style={{ alignSelf: 'center' }} />
+        <ActivityIndicator color={c.ac} style={{ marginTop: 80 }} />
       </Screen>
     );
   }
-  return <Console />;
+  if (!signedIn || !staff || !staff.password_login) {
+    return (
+      <Screen>
+        <Header title="Shipyard admin" />
+        <Empty
+          icon={ShieldCheck}
+          title={staff && !staff.password_login ? 'Use your staff password' : 'Staff only'}
+          body={
+            staff && !staff.password_login
+              ? 'The admin website only accepts your staff email and password. Sign out, then sign in with them.'
+              : "This website is only for Shipyard staff. This account doesn't have access."
+          }
+        />
+        <Button title="Sign out" variant="secondary" onPress={onSignOut} style={{ alignSelf: 'center' }} />
+      </Screen>
+    );
+  }
+  return <Console role={staff.role} />;
 }
 
-const NAV: { group: string; items: { key: Tab; label: string; hint: string }[] }[] = [
+/** Pages each staff role can open. The owner also gets Team. */
+const MOD_TABS: Tab[] = ['overview', 'members', 'reports', 'appeals', 'posts', 'comments', 'stories', 'pool', 'threads', 'pods', 'opps', 'log'];
+const allowed = (role: StaffRole, t: Tab) => (t === 'team' ? role === 'owner' : role === 'moderator' ? MOD_TABS.includes(t) : true);
+
+const ALL_NAV: { group: string; items: { key: Tab; label: string; hint: string }[] }[] = [
   { group: 'Monitor', items: [{ key: 'overview', label: 'Overview', hint: 'What needs you now, platform numbers and the last 14 days.' }] },
   {
     group: 'People',
@@ -97,21 +133,24 @@ const NAV: { group: string; items: { key: Tab; label: string; hint: string }[] }
       { key: 'controls', label: 'Controls', hint: 'Switches for sign-ups, read-only mode, stories, calls and ads, plus the in-app banner.' },
       { key: 'security', label: 'Banned networks', hint: 'IP bans for spam rings and ban evasion.' },
       { key: 'log', label: 'Audit log', hint: 'Every admin action, who took it and why.' },
+      { key: 'team', label: 'Team', hint: 'Staff logins: add employees with their work email and a password, change passwords, roles and access.' },
     ],
   },
 ];
 
-function Console() {
+function Console({ role }: { role: StaffRole }) {
+  const NAV = useMemo(() => ALL_NAV.map((g) => ({ ...g, items: g.items.filter((i) => allowed(role, i.key)) })).filter((g) => g.items.length), [role]);
   const wide = useWide();
   const { auth } = useStore();
   const me = useMe();
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTabRaw] = useState<Tab>('overview');
+  const setTab = useCallback((t: Tab) => { if (allowed(role, t)) setTabRaw(t); }, [role]);
   const [member, setMember] = useState<string | null>(null);
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [review, setReview] = useState(0);
   const [statsTick, setStatsTick] = useState(0);
   const refreshStats = useCallback(() => setStatsTick((n) => n + 1), []);
-  const nav = useMemo(() => ({ go: setTab, openMember: setMember }), []);
+  const nav = useMemo(() => ({ go: setTab, openMember: setMember }), [setTab]);
 
   useEffect(() => {
     let alive = true;
@@ -146,6 +185,7 @@ function Console() {
       {tab === 'controls' ? <ControlsPage /> : null}
       {tab === 'security' ? <SecurityTab /> : null}
       {tab === 'log' ? <LogTab /> : null}
+      {tab === 'team' ? <TeamPage /> : null}
     </>
   );
   const drawer = (

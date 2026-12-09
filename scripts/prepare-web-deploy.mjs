@@ -69,6 +69,5 @@ if (isAdmin) {
       '',
     ].join('\n'),
   );
-  fs.copyFileSync(path.join(root, 'scripts', 'admin-gate', 'middleware.js'), path.join(dist, 'middleware.js'));
 }
 console.log(`${isAdmin ? 'admin ' : ''}dist ready: fonts moved to assets/vendor, ${rewritten} file(s) rewritten, vercel.json written.`);
