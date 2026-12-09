@@ -1,7 +1,8 @@
 // Discover Pods: recommendations first (why each one fits you), then every public Pod with search and categories,
 // then every topic so you can start or join a Pod on anything. Ranking lives in recommend_pods() (0040).
 import { router, useFocusEffect } from 'expo-router';
-import { ChevronLeft, Clapperboard, GraduationCap, Search, Sparkles, Users } from 'lucide-react-native';
+import { ChevronLeft, GraduationCap, Search, Sparkles, Users } from 'lucide-react-native';
+import { ClipsIcon } from '../components/ClipsIcon';
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -88,7 +89,7 @@ export default function Pods() {
             <Text style={[type.callout, weight(500), { color: c.ac }]}>Rather study 1:1? Find a study buddy</Text>
           </Pressable>
           <Pressable onPress={() => router.push('/clips')} accessibilityRole="link" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, alignSelf: 'flex-start' }}>
-            <Icon as={Clapperboard} size={15} color={c.ac} />
+            <Icon as={ClipsIcon} size={15} color={c.ac} />
             <Text style={[type.callout, weight(500), { color: c.ac }]}>Watch Clips from builders</Text>
           </Pressable>
         </View>

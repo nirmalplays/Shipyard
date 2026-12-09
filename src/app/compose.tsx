@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Sheet } from '../components/Sheet';
 import { Avatar, Button, Icon, MonoLabel, Tile } from '../components/ui';
 import { WinComposer } from '../components/WinComposer';
-import { Picked, pickMedia, uploadPostMedia } from '../data/social';
+import { LIMITS, Picked, pickMedia, uploadPostMedia } from '../data/social';
 import { detectLang, Lang, LANGS, langLabel } from '../lib/code';
 import { useMe, useStore } from '../data/store';
 import type { PostType } from '../data/types';
@@ -51,7 +51,7 @@ export default function Compose() {
       const picked = await pickMedia({ multiple: !camera, camera });
       if (!picked.length) return;
       const video = picked.find((f) => f.kind === 'video');
-      setFiles(video ? [video] : [...files.filter((f) => f.kind === 'image'), ...picked].slice(0, 4));
+      setFiles(video ? [video] : [...files.filter((f) => f.kind === 'image'), ...picked].slice(0, LIMITS.photosPerPost));
     } catch (e) {
       showToast(e instanceof Error ? e.message : String(e));
     }

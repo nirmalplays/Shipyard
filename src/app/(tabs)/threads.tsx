@@ -2,7 +2,8 @@
 // Threads by category, people to follow, rising builders, the Got Hired wall and squads looking for people.
 // Every count is real (src/data/explore.ts → 0011_explore.sql). Phone: carousels and lists; desktop: a 2-3 column grid.
 import { router } from 'expo-router';
-import { Bell, Clapperboard, Compass, PartyPopper, Plus, Search, TrendingUp, Users } from 'lucide-react-native';
+import { Bell, Compass, PartyPopper, Plus, Search, TrendingUp, Users } from 'lucide-react-native';
+import { ClipsIcon } from '../../components/ClipsIcon';
 import React, { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -222,7 +223,7 @@ export default function Explore() {
                 accessibilityLabel="Clips"
                 style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Icon as={Clapperboard} size={19} color={c.tx} />
+                <Icon as={ClipsIcon} size={19} color={c.tx} />
               </Pressable>
               <Pressable
                 onPress={() => router.push('/thread/new')}

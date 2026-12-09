@@ -5,7 +5,8 @@
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { Bookmark, ChevronLeft, Clapperboard, Flame, MessageCircle, Plus, Send, Volume2, VolumeX } from 'lucide-react-native';
+import { Bookmark, ChevronLeft, Flame, MessageCircle, Plus, Send, Volume2, VolumeX } from 'lucide-react-native';
+import { ClipsIcon } from './ClipsIcon';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, Share, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
@@ -154,7 +155,7 @@ export function ClipsFeed({ inTab }: { inTab?: boolean }) {
         ListFooterComponent={clips.length ? <PromptCard h={H} bottom={insets.bottom} prompt={prompt.text} week={prompt.week} /> : undefined}
         ListEmptyComponent={
           <View style={{ height: H, alignItems: 'center', justifyContent: 'center', padding: 30, gap: 12 }}>
-            <Icon as={Clapperboard} size={40} color={sig.lime} />
+            <Icon as={ClipsIcon} size={40} color={sig.lime} />
             <Text style={[{ fontSize: 28, color: '#FFFFFF', textAlign: 'center' }, weight(500)]}>
               No clips <Text style={[serifItalic, { color: sig.lime, fontSize: 32 }]}>yet.</Text>
             </Text>
@@ -420,7 +421,7 @@ function RailBtn({ icon, label, count, on, onColor, onPress }: { icon: typeof Fl
 function PromptCard({ h, bottom, prompt, week }: { h: number; bottom: number; prompt: string; week: number }) {
   return (
     <View style={{ height: h, backgroundColor: BG, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 30, paddingBottom: bottom, gap: 16 }}>
-      <Icon as={Clapperboard} size={40} color={sig.lime} />
+      <Icon as={ClipsIcon} size={40} color={sig.lime} />
       <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.5, color: 'rgba(255,255,255,0.6)', textAlign: 'center' }}>{`YOU'RE ALL CAUGHT UP · WEEK ${week} PROMPT`}</Text>
       <Text style={[{ fontSize: 26, lineHeight: 32, color: '#FFFFFF', textAlign: 'center' }, weight(600)]}>{prompt}</Text>
       <Text style={{ color: 'rgba(255,255,255,0.7)', textAlign: 'center', fontSize: 15, lineHeight: 21 }}>

@@ -17,6 +17,7 @@ import { c, mono, serifItalic, sig, type, weight } from '../theme/tokens';
 import { AvatarWithFrame } from './Flair';
 import { MediaViewer, openFile } from './MediaViewer';
 import { SwipeToReply } from './SwipeToReply';
+import { checkVideo, fitPhoto, LIMITS } from '../data/social';
 import { Icon, MonoLabel, timeAgo } from './ui';
 
 export const TAGS: { key: MessageTag | 'all'; label: string }[] = [
@@ -486,7 +487,7 @@ export function Composer({
   onMore?: () => void;
   disabledReason?: string | null;
 }) {
-  const { state, actions } = useStore();
+  const { state, actions, showToast } = useStore();
   const [text, setText] = useState('');
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const rec = useAudioRecorderState(recorder, 200);
@@ -511,16 +512,26 @@ export function Composer({
 
   const pick = async (camera: boolean) => {
     haptic('tick');
-    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images', 'videos'], quality: 0.8, videoMaxDuration: 120 };
+    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images', 'videos'], quality: 0.8, videoMaxDuration: LIMITS.chatVideoSec };
     if (camera) {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) return;
     }
     const res = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
     if (res.canceled || !res.assets[0]) return;
-    const a = res.assets[0];
-    const isVideo = a.type === 'video';
-    if ((a.fileSize ?? 0) > 100 * 1024 * 1024) return;
+    const a0 = res.assets[0];
+    const isVideo = a0.type === 'video';
+    if (isVideo) {
+      try {
+        checkVideo(a0.duration, a0.fileSize, LIMITS.chatVideoSec);
+      } catch (e) {
+        showToast((e as Error).message);
+        return;
+      }
+    }
+    // Photos go out 1080 px wide (Instagram size), which keeps chat media small.
+    const fit = isVideo ? null : await fitPhoto(a0.uri, a0.width, a0.height, a0.mimeType ?? 'image/jpeg');
+    const a = fit?.resized ? { ...a0, uri: fit.uri, mimeType: fit.mime, width: fit.width ?? a0.width, height: fit.height ?? a0.height, fileSize: undefined, fileName: 'photo.jpg' } : a0;
     // Show a preview first: the member can add a caption, swap or remove it before sending.
     setPending({
         kind: isVideo ? 'video' : 'image',

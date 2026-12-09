@@ -1,7 +1,8 @@
 // Home feed (docs/design/screens/Main.dc.html): wordmark, search, inbox, stories with notes,
 // Hot / New / Top / Following, Reddit-style posts.
 import { router } from 'expo-router';
-import { Clapperboard, Search } from 'lucide-react-native';
+import { Search } from 'lucide-react-native';
+import { ClipsIcon } from '../../components/ClipsIcon';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -108,7 +109,7 @@ export default function Home() {
           </Pressable>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Pressable onPress={() => router.push('/clips')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Clips">
-              <Icon as={Clapperboard} size={24} color={c.tx} />
+              <Icon as={ClipsIcon} size={24} color={c.tx} />
             </Pressable>
             <Pressable onPress={() => router.push('/search')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Search">
               <Icon as={Search} size={24} color={c.tx} />

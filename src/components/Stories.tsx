@@ -8,7 +8,7 @@ import { Plus, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { loadStories, Picked, pickMedia, postStory, Story, viewStory } from '../data/social';
+import { LIMITS, loadStories, Picked, pickMedia, postStory, Story, viewStory } from '../data/social';
 import { useMe, useStore } from '../data/store';
 import { haptic } from '../theme/haptics';
 import { c, sig, type } from '../theme/tokens';
@@ -79,7 +79,7 @@ export function StoriesRow() {
     setAdding(null);
     if (mode !== 'cloud') return showToast('Stories need a real account.');
     try {
-      const [f] = await pickMedia({ camera });
+      const [f] = await pickMedia({ camera, maxVideoSec: LIMITS.storyVideoSec });
       if (f) setAdding(f);
     } catch (e) {
       showToast(e instanceof Error ? e.message : String(e));

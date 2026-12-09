@@ -1,5 +1,6 @@
 // Media and the core social actions (0018_social_core.sql): uploads to the public "social-media" bucket
 // (<user id>/<file>), post edit/delete, unsend, stories and profile photos.
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '../lib/supabase';
 import type { PostMedia } from './types';
@@ -30,15 +31,41 @@ export interface Picked {
   name: string;
 }
 
-/** Opens the gallery (or camera) and returns the chosen photos / video. */
-export async function pickMedia(opts: { video?: boolean; multiple?: boolean; camera?: boolean; square?: boolean } = {}): Promise<Picked[]> {
+/** Upload limits, modelled on Instagram: photos are stored 1080 px wide, a post holds up to 10 photos or one video. */
+export const LIMITS = { photoWidth: 1080, photosPerPost: 10, postVideoSec: 90, storyVideoSec: 60, chatVideoSec: 120, fileMB: MAX_MB } as const;
+
+/** Resizes a photo to at most 1080 px wide as a JPEG (what Instagram stores). GIFs and failures keep the original. */
+export async function fitPhoto(uri: string, width?: number, height?: number, mime = 'image/jpeg'): Promise<{ uri: string; mime: string; width?: number; height?: number; resized: boolean }> {
+  if (mime === 'image/gif' || !width || !height) return { uri, mime, width, height, resized: false };
+  try {
+    const ctx = ImageManipulator.manipulate(uri);
+    if (width > LIMITS.photoWidth) ctx.resize({ width: LIMITS.photoWidth });
+    const img = await ctx.renderAsync();
+    const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
+    return { uri: out.uri, mime: 'image/jpeg', width: out.width, height: out.height, resized: true };
+  } catch {
+    return { uri, mime, width, height, resized: false };
+  }
+}
+
+/** Throws a friendly error when a video is too long or too big. */
+export function checkVideo(durationMs: number | null | undefined, size: number | null | undefined, maxSec: number) {
+  if (durationMs && durationMs > (maxSec + 1) * 1000) {
+    throw new Error(`Videos can be up to ${maxSec >= 60 && maxSec % 60 === 0 ? `${maxSec / 60} minute${maxSec > 60 ? 's' : ''}` : `${maxSec} seconds`}. Trim it and try again.`);
+  }
+  if (size && size > LIMITS.fileMB * 1024 * 1024) throw new Error(`Videos can be up to ${LIMITS.fileMB} MB. Trim it or pick a shorter clip.`);
+}
+
+/** Opens the gallery (or camera) and returns the chosen photos / video, with photos resized and videos checked. */
+export async function pickMedia(opts: { video?: boolean; multiple?: boolean; camera?: boolean; square?: boolean; maxVideoSec?: number } = {}): Promise<Picked[]> {
+  const maxSec = opts.maxVideoSec ?? LIMITS.postVideoSec;
   const mediaTypes: ImagePicker.MediaType[] = opts.video === false ? ['images'] : ['images', 'videos'];
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes,
     quality: 0.8,
-    videoMaxDuration: 60,
+    videoMaxDuration: maxSec,
     allowsMultipleSelection: !!opts.multiple,
-    selectionLimit: opts.multiple ? 4 : 1,
+    selectionLimit: opts.multiple ? LIMITS.photosPerPost : 1,
     allowsEditing: !!opts.square,
     aspect: opts.square ? [1, 1] : undefined,
   };
@@ -48,21 +75,29 @@ export async function pickMedia(opts: { video?: boolean; multiple?: boolean; cam
   }
   const res = opts.camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
   if (res.canceled) return [];
-  return res.assets.map((a, i) => {
+  const out: Picked[] = [];
+  for (const [i, a] of res.assets.entries()) {
     const kind: 'image' | 'video' = a.type === 'video' ? 'video' : 'image';
-    const mime = a.mimeType ?? (kind === 'video' ? 'video/mp4' : 'image/jpeg');
-    const ext = (a.fileName?.split('.').pop() ?? mime.split('/')[1] ?? 'bin').toLowerCase();
-    return {
-      uri: a.uri,
-      kind,
-      mime,
-      width: a.width,
-      height: a.height,
-      durationMs: a.duration ?? undefined,
-      size: a.fileSize,
-      name: `${Date.now()}-${i}.${ext === 'quicktime' ? 'mov' : ext}`,
-    };
-  });
+    let mime = a.mimeType ?? (kind === 'video' ? 'video/mp4' : 'image/jpeg');
+    let uri = a.uri;
+    let width = a.width;
+    let height = a.height;
+    let size = a.fileSize;
+    if (kind === 'video') checkVideo(a.duration, a.fileSize, maxSec);
+    else {
+      const fit = await fitPhoto(a.uri, a.width, a.height, mime);
+      if (fit.resized) {
+        uri = fit.uri;
+        mime = fit.mime;
+        width = fit.width ?? width;
+        height = fit.height ?? height;
+        size = undefined;
+      }
+    }
+    const ext = mime === 'image/jpeg' && kind === 'image' ? 'jpg' : (a.fileName?.split('.').pop() ?? mime.split('/')[1] ?? 'bin').toLowerCase();
+    out.push({ uri, kind, mime, width, height, durationMs: a.duration ?? undefined, size, name: `${Date.now()}-${i}.${ext === 'quicktime' ? 'mov' : ext}` });
+  }
+  return out;
 }
 
 /** Uploads one picked file into <uid>/<folder>/ and returns its storage path. */
