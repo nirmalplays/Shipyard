@@ -15,7 +15,7 @@ import { APP, VERSION, SUPPORT, SOCIALS, GROUPS } from './site/content.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'website');
 const SITE = 'https://shipyardapp.vercel.app';
-const V = '61';
+const V = '62';
 const ANDROID_MIN = '7.0'; // React Native minSdk 24
 // From `apksigner verify --print-certs` on both builds (same certificate). Update when the signing key changes.
 const CERT_SHA256 = 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c';

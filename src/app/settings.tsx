@@ -121,6 +121,7 @@ export default function Settings() {
           { kind: 'nav', label: 'Username', value: `@${me.username}`, onPress: () => router.push('/edit-profile') },
           { kind: 'nav', label: 'Account', value: mode === 'cloud' ? 'Synced' : 'Demo, this device only', onPress: () => {} },
           ...(me.isAdmin ? [{ kind: 'nav' as const, label: 'Moderation queue', value: 'Admin', onPress: () => router.push('/admin') }] : []),
+          ...(me.isAdmin ? [{ kind: 'nav' as const, label: 'Bug reports', value: 'Admin', onPress: () => router.push('/bug-reports') }] : []),
         ],
       ],
       [
@@ -236,6 +237,7 @@ export default function Settings() {
         [
           { kind: 'nav', label: 'My reports', value: state.reports.length ? `${state.reports.length} open` : 'None', onPress: () => setSheet('reports') },
           { kind: 'nav', label: 'Community guidelines', onPress: () => setSheet('guidelines') },
+          { kind: 'nav', label: 'Report a bug', value: 'Add screenshots', onPress: () => router.push('/report-bug') },
         ],
       ],
       [

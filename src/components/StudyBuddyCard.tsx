@@ -1,11 +1,12 @@
 // The Study Buddy entry card (top of Learn): you and a "?" partner on either side of a glowing book, joined by a
 // dashed lime arc that a spark travels along. Lime pill CTA, NEW badge, weekly picks line.
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { ArrowRight, BookOpen } from 'lucide-react-native';
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { loadChoseMe } from '../data/studyBuddy';
 import { haptic } from '../theme/haptics';
 import { c, mono, serifItalic, weight } from '../theme/tokens';
 import { Avatar, Icon } from './ui';
@@ -25,6 +26,18 @@ const at = (t: number) => {
 
 export function StudyBuddyCard({ meId, meName, compact }: { meId: string; meName: string; compact?: boolean }) {
   const reduced = useReducedMotion();
+  // People who chose you and are waiting for your answer: the card turns into a call to answer them.
+  const [chose, setChose] = useState<{ id: string; name: string }[]>([]);
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      if (meId) loadChoseMe(meId).then((r) => live && setChose(r)).catch(() => {});
+      return () => {
+        live = false;
+      };
+    }, [meId]),
+  );
+  const first = chose[0]?.name.split(' ')[0] ?? '';
   const spark = useSharedValue(0.5);
   const pulse = useSharedValue(0);
   const bob = useSharedValue(0);
@@ -49,7 +62,7 @@ export function StudyBuddyCard({ meId, meName, compact }: { meId: string; meName
         router.push('/study-buddy');
       }}
       accessibilityRole="button"
-      accessibilityLabel="Study Buddy. Get matched with someone studying the same thing, new picks every Monday."
+      accessibilityLabel={chose.length ? `${chose.length === 1 ? `${first} chose` : `${chose.length} people chose`} you as their study buddy. Open Study Buddy to answer.` : 'Study Buddy. Get matched with someone studying the same thing, new picks every Monday.'}
       style={({ pressed }) => ({ borderRadius: 26, overflow: 'hidden', transform: [{ scale: pressed ? 0.98 : 1 }], minHeight: compact ? 140 : 168, borderWidth: 1, borderColor: 'rgba(200,255,77,0.25)' })}
     >
       <Svg style={{ position: 'absolute' }} width="100%" height="100%">
@@ -71,16 +84,24 @@ export function StudyBuddyCard({ meId, meName, compact }: { meId: string; meName
         <View style={{ flex: 1, gap: 7 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 7, backgroundColor: c.ac }}>
-              <Text style={[{ fontFamily: mono, fontSize: 10, letterSpacing: 1, color: '#FFFFFF' }, weight(600)]}>NEW</Text>
+              <Text style={[{ fontFamily: mono, fontSize: 10, letterSpacing: 1, color: '#FFFFFF' }, weight(600)]}>{chose.length ? `${chose.length} WAITING` : 'NEW'}</Text>
             </View>
-            <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.2, color: 'rgba(255,255,255,0.8)' }}>PICKS EVERY MONDAY</Text>
+            <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.2, color: 'rgba(255,255,255,0.8)' }}>{chose.length ? 'SOMEONE CHOSE YOU' : 'NEW PICKS EVERY DAY'}</Text>
           </View>
-          <Text style={[{ fontSize: 26, lineHeight: 30, letterSpacing: -0.8, color: '#FFFFFF' }, weight(500)]}>
-            Find your <Text style={[serifItalic, { fontSize: 31, color: c.ac }]}>study buddy.</Text>
+          {chose.length ? (
+            <Text style={[{ fontSize: 24, lineHeight: 29, letterSpacing: -0.7, color: '#FFFFFF' }, weight(500)]}>
+              {chose.length === 1 ? first : `${first} +${chose.length - 1}`} chose you as their <Text style={[serifItalic, { fontSize: 28, color: c.ac }]}>study buddy.</Text>
+            </Text>
+          ) : (
+            <Text style={[{ fontSize: 26, lineHeight: 30, letterSpacing: -0.8, color: '#FFFFFF' }, weight(500)]}>
+              Find your <Text style={[serifItalic, { fontSize: 31, color: c.ac }]}>study buddy.</Text>
+            </Text>
+          )}
+          <Text style={{ fontSize: 13, lineHeight: 18, color: 'rgba(255,255,255,0.78)' }}>
+            {chose.length ? 'Choose them back to pair up, or say not now. It is up to you.' : "Matched on what you study and when you're free."}
           </Text>
-          <Text style={{ fontSize: 13, lineHeight: 18, color: 'rgba(255,255,255,0.78)' }}>{"Matched on what you study and when you're free."}</Text>
           <View style={{ flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 6, marginTop: 4, height: 36, paddingHorizontal: 16, borderRadius: 18, backgroundColor: c.ac }}>
-            <Text style={[{ fontSize: 14, color: '#FFFFFF' }, weight(600)]}>Start matching</Text>
+            <Text style={[{ fontSize: 14, color: '#FFFFFF' }, weight(600)]}>{chose.length ? 'See who chose you' : 'Start matching'}</Text>
             <Icon as={ArrowRight} size={15} color="#FFFFFF" />
           </View>
         </View>
@@ -103,7 +124,7 @@ export function StudyBuddyCard({ meId, meName, compact }: { meId: string; meName
             <Avatar name={meName} userId={meId} size={44} />
           </Animated.View>
           <Animated.View style={[{ position: 'absolute', left: B.x - 24, top: B.y - 24, width: 48, height: 48, borderRadius: 24, borderWidth: 2.5, borderColor: c.ac, borderStyle: 'dashed', backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center' }, themBob]}>
-            <Text style={[serifItalic, { fontSize: 26, color: c.ac }]}>?</Text>
+            {chose.length ? <Avatar name={chose[0].name} userId={chose[0].id} size={43} /> : <Text style={[serifItalic, { fontSize: 26, color: c.ac }]}>?</Text>}
           </Animated.View>
         </View>
       </View>

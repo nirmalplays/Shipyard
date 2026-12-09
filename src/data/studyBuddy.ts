@@ -159,3 +159,21 @@ export function fitReason(p: StudyPerson): string {
   if (!bits.length && p.stack.length) bits.push(`builds with ${p.stack.slice(0, 2).join(' & ')}`);
   return bits.length ? bits.join(' · ') : 'learning on Shipyard right now';
 }
+
+/** People whose choice of you is still open (newest first), for the Study Buddy card on Learn. */
+export async function loadChoseMe(meId: string): Promise<{ id: string; name: string }[]> {
+  const since = new Date(Date.now() - 7 * 864e5).toISOString();
+  const { data, error } = await supabase
+    .from('study_choices')
+    .select('user_id, created_at')
+    .eq('target_id', meId)
+    .eq('status', 'pending')
+    .gt('created_at', since)
+    .order('created_at', { ascending: false })
+    .limit(10);
+  if (error || !data?.length) return [];
+  const ids = data.map((r) => r.user_id as string);
+  const { data: ps } = await supabase.from('profiles').select('id, name').in('id', ids);
+  const names = new Map((ps ?? []).map((p) => [p.id as string, (p.name as string) || 'Someone']));
+  return ids.filter((id) => names.has(id)).map((id) => ({ id, name: names.get(id)! }));
+}
