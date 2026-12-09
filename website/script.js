@@ -70,20 +70,30 @@
   var q = $('#q');
   if (q) {
     var cat = 'all', cats = $$('.cat'), empty = $('#empty');
+    // Typing filters the questions (all words must match). Answers stay closed unless exactly one question is left.
+    // Enter hands the question to Ducky on the Support page.
     var apply = function () {
-      var t = q.value.trim().toLowerCase(), any = false;
+      var t = q.value.trim().toLowerCase(), words = t.length > 1 ? t.split(/s+/) : [], any = false, hits = [];
       $$('.group').forEach(function (g) {
         var shown = 0;
         $$('.qa', g).forEach(function (d) {
-          var ok = (cat === 'all' || d.getAttribute('data-cat') === cat) && (!t || d.textContent.toLowerCase().indexOf(t) > -1);
-          d.classList.toggle('hide', !ok); if (ok) shown++;
-          if (t && ok) d.open = true;
+          var txt = d.textContent.toLowerCase();
+          var ok = (cat === 'all' || d.getAttribute('data-cat') === cat) && words.every(function (w) { return txt.indexOf(w) > -1; });
+          d.classList.toggle('hide', !ok); if (ok) { shown++; hits.push(d); }
+          if (d.getAttribute('data-auto')) { d.open = false; d.removeAttribute('data-auto'); }
         });
         g.classList.toggle('hide', !shown); if (shown) any = true;
       });
+      if (words.length && hits.length === 1 && !hits[0].open) { hits[0].open = true; hits[0].setAttribute('data-auto', '1'); }
       empty.hidden = any;
     };
     q.addEventListener('input', apply);
+    q.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      var v = q.value.trim(); if (!v) return;
+      e.preventDefault();
+      location.href = 'support.html?q=' + encodeURIComponent(v);
+    });
     cats.forEach(function (c) {
       c.addEventListener('click', function () {
         cat = c.getAttribute('data-cat');

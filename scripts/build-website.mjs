@@ -15,7 +15,7 @@ import { APP, VERSION, SUPPORT, SOCIALS, GROUPS } from './site/content.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'website');
 const SITE = 'https://shipyardapp.vercel.app';
-const V = '66';
+const V = '67';
 const ANDROID_MIN = '7.0'; // React Native minSdk 24
 // From `apksigner verify --print-certs` on both builds (same certificate). Update when the signing key changes.
 const CERT_SHA256 = 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c';
@@ -282,11 +282,12 @@ const home = head('Shipyard: Jobless together. Hired together.', 'Shipyard is a 
       <div class="um-copy">
         <span class="kick" data-scr>Jobs &amp; internships</span>
         <h2>Some listings are <mark class="hl hl-sun">too good</mark> to be true.</h2>
-        <p class="sub">Every internship or job posted on Shipyard is checked for scam warning signs before it reaches you. Flagged posts wait for a moderator. <b>Drag the lens</b> over the listing to see what the check sees.</p>
+        <p class="sub">Plenty of apps post whatever they are sent. Shipyard checks every internship and job first. If a listing looks like it could be a scam, it does not go live: a moderator reviews it, and it reaches you only once a person has verified it. <b>Drag the lens</b> to see the kind of thing the check catches.</p>
         <ul class="um-list">
           <li><b>₹</b>Every listing shows its pay, or says it is unpaid.</li>
           <li><b>0</b>You never pay to apply. Ever.</li>
-          <li><b>!</b>Several reports hide a post until it is reviewed.</li>
+          <li><b>✓</b>Possible scams are held for a moderator, never shown to you first.</li>
+          <li><b>!</b>Spot something off? A few reports hide a listing until it is reviewed.</li>
         </ul>
         <button class="btn um-all" id="um-all" type="button" aria-pressed="false">Show every warning sign</button>
       </div>
@@ -451,7 +452,8 @@ const help = head('Help centre | Shipyard', 'Detailed answers about installing S
         <span class="badge"><i></i>Help centre · ${GROUPS.reduce((n, g) => n + g[3].length, 0)} answers</span>
         <h1 class="h-page">How can we <mark class="hl hl-sun">help?</mark></h1>
         <p class="sub">Real, detailed answers about installing, signing in and every part of Shipyard. Search, pick a topic, or <a href="support.html">ask Ducky</a>.</p>
-        <label class="search">${I.search}<span class="sr">Search help</span><input id="q" type="search" placeholder="Try: install, Study Buddy, password, Rep…" autocomplete="off" /></label>
+        <label class="search">${I.search}<span class="sr">Search help</span><input id="q" type="search" placeholder="Try: install, Study Buddy, password, Rep…" autocomplete="off" enterkeyhint="search" /></label>
+        <p class="search-hint">Press <kbd>Enter</kbd> to ask Ducky, our help bot</p>
       </div>
     </section>
     <section class="help-grid">

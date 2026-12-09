@@ -653,3 +653,5 @@ kbd { display: inline-block; font: 700 12px var(--mono); background: #fff; color
 .slot .pop { position: absolute; left: 50%; top: 50%; width: 150%; max-width: none; height: auto; transform: translate(-50%, -50%) scale(0) rotate(-20deg); opacity: 0; pointer-events: none; transition: transform .5s var(--spring), opacity .2s; }
 .slot.popin .pop { transform: translate(-50%, -50%) scale(1) rotate(-6deg); opacity: 1; }
 .ph .fly.gone { opacity: .25; transition: opacity .3s; }
+.search-hint { margin-top: 12px; font: 500 13px var(--mono); color: var(--ink-3); }
+.search-hint kbd { font: 700 12px var(--mono); background: #fff; border: 2px solid var(--ink); border-radius: 6px; padding: 1px 6px; box-shadow: 2px 2px 0 var(--ink); }
