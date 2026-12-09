@@ -3,9 +3,10 @@
 import { router, useFocusEffect } from 'expo-router';
 import { ChevronLeft, Clapperboard, GraduationCap, Search, Sparkles, Users } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { HRow } from '../components/HRow';
 import { Avatar, Button, Empty, Icon, MonoLabel, useWide } from '../components/ui';
 import { joinLearning, whenLabel } from '../data/learning';
 import { lookFor, PodDiscovery, PodPick, recommendPods, TopicPick } from '../data/pods';
@@ -124,11 +125,11 @@ export default function Pods() {
                   <Icon as={Sparkles} size={14} color={c.ac} />
                   <MonoLabel>For you</MonoLabel>
                 </View>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: pad, gap: 12, paddingTop: 10 }} snapToInterval={292} decelerationRate="fast">
+                <HRow arrowTop={10} contentContainerStyle={{ paddingHorizontal: pad, gap: 12, paddingTop: 10 }} snapToInterval={Platform.OS === 'web' ? undefined : 292} decelerationRate="fast">
                   {forYou.map((p, i) => (
                     <PodHero key={p.pod_id} p={p} first={i === 0} busy={busy === p.pod_id} onJoin={() => join(p.pod_id, { podId: p.pod_id })} onOpen={() => router.push(`/learning/${p.pod_id}`)} name={name} />
                   ))}
-                </ScrollView>
+                </HRow>
               </>
             ) : null}
 
@@ -148,7 +149,7 @@ export default function Pods() {
                 <TextInput value={q} onChangeText={setQ} placeholder="Search Pods and topics: React, DSA, system design..." placeholderTextColor={c.faint} style={[type.callout, { flex: 1, color: c.tx }]} autoCapitalize="none" />
               </View>
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: pad, gap: 8, paddingVertical: 12 }}>
+            <HRow contentContainerStyle={{ paddingHorizontal: pad, gap: 8, paddingVertical: 12 }}>
               {cats.map((k) => {
                 const on = k === cat;
                 const look = lookFor(k);
@@ -158,7 +159,7 @@ export default function Pods() {
                   </Pressable>
                 );
               })}
-            </ScrollView>
+            </HRow>
 
             <View style={{ paddingHorizontal: pad, gap: 8 }}>
               <MonoLabel>All Pods · {allPods.length}</MonoLabel>
