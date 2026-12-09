@@ -139,10 +139,18 @@ const inView = (el, m = 0) => { const r = el.getBoundingClientRect(); return r.b
       else text.append(n);
     });
     const parts = [...text.children];
-    const slots = $$('.slot', text), flies = $('.ph .fly', say);
+    const slots = $$('.slot', text), flies = $$('.ph .fly', say), row = $('.phones', say);
+    // each box also holds its own copy of the sticker: on narrow screens it pops in place (the phone row scrolls
+    // sideways and would clip a sticker flying out of it); on wide screens the phone's sticker flies over
+    slots.forEach((sl, k) => { if (flies[k]) { const im = document.createElement('img'); im.src = flies[k].currentSrc || flies[k].src; im.alt = ''; im.className = 'pop'; sl.append(im); } });
+    const popMode = () => innerWidth < 1100 || (row && row.scrollWidth > row.clientWidth + 2);
     const placed = new Array(slots.length).fill(false);
     const place = (k, on) => {
       const f = flies[k], s = slots[k];
+      if (!f) return;
+      s.classList.toggle('popin', on && popMode());
+      if (popMode()) { f.style.transform = 'none'; f.classList.toggle('gone', on); s.classList.toggle('full', on); return; }
+      f.classList.remove('gone');
       if (on) {
         f.style.transform = 'none';
         const a = f.getBoundingClientRect(), b = s.getBoundingClientRect();

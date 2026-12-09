@@ -648,3 +648,8 @@ kbd { display: inline-block; font: 700 12px var(--mono); background: #fff; color
   .duck-big { display: none; }
   .chat-reset { white-space: nowrap; }
 }
+
+/* statement boxes: a sticker pops into each one as the sentence lights up (phones), or flies in from the screens (wide) */
+.slot .pop { position: absolute; left: 50%; top: 50%; width: 150%; max-width: none; height: auto; transform: translate(-50%, -50%) scale(0) rotate(-20deg); opacity: 0; pointer-events: none; transition: transform .5s var(--spring), opacity .2s; }
+.slot.popin .pop { transform: translate(-50%, -50%) scale(1) rotate(-6deg); opacity: 1; }
+.ph .fly.gone { opacity: .25; transition: opacity .3s; }
