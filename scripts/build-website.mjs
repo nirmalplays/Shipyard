@@ -11,7 +11,7 @@ import { APP, VERSION, SUPPORT, SOCIALS, GROUPS } from './site/content.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'website');
 const SITE = 'https://shipyardapp.vercel.app';
-const V = '50'; // cache-buster for styles.css / script.js
+const V = '51'; // cache-buster for styles.css / script.js
 const ANDROID_MIN = '7.0'; // React Native minSdk 24
 // From `apksigner verify --print-certs` on both builds (same certificate). Update when the signing key changes.
 const CERT_SHA256 = 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c';
@@ -110,7 +110,6 @@ const foot = `  </main>
         <nav aria-label="Support"><span class="mono">Support</span><span class="foot-note">Email us, we reply to every message</span><a href="mailto:${SUPPORT}" class="mail">${SUPPORT}</a></nav>
       </div>
     </div>
-    <div class="foot-word" aria-hidden="true">SHIPYARD</div>
     <div class="foot-bar mono"><span>© <span id="yr">2026</span> Shipyard</span><span>Android app v${VERSION}</span><span>Nobody ships alone</span></div>
   </footer>
   <script src="script.js?v=${V}" defer></script>
@@ -129,7 +128,7 @@ const LOOP = [
 ];
 const INSIDE = [
   { id: 'pods', scene: 'pods', tab: 'Pods', h: 'A crew at your level.', p: 'Small groups matched on goals, level, stack, city and graduation year. Chat, call and run mock interviews together.', facts: [['Matching', 'Five profile fields decide your crew'], ['Talk', 'Group chat, voice and video calls'], ['One to one', 'Study Buddy pairs you with a single partner']] },
-  { id: 'learn', scene: 'learn', tab: 'Learn', h: 'Learn what gets asked.', p: 'Short lessons across forty-nine topics, live classes from mentors, and progress saved to your account.', facts: [['Topics', '49, from basics to interview depth'], ['Live', 'Classes from mentors and Learning Pods'], ['Progress', 'Carry on from any phone or the web']] },
+  { id: 'learn', scene: 'learn', tab: 'Learn', h: 'Learn what gets asked.', p: 'Short lessons across forty-nine topics, live classes from mentors, and progress saved to your account.', facts: [['Depth', 'From the basics to interview-level detail'], ['Live', 'Classes from mentors and Learning Pods'], ['Progress', 'Carry on from any phone or the web']] },
   { id: 'skill', scene: 'skill', tab: 'Skill Check', h: 'Prove it in forty minutes.', p: 'Twenty questions on one topic, mixing multiple choice, written answers and coding tasks.', facts: [['Grading', 'AI marks answers against a model answer'], ['Feedback', 'See exactly where you lost marks'], ['Next step', 'A low score tells you what to study']] },
   { id: 'jobs', scene: 'jobs', tab: 'Jobs', h: 'Listings you can trust more.', p: 'Internships and jobs from companies, startups and clubs, remote, hybrid and on-site.', facts: [['Pay', 'The stipend is on the listing'], ['Cost', 'You never pay to apply'], ['Safety', 'Every listing carries a scam-risk score']] },
   { id: 'career', scene: 'career', tab: 'Career', h: 'Run your search like a project.', p: 'Build your resume, track every application and get a second pair of eyes before you send it.', facts: [['Resume', 'Builder plus reviews from mentors and peers'], ['Tracker', 'Applications and interviews in one place'], ['Mocks', 'Book a free one-to-one with a member']] },
@@ -190,7 +189,7 @@ const home = head('Shipyard: jobless together, hired together', 'Shipyard is a f
       </div>
       <div class="try-card">
         <div class="tc-video" id="film-box">
-          <video id="film-v" preload="none" playsinline poster="scenes/dock.jpg"><source src="img/launch.mp4" type="video/mp4" /></video>
+          <video id="film-v" preload="none" playsinline><source src="img/launch.mp4" type="video/mp4" /></video>
           <button class="film-play" id="film-play" type="button" aria-label="Play the launch film"><span class="fp-btn">${I.play}</span><span class="fp-t"><b>Watch the launch film</b><small class="mono">37 s · sound on</small></span></button>
         </div>
       </div>
@@ -274,7 +273,7 @@ const download = head('Download Shipyard for Android', 'Download the Shipyard An
           <h1>Shipyard<br />${em('for Android.')}</h1>
           <p class="lead">Free, and no account needed to install. Download the file, open it, allow your browser to install apps once, and you are in. About a minute, start to finish.</p>
           <div class="cta"><a class="btn btn-white" id="dl-main" href="downloads/${B64.file}" download>${I.down}Download for Android</a><a class="btn btn-ghost" href="#install">Install steps</a></div>
-          <p class="trust mono" id="dl-meta" data-32="v${VERSION} · 32-bit · ${B32.mb} MB · Android ${ANDROID_MIN}+">v${VERSION} · 64-bit · ${B64.mb} MB · Android ${ANDROID_MIN}+</p>
+          <p class="trust mono" id="dl-meta" data-32="v${VERSION} · 32-bit · ${B32.mb} MB · Android ${ANDROID_MIN}+ · Released ${RELEASED}">v${VERSION} · 64-bit · ${B64.mb} MB · Android ${ANDROID_MIN}+ · Released ${RELEASED}</p>
         </div>
         <div class="card appc">
           <div class="app-top"><img src="img/icon.svg" alt="Shipyard app icon" width="64" height="64" /><div><b>Shipyard</b><small class="mono">v${VERSION} · Android ${ANDROID_MIN}+</small></div></div>
@@ -357,7 +356,6 @@ const download = head('Download Shipyard for Android', 'Download the Shipyard An
 const qa = (cat, q, a) => `<details class="qa" data-cat="${cat}"><summary>${q}<i aria-hidden="true"></i></summary><div class="ans">${a}</div></details>`;
 const help = head('Help centre | Shipyard', 'Install guide, account help and detailed answers about Pods, Skill Checks, listings, safety and troubleshooting for the Shipyard app.', 'help') + `
     <section class="ptop ptop-s">
-      <img class="ptop-bg dim" src="scenes/career.jpg" alt="" width="1280" height="720" />
       <div class="hero-shade" aria-hidden="true"></div>
       <div class="ptop-in">
         <span class="mono kick"><i class="dot"></i>Help centre</span>
