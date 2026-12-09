@@ -27,6 +27,10 @@ import '../lib/livekitSetup';
 import { ADMIN_SITE } from '../lib/site';
 import { TwoFactorPrompt } from '../components/TwoFactor';
 import { NewPasswordSheet } from '../components/ForgotPassword';
+import { installWebWheel } from '../lib/webWheel';
+
+// Computers: the mouse wheel also scrolls sideways rows (Pods For you, Explore carousels, stories, chips).
+installWebWheel();
 
 const APP_SCREENS = [
   '(tabs)',
