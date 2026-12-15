@@ -80,7 +80,7 @@ export default function CodeHub() {
               <MonoLabel>PLAYGROUND</MonoLabel>
             </View>
             <Text style={[{ fontSize: 24, letterSpacing: -0.5, color: c.tx, marginTop: 6 }, weight(600)]}>Run anything</Text>
-            <Text style={[type.footnote, { color: c.sub, marginTop: 4 }]}>Python, JavaScript, TypeScript, SQL on a sample database, and HTML with a live preview. Nothing to install.</Text>
+            <Text style={[type.footnote, { color: c.sub, marginTop: 4 }]}>Python, JavaScript, TypeScript, Java, C++ and C, SQL on a sample database, and HTML with a live preview. Nothing to install.</Text>
           </Pressable>
         </View>
 

@@ -25,7 +25,7 @@ import {
   typedMatches,
 } from '../../../data/coding';
 import { useStore } from '../../../data/store';
-import { Lang, LANG_LABEL, RunResult, runCode, RUNNABLE_HERE } from '../../../lib/runner';
+import { COMPILED, Lang, LANG_LABEL, RunResult, runCode, RUNNABLE_HERE, Sig } from '../../../lib/runner';
 import { checkWeb, WEB_CHECKS_HERE, WebCheck, WebCheckResult } from '../../../lib/webcheck';
 import { haptic } from '../../../theme/haptics';
 import { c, mono, sig, type, weight } from '../../../theme/tokens';
@@ -121,7 +121,8 @@ function ProblemView({ id, d, t }: { id: string; d?: string; t?: string }) {
         haptic(ok ? 'success' : 'error');
         await mark(ok, { language: 'html', code });
       } else {
-        const r = await runCode({ lang: lang as Lang, code, mode: 'tests', entry: p.entry, tests: p.tests as never, setup: p.setup });
+        const sig = (p.langs as Record<string, { sig?: Sig }>)[lang]?.sig;
+        const r = await runCode({ lang: lang as Lang, code, mode: 'tests', entry: p.entry, tests: p.tests as never, setup: p.setup, sig });
         setRun(r);
         haptic(r.ok ? 'success' : 'error');
         await mark(r.ok, { language: lang, code });
@@ -231,7 +232,13 @@ function ProblemView({ id, d, t }: { id: string; d?: string; t?: string }) {
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <Button title={p.kind === 'web' ? 'Check my page' : p.kind === 'sql' ? 'Run query' : 'Run tests'} onPress={runIt} loading={running} disabled={!canRun || running} />
             <Button title="Reset" variant="secondary" icon={RotateCcw} onPress={() => setCode(starter)} />
-            {running && !run ? <Text style={[type.caption, { color: c.sub }]}>The first run loads the {LANG_LABEL[lang as Lang] ?? ''} engine. A few seconds.</Text> : null}
+            {running && !run ? (
+              <Text style={[type.caption, { color: c.sub, flexShrink: 1 }]}>
+                {COMPILED.includes(lang as Lang)
+                  ? `Compiling… The first run downloads the ${lang === 'java' ? 'Java compiler (about 4 MB)' : 'C/C++ compiler (about 25 MB) and can take a minute'}.`
+                  : `The first run loads the ${LANG_LABEL[lang as Lang] ?? ''} engine. A few seconds.`}
+              </Text>
+            ) : null}
           </View>
           {!canRun ? <Text style={[type.footnote, { color: c.sub }]}>Running answers needs the latest Shipyard app (get it at shipyardapp.vercel.app) or the web app at shipyard-orcin.vercel.app.</Text> : null}
           {run ? <RunOutput r={run} sql={p.kind === 'sql'} /> : null}

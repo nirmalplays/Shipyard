@@ -1,4 +1,4 @@
-// Playground: run Python, JavaScript or TypeScript, query a sample SQL database, or preview HTML. Runs on the member's
+// Playground: run Python, JavaScript, TypeScript, Java, C++ or C, query a sample SQL database, or preview HTML. Runs on the member's
 // own device; nothing is saved to the server. The last code per language is kept for this visit.
 import { router } from 'expo-router';
 import { ChevronLeft, Play, RotateCcw } from 'lucide-react-native';
@@ -43,6 +43,46 @@ const users: User[] = [
 const names: string[] = users.filter((u) => u.stack.includes('react')).map((u) => u.name);
 console.log(names);
 `,
+  java: `// Java, compiled on your device. The class with main() runs.
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        int[] nums = {4, 8, 15, 16, 23, 42};
+        int sum = 0;
+        for (int n : nums) sum += n;
+        System.out.println("sum: " + sum);
+
+        List<String> names = new ArrayList<>(List.of("Ravi", "Asha", "Meera"));
+        Collections.sort(names);
+        System.out.println("sorted: " + names);
+    }
+}
+`,
+  cpp: `// C++20, compiled on your device.
+#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    vector<int> nums = {4, 8, 15, 16, 23, 42};
+    cout << "sum: " << accumulate(nums.begin(), nums.end(), 0) << "\n";
+
+    map<string, int> count;
+    for (string w : {"ship", "yard", "ship"}) count[w]++;
+    for (auto& [word, n] : count) cout << word << " x" << n << "\n";
+}
+`,
+  c: `// C17, compiled on your device.
+#include <stdio.h>
+
+int main(void) {
+    int nums[] = {4, 8, 15, 16, 23, 42};
+    int sum = 0;
+    for (int i = 0; i < 6; i++) sum += nums[i];
+    printf("sum: %d\n", sum);
+    return 0;
+}
+`,
   sql: `-- A sample database: departments, employees, customers, products, orders, order_items.
 SELECT d.name AS department, COUNT(e.id) AS people, ROUND(AVG(e.salary)) AS avg_salary
 FROM departments d
@@ -68,7 +108,14 @@ ORDER BY people DESC;
 </html>
 `,
 };
-const ORDER: PLang[] = ['python', 'javascript', 'typescript', 'sql', 'html'];
+const ORDER: PLang[] = ['python', 'javascript', 'typescript', 'java', 'cpp', 'c', 'sql', 'html'];
+
+const loadingText = (l: Lang) =>
+  l === 'cpp' || l === 'c'
+    ? 'Compiling… The first run downloads the C/C++ compiler (about 25 MB), so it can take a minute.'
+    : l === 'java'
+      ? 'Compiling… The first run downloads the Java compiler (about 4 MB).'
+      : `Loading ${LANG_LABEL[l]}… the first run takes a few seconds.`;
 
 export default function Playground() {
   const wide = useWide();
@@ -108,7 +155,7 @@ export default function Playground() {
         {!res.stdout && !res.error && !res.table ? <Text style={[type.footnote, { color: c.sub }]}>Ran with no output. Print something to see it here.</Text> : null}
       </View>
     ) : (
-      <Text style={[type.footnote, { color: c.sub }]}>{busy ? `Loading ${LANG_LABEL[lang]}… the first run takes a few seconds.` : 'Press Run to see the output here.'}</Text>
+      <Text style={[type.footnote, { color: c.sub }]}>{busy ? loadingText(lang) : 'Press Run to see the output here.'}</Text>
     );
 
   return (
@@ -135,7 +182,7 @@ export default function Playground() {
         {!canRun ? <Text style={[type.footnote, { color: c.sub }]}>Running code needs the latest Shipyard app (get it at shipyardapp.vercel.app) or the web app at shipyard-orcin.vercel.app.</Text> : null}
         <View style={{ flexDirection: wide ? 'row' : 'column', gap: 16 }}>
           <View style={{ flex: wide ? 1.2 : undefined, gap: 10 }}>
-            <CodeEditor value={code} onChange={setCode} minLines={16} label={`${lang} code`} />
+            <CodeEditor value={code} onChange={setCode} minLines={16} label={`${lang === 'html' ? 'HTML' : LANG_LABEL[lang]} code`} />
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {lang !== 'html' ? <Button title="Run" icon={Play} onPress={run} loading={busy} disabled={!canRun || busy} /> : null}
               <Button

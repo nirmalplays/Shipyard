@@ -50,6 +50,58 @@ function starters(sig, langs) {
   return out;
 }
 
+// ---- Java, C++ and C (DSA-style sheets). Types come from the TypeScript signature plus the actual test values:
+// a number is int if every value fits in 32 bits, long if it is a larger whole number, double otherwise.
+const COMPILED_SHEETS = new Set(['dsa', 'arrays', 'algorithms', 'graphs']);
+const RESERVED = new Set('abstract assert auto bool boolean break byte case catch char class const continue default delete do double else enum extends final finally float for friend goto if implements import inline instanceof int interface long namespace native new operator package private protected public register return short signed sizeof static struct super switch synchronized template this throw throws transient try typedef typename union unsigned using var virtual void volatile while'.split(' '));
+const DOUBLE_WORDS = /\b(average|mean|median|ratio|probability|decimal|fraction)\b/i;
+function numKind(values) {
+  if (values.some((v) => typeof v !== 'number' || !Number.isFinite(v))) return null;
+  if (values.some((v) => !Number.isInteger(v))) return 'double';
+  if (values.some((v) => Math.abs(v) > 2147483647)) return 'long';
+  return 'int';
+}
+// ts type + every value seen for it -> neutral type ('int[]', 'string', ...) or null if Java/C/C++ cannot take it
+function neutral(ts, values, preferDouble) {
+  ts = ts.trim();
+  if (ts.endsWith('[]')) {
+    if (!values.every(Array.isArray)) return null;
+    const inner = neutral(ts.slice(0, -2), values.flat(), preferDouble);
+    return inner && inner + '[]';
+  }
+  if (ts === 'string') return values.every((v) => typeof v === 'string') ? 'string' : null;
+  if (ts === 'boolean') return values.every((v) => typeof v === 'boolean') ? 'bool' : null;
+  if (ts === 'number') { const k = numKind(values); return k && (preferDouble ? 'double' : k); }
+  return null;
+}
+const depthOf = (t) => (t.match(/\[\]/g) ?? []).length;
+const baseOf = (t) => t.replace(/\[\]/g, '');
+const J = { int: 'int', long: 'long', double: 'double', bool: 'boolean', string: 'String' };
+const CP = { int: 'int', long: 'long long', double: 'double', bool: 'bool', string: 'string' };
+const CC = { int: 'int', long: 'long long', double: 'double', bool: 'bool', string: 'char*' };
+const jT = (t) => J[baseOf(t)] + '[]'.repeat(depthOf(t));
+const cppT = (t) => { let s = CP[baseOf(t)]; for (let i = 0; i < depthOf(t); i++) s = `vector<${s}>`; return s; };
+const zero = { int: '0', long: '0', double: '0.0', bool: 'false' };
+function compiledStarters(p, tests) {
+  const [entry, params, ret] = p.sig;
+  const dbl = DOUBLE_WORDS.test(p.title + ' ' + p.statement);
+  const ps = params.map(([, t], k) => neutral(t, tests.map((x) => x.args[k]), false));
+  const r = neutral(ret, tests.map((x) => x.expect), dbl && ret.trim() === 'number');
+  if (!r || ps.some((x) => !x)) return {};
+  const names = params.map(([n]) => (RESERVED.has(n) ? n + '_' : n));
+  const sig = { params: ps, ret: r };
+  const out = {};
+  out.java = { sig, starter: `import java.util.*;\n\nclass Solution {\n    public ${jT(r)} ${entry}(${ps.map((t, k) => `${jT(t)} ${names[k]}`).join(', ')}) {\n        // Write your code here\n        return ${depthOf(r) || r === 'string' ? 'null' : zero[r]};\n    }\n}\n` };
+  out.cpp = { sig, starter: `class Solution {\npublic:\n    ${cppT(r)} ${entry}(${ps.map((t, k) => `${depthOf(t) ? cppT(t) + '&' : cppT(t)} ${names[k]}`).join(', ')}) {\n        // Write your code here\n        return {};\n    }\n};\n` };
+  // C: whole numbers, decimals, true/false and text, plus one-level number arrays (passed with their length).
+  const cOk = ps.every((t) => depthOf(t) === 0 || (depthOf(t) === 1 && ['int', 'long', 'double'].includes(baseOf(t)))) && depthOf(r) === 0;
+  if (cOk) {
+    const cps = ps.map((t, k) => (depthOf(t) ? `${CC[baseOf(t)]}* ${names[k]}, int ${names[k]}Size` : `${CC[t]} ${names[k]}`));
+    out.c = { sig, starter: `#include <stdbool.h>\n\n${CC[r]} ${entry}(${cps.join(', ')}) {\n    // Write your code here\n    return ${r === 'string' ? '""' : zero[r]};\n}\n` };
+  }
+  return out;
+}
+
 // Options are written with the right answer anywhere (often first); shuffle them, seeded by the question id so the
 // order is stable between imports, and remap the answer index.
 function shuffled(id, options, answer) {
@@ -83,7 +135,7 @@ const add = async (sheet, list, langs) => {
         if (expect === undefined) throw new Error(`${p.id}: reference returned undefined for ${JSON.stringify(args)}`);
         tests.push(p.unordered ? { args, expect, unordered: true } : { args, expect });
       }
-      rows.push({ ...base, kind: 'code', explanation: p.explanation ?? '', statement: p.statement, langs: starters(p.sig, langs), entry: p.sig[0], setup: '', tests, external_url: null, ref: { lang: 'javascript', code: p.ref.toString() } });
+      rows.push({ ...base, kind: 'code', explanation: p.explanation ?? '', statement: p.statement, langs: { ...starters(p.sig, langs), ...(COMPILED_SHEETS.has(sheet) ? compiledStarters(p, tests) : {}) }, entry: p.sig[0], setup: '', tests, external_url: null, ref: { lang: 'javascript', code: p.ref.toString() } });
     }
   }
 };
@@ -110,6 +162,7 @@ const count = (s) => rows.filter((r) => r.sheet_id === s).length;
 console.log(SHEETS.map((s) => `${s.id}: ${count(s.id)} (${rows.filter((r) => r.sheet_id === s.id && r.external_url).length} link-outs)`).join(' | '));
 
 if (dry) {
+  if (process.env.DUMP) fs.writeFileSync(process.env.DUMP, JSON.stringify(rows.filter((r) => r.langs?.java || r.langs?.cpp)));
   const pos = [0, 0, 0, 0, 0];
   for (const r of rows) if (r.kind === 'mcq') pos[r.tests[0].answer]++;
   console.log('quiz answer positions A-E:', pos.join(' '), '| total', rows.length);

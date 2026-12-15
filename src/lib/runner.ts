@@ -4,9 +4,17 @@
 // terminating the worker. Phones (app 1.1.0+) run the same worker inside a hidden WebView (components/RunnerHost).
 import { Platform } from 'react-native';
 import { call, NATIVE_RUNNER } from './runBridge';
+import { COMPILED_SRC } from './compiledLangs';
 
-export type Lang = 'python' | 'javascript' | 'typescript' | 'sql';
-export const LANG_LABEL: Record<Lang, string> = { python: 'Python', javascript: 'JavaScript', typescript: 'TypeScript', sql: 'SQL' };
+export type Lang = 'python' | 'javascript' | 'typescript' | 'sql' | 'java' | 'cpp' | 'c';
+export const LANG_LABEL: Record<Lang, string> = { python: 'Python', javascript: 'JavaScript', typescript: 'TypeScript', sql: 'SQL', java: 'Java', cpp: 'C++', c: 'C' };
+/** Compiled on the device; the first run downloads the compiler (Java about 4 MB, C/C++ about 25 MB). */
+export const COMPILED: Lang[] = ['java', 'cpp', 'c'];
+/** Types of a function question in Java/C/C++: int | long | double | bool | string, with [] for arrays. */
+export interface Sig {
+  params: string[];
+  ret: string;
+}
 export const RUNNABLE_HERE = Platform.OS === 'web' ? typeof Worker !== 'undefined' : NATIVE_RUNNER;
 
 export interface FnTest {
@@ -43,6 +51,8 @@ export interface RunRequest {
   tests?: (FnTest | SqlTest)[];
   /** SQL: schema + data created before the member's query runs. */
   setup?: string;
+  /** Java/C/C++ function questions. */
+  sig?: Sig;
 }
 
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
@@ -148,12 +158,15 @@ async function runSql(req) {
     return { ok: tests.every((t) => t.pass), stdout: '', tests, table };
   } finally { db.close(); }
 }
+${COMPILED_SRC}
 onmessage = async (ev) => {
   const req = ev.data, t0 = performance.now();
   let res;
   try {
     if (req.lang === 'python') res = await runPy(req);
     else if (req.lang === 'sql') res = await runSql(req);
+    else if (req.lang === 'java') res = await runJava(req);
+    else if (req.lang === 'cpp' || req.lang === 'c') res = await runClangLang(req, req.lang);
     else res = await runJs(req, req.lang === 'typescript' ? await toJs(req.code) : req.code);
   } catch (e) { res = { ok: false, stdout: '', error: String(e && e.message ? e.message : e) }; }
   res.ms = Math.round(performance.now() - t0);
@@ -171,11 +184,14 @@ function getWorker() {
   return worker;
 }
 
+// Compiled languages: compiling takes a few seconds (longer on phones), and the first run downloads the compiler.
+const timeLimit = (lang: Lang, first: number) => (COMPILED.includes(lang) ? (loaded.has(lang) ? 60000 : 180000) : loaded.has(lang) ? 8000 : first);
+
 /** Runs code. The first Python or SQL run downloads its engine (a few MB), so it gets a longer time limit. */
 export function runCode(req: RunRequest): Promise<RunResult> {
   if (!RUNNABLE_HERE) return Promise.resolve({ ok: false, stdout: '', error: 'Running code needs the latest Shipyard app. Update it from shipyardapp.vercel.app, or use the web app.', ms: 0 });
   if (Platform.OS !== 'web') {
-    const limit = loaded.has(req.lang) ? 8000 : 60000;
+    const limit = timeLimit(req.lang, 60000);
     return call<RunResult>({ t: 'run', req }, limit, { ok: false, stdout: '', error: `Stopped after ${limit / 1000} seconds. Look for an infinite loop or a very slow step, or check your connection (the first run downloads the engine).`, ms: limit }).then((r) => {
       if (r.ms < limit) loaded.add(req.lang);
       else loaded.clear();
@@ -184,7 +200,7 @@ export function runCode(req: RunRequest): Promise<RunResult> {
   }
   const w = getWorker();
   const id = ++seq;
-  const limit = loaded.has(req.lang) ? 8000 : 45000;
+  const limit = timeLimit(req.lang, 45000);
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
       w.terminate();

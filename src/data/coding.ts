@@ -1,5 +1,5 @@
 // Coding sheets (0081_coding.sql): sheets, problems and the member's private progress.
-import type { FnTest, Lang, SqlTest } from '../lib/runner';
+import type { FnTest, Lang, Sig, SqlTest } from '../lib/runner';
 import type { WebCheck } from '../lib/webcheck';
 import { supabase } from '../lib/supabase';
 
@@ -43,7 +43,7 @@ export interface Problem {
   sort: number;
   must_do: boolean;
   statement: string;
-  langs: Partial<Record<Lang | 'html', { starter: string }>>;
+  langs: Partial<Record<Lang | 'html', { starter: string; sig?: Sig }>>;
   entry: string;
   setup: string;
   tests: (FnTest | SqlTest | WebCheck | McqTest | TypedTest)[];
