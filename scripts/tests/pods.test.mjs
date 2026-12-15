@@ -46,6 +46,10 @@ const newUser = async (name, extra = {}) => {
     [id, name],
   );
   await c.query(`update profiles set rep = $2, skill_level = $3, strengths = $4 where id = $1`, [id, extra.rep ?? 0, extra.level ?? null, extra.strengths ?? '{}']);
+  // Since 0093 eligibility comes from a certified Skill Check, not self-reported strengths: "strong" = a 90% cert.
+  for (const t of extra.strengths ?? []) {
+    await c.query(`insert into skill_certs (user_id, topic, pct, best_pct) values ($1, $2, 90, 90) on conflict (user_id, topic) do update set pct = 90, best_pct = 90, taken_at = now()`, [id, t]);
+  }
   await c.query(`insert into presence (user_id, last_seen_at) values ($1, now()) on conflict (user_id) do update set last_seen_at = now()`, [id]);
   return id;
 };

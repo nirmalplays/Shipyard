@@ -61,3 +61,6 @@ google-services.json
 # APK builds for the download site (hosted on Vercel, too big for git)
 website/downloads/
 website/rt/
+
+# Certified Skill Check bank (answers): imported into the database, never committed
+.skill-bank/

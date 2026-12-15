@@ -4,8 +4,8 @@
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
-import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, Linking, Platform } from 'react-native';
 import { supabase } from './supabase';
 
 const enabled = Platform.OS === 'android';
@@ -67,4 +67,32 @@ export async function unregisterPush() {
   } catch {
     // ignore
   }
+}
+
+/**
+ * Whether phone notifications are off for this app, plus a way to turn them on: asks again when Android still
+ * allows it, otherwise opens the app's system settings. Re-checked whenever the app comes back to the front.
+ */
+export function usePushPermission(userId: string | null | undefined) {
+  const [off, setOff] = useState(false);
+  useEffect(() => {
+    if (!enabled || !Device.isDevice) return;
+    const check = () => Notifications.getPermissionsAsync().then((p) => setOff(p.status !== 'granted')).catch(() => undefined);
+    check();
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && check());
+    return () => sub.remove();
+  }, []);
+  const turnOn = async () => {
+    const p = await Notifications.getPermissionsAsync();
+    if (p.canAskAgain) {
+      const r = await Notifications.requestPermissionsAsync();
+      if (r.status === 'granted') {
+        setOff(false);
+        if (userId) register().catch(() => undefined);
+        return;
+      }
+    }
+    Linking.openSettings();
+  };
+  return { off, turnOn };
 }

@@ -22,7 +22,12 @@ type Admin = { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ dat
 const PLAN = {
   skill: { mcq: 13, short: 5, code: 2, seconds: 40 * 60 },
   practice: { mcq: 8, short: 3, code: 1, seconds: 25 * 60 },
+  role: { mcq: 18, short: 0, code: 0, seconds: 25 * 60 },
 };
+type Mode = keyof typeof PLAN;
+// Certified tests (migration 0093): drawn from the verified bank, graded exactly. Harder questions are worth more.
+const CERT_TOTAL = { skill: 20, role: 3 } as const; // skill: 20 in total; role: 3 per topic
+const DIFF_POINTS: Record<string, number> = { easy: 1, medium: 2, hard: 3 };
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const fail = (message: string, status = 400) => json({ error: message }, status);
@@ -32,7 +37,41 @@ function levelFor(pct: number) {
 }
 
 // ---------------------------------------------------------------- handlers
-async function start(admin: Admin, uid: string, mode: 'skill' | 'practice', topics: string[]) {
+/**
+ * Builds a Skill Check or role check from the certified bank: the same 30/40/30 easy/medium/hard mix for everyone,
+ * unseen questions first, shuffled questions and options. Returns null when a topic's bank is too small (then the
+ * test is generated the old way).
+ */
+async function certifiedTest(admin: Admin, uid: string, mode: 'skill' | 'role', names: { id: string }[], share: (t: number, i: number) => number) {
+  const per = names.map((_, i) => (mode === 'skill' ? share(CERT_TOTAL.skill, i) : CERT_TOTAL.role));
+  const ids = names.map((n) => n.id);
+  const { data: sizes } = await admin.rpc('skill_bank_sizes', { p_topics: ids });
+  if (!ids.every((t, i) => Number(sizes?.[t] ?? 0) >= Math.max(per[i] * 2, 12))) return null;
+  const { data: drawn, error } = await admin.rpc('skill_bank_draw', { p_user: uid, p_topics: ids, p_per_topic: per });
+  if (error || !Array.isArray(drawn) || drawn.length < per.reduce((a, b) => a + b, 0)) return null;
+  const questions = (drawn as Record<string, unknown>[])
+    .map((b) => ({
+      id: crypto.randomUUID().slice(0, 8),
+      type: 'mcq' as const,
+      topic: String(b.topic),
+      difficulty: String(b.difficulty),
+      prompt: String(b.prompt),
+      code: String(b.code ?? ''),
+      explanation: String(b.explanation ?? ''),
+      points: DIFF_POINTS[String(b.difficulty)] ?? 1,
+      origin: 'bank' as const,
+      bank_id: String(b.id),
+      ...shuffleOptions(b.options as string[], Number(b.answer)),
+    }))
+    .sort(() => Math.random() - 0.5);
+  const { data: test, error: e2 } = await admin.rpc('assess_store', {
+    p_user: uid, p_mode: mode, p_topics: ids, p_questions: questions, p_source: 'cert', p_seconds: questions.length * 75,
+  });
+  if (e2) return fail(e2.message);
+  return json({ ...test, resumed: false, ai: false, certified: true });
+}
+
+async function start(admin: Admin, uid: string, mode: Mode, topics: string[]) {
   const { data: begin, error } = await admin.rpc('assess_begin', { p_user: uid, p_mode: mode, p_topics: topics });
   if (error) return fail(error.message);
   if (begin.resume) return json({ ...begin.resume, resumed: true });
@@ -40,6 +79,10 @@ async function start(admin: Admin, uid: string, mode: 'skill' | 'practice', topi
   const names: { id: string; name: string }[] = begin.topics;
   // Split the plan across topics (first topics get the remainder).
   const share = (total: number, i: number) => Math.floor(total / names.length) + (i < total % names.length ? 1 : 0);
+  if (mode === 'skill' || mode === 'role') {
+    const certified = await certifiedTest(admin, uid, mode, names, share);
+    if (certified) return certified;
+  }
   let note: string | null = null;
   const generated = await Promise.all(
     names.map(async (t, i) => {
@@ -162,8 +205,8 @@ Deno.serve(async (req) => {
   }
   try {
     if (body.action === 'start') {
-      const mode = body.mode === 'skill' ? 'skill' : 'practice';
-      const topics = Array.isArray(body.topics) ? [...new Set((body.topics as unknown[]).map(String))].slice(0, 3) : [];
+      const mode: Mode = body.mode === 'skill' ? 'skill' : body.mode === 'role' ? 'role' : 'practice';
+      const topics = Array.isArray(body.topics) ? [...new Set((body.topics as unknown[]).map(String))].slice(0, mode === 'role' ? 8 : 3) : [];
       return await start(admin, uid, mode, topics);
     }
     if (body.action === 'submit') {

@@ -35,7 +35,7 @@ const rejects = async (sql, p) => {
 const as = async (id, ip) => {
   await c.query('reset role');
   await c.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: id, role: 'authenticated' })]);
-  await c.query(`select set_config('request.headers', $1, true)`, [JSON.stringify(ip ? { 'x-forwarded-for': `${ip}, 10.0.0.1` } : {})]);
+  await c.query(`select set_config('request.headers', $1, true)`, [JSON.stringify(ip ? { 'cf-connecting-ip': ip, 'x-forwarded-for': `${ip}, 10.0.0.1` } : {})]);
   await c.query('set local role authenticated');
 };
 const owner = () => c.query('reset role');
@@ -114,11 +114,15 @@ try {
   await as(admin, '198.51.100.1');
   ok('admin overview counts members', (await one('select admin_overview() j')).j.members >= 3);
   const mine = (await one('select my_cosmetics() j')).j;
-  ok('admins own every cosmetic', mine.length >= 140 && mine.every((x) => x.owned));
-  await c.query(`select equip_cosmetic('profile_effect', 'v3_fx_team')`);
-  ok('admin can equip a certified effect', (await one('select equipped_effect from profiles where id = $1', [admin])).equipped_effect === 'v3_fx_team');
+  ok('admins own every cosmetic', mine.length > 0 && mine.every((x) => x.owned));
+  await owner();
+  // Frames/effects are free for all now; staff-only titles are the locked items.
+  const fx = (await one(`select id from cosmetics where type = 'title' and unlock_kind = 'admin' order by sort limit 1`))?.id;
+  await as(admin, '198.51.100.1');
+  await c.query(`select equip_cosmetic('title', $1)`, [fx]);
+  ok('admin can equip a locked title', (await one('select equipped_title from profiles where id = $1', [admin])).equipped_title === fx);
   await as(bad, '192.0.2.50');
-  ok('members cannot equip locked items', /haven't unlocked/.test((await rejects(`select equip_cosmetic('profile_effect', 'v3_fx_team')`)) ?? ''));
+  ok('members cannot equip locked items', /haven't unlocked/.test((await rejects(`select equip_cosmetic('title', $1)`, [fx])) ?? ''));
 } catch (e) {
   failed++;
   console.error('  ✗ crashed:', e.message);

@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RightRail } from '../../components/RightRail';
 import { StudyBuddyCard } from '../../components/StudyBuddyCard';
-import { AccentTitle, Button, MonoLabel, PressableScale, Tag, Tile, useWide } from '../../components/ui';
+import { AccentTitle, Button, MonoLabel, Tag, Tile, useWide } from '../../components/ui';
 import { ClassItem, createPrivatePod, isLive, joinCall, joinLearning, joinPrivatePod, LearningPod, loadLearning, podName, rsvpClass, Topic, whenLabel } from '../../data/learning';
 import { useMe, useStore } from '../../data/store';
 import { haptic } from '../../theme/haptics';
@@ -66,10 +66,7 @@ export default function Learn() {
   const strong = me.strengths ?? [];
   const canRetake = !me.lastSkillCheck || me.lastSkillCheck < now - 14 * 86_400_000;
   const myPods = data?.pods.filter((p) => p.myRole) ?? [];
-  const otherPods = data?.pods.filter((p) => !p.myRole) ?? [];
   const upcoming = (data?.classes ?? []).filter((cl) => cl.startsAt + cl.minutes * 60_000 > now).slice(0, 8);
-  // Every topic I'm not seated in yet: joining puts me in a random Pod for it (a class of up to 50 active learners).
-  const topicsWithoutPod = (data?.topics ?? []).filter((t) => !data?.pods.some((p) => p.topic === t.id && p.myRole));
 
   const body = (
     <ScrollView showsVerticalScrollIndicator={!wide} contentContainerStyle={{ paddingTop: 22, paddingBottom: 60 }}>
@@ -101,13 +98,27 @@ export default function Learn() {
           ) : (
             <>
               <Text style={{ fontSize: 22, letterSpacing: -0.6, color: '#FFFFFF', ...weight(400) }}>Take the Skill Check</Text>
-              <Text style={[type.callout, { color: sig.onVioletSub }]}>20 fresh questions in 40 minutes: hard multiple choice, written answers and code. Get your level, your strengths, and a Pod for every topic you take.</Text>
+              <Text style={[type.callout, { color: sig.onVioletSub }]}>20 certified questions in 25 minutes, the same fair mix for everyone. Get your level, a certificate per topic (the path to sub-mentor and mentor), and a Pod for every topic you take.</Text>
               <Pressable onPress={() => router.push('/skill-check')} style={{ alignSelf: 'flex-start', height: 36, paddingHorizontal: 18, borderRadius: 18, backgroundColor: '#FFFFFF', justifyContent: 'center', marginTop: 4 }}>
                 <Text style={[type.callout, weight(500), { color: '#000000' }]}>Start</Text>
               </Pressable>
             </>
           )}
         </View>
+
+        {/* Career Playground: pick a role, follow its roadmap and skill tree */}
+        <Pressable
+          onPress={() => router.push('/playground')}
+          accessibilityRole="button"
+          accessibilityLabel="Open the Career Playground"
+          style={({ pressed }) => ({ borderRadius: 24, padding: 16, gap: 6, backgroundColor: pressed ? c.s2 : c.s1, borderWidth: 0.5, borderColor: c.bd })}
+        >
+          <MonoLabel color={c.ac}>Career Playground</MonoLabel>
+          <Text style={[type.headline, { color: c.tx }]}>Train for the role you want</Text>
+          <Text style={[type.callout, { color: c.sub }]}>
+            Forward Deployed Engineer, Data Analyst, SDE and 20+ more. Get a roadmap and a skill tree, find your weak spots, and practise them one topic at a time.
+          </Text>
+        </Pressable>
 
         {/* Practice: coding questions, SQL, HTML/CSS and quizzes by topic */}
         <Pressable
@@ -126,7 +137,7 @@ export default function Learn() {
         {weak.length ? (
           <View style={{ gap: 8 }}>
             <MonoLabel>02 — Areas to strengthen</MonoLabel>
-            <Text style={[type.body, { color: c.tx }]}>You&apos;re weak in these right now. A Learning Pod for each is one tap away.</Text>
+            <Text style={[type.body, { color: c.tx }]}>You&apos;re weak in these right now. Practise them one at a time, or learn with a Pod.</Text>
             {weak.map((t) => {
               const inPod = data?.pods.some((p) => p.topic === t && p.myRole);
               return (
@@ -135,8 +146,11 @@ export default function Learn() {
                   {inPod ? (
                     <Text style={[type.caption, { color: c.sub }]}>In a Pod</Text>
                   ) : (
-                    <Button title="Join a Pod" small loading={busy === 'w' + t} onPress={() => act('w' + t, () => joinLearning({ topic: t }))} />
+                    <Pressable onPress={() => router.push({ pathname: '/pods', params: { q: name(t) } })} accessibilityRole="link" style={{ height: 32, justifyContent: 'center', paddingHorizontal: 6 }}>
+                      <Text style={[type.footnote, { color: c.ac }]}>Find a Pod</Text>
+                    </Pressable>
                   )}
+                  <Button title="Practise" small onPress={() => router.push({ pathname: '/skill-check', params: { mode: 'practice', topics: t, auto: '1' } })} />
                 </View>
               );
             })}
@@ -166,9 +180,9 @@ export default function Learn() {
       >
         <View style={{ position: 'absolute', right: -30, top: -40, width: 160, height: 160, borderRadius: 80, backgroundColor: 'rgba(255,255,255,0.10)' }} />
         <View style={{ position: 'absolute', right: 30, bottom: -50, width: 110, height: 110, borderRadius: 55, backgroundColor: 'rgba(198,244,50,0.25)' }} />
-        <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.2, color: 'rgba(255,255,255,0.8)' }}>DISCOVER · {(data?.pods.filter((p) => p.visibility !== 'private').length ?? 0)} PODS · {(data?.topics ?? []).length} TOPICS</Text>
+        <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.2, color: 'rgba(255,255,255,0.8)' }}>DISCOVER · SEARCH ANY TOPIC</Text>
         <Text style={[{ fontSize: 24, letterSpacing: -0.5, color: '#FFFFFF', marginTop: 6 }, weight(600)]}>Find your Pod</Text>
-        <Text style={[type.footnote, { color: 'rgba(255,255,255,0.85)', marginTop: 4, maxWidth: 260 }]}>Picked for you: your stack, your weak spots, friends and classmates already inside.</Text>
+        <Text style={[type.footnote, { color: 'rgba(255,255,255,0.85)', marginTop: 4, maxWidth: 260 }]}>A few picks for you, or search any topic and get a seat in a Pod with room.</Text>
         <View style={{ alignSelf: 'flex-start', marginTop: 12, height: 34, paddingHorizontal: 16, borderRadius: 17, backgroundColor: '#FFFFFF', justifyContent: 'center' }}>
           <Text style={[type.footnote, weight(600), { color: '#5B3DF5' }]}>Explore Pods →</Text>
         </View>
@@ -182,31 +196,7 @@ export default function Learn() {
             ))}
           </>
         ) : null}
-        <MonoLabel style={{ marginTop: 18, marginBottom: 4 }}>{myPods.length ? '05' : '04'} — Learning Pods · open to all</MonoLabel>
-        {otherPods.map((p) => (
-          <PodRow key={p.id} p={p} busy={busy} act={act} mentorName={p.mentorId ? state.users[p.mentorId]?.username : undefined} />
-        ))}
-        {data && !otherPods.length && !myPods.length ? <Text style={[type.callout, { color: c.sub }]}>No Learning Pods yet. Start the first one below.</Text> : null}
-
-        {topicsWithoutPod.length ? (
-          <>
-            <MonoLabel style={{ marginTop: 18, marginBottom: 4 }}>Join a topic Pod</MonoLabel>
-            <Text style={[type.footnote, { color: c.sub, marginBottom: 8 }]}>One Pod per topic, like a class: you get a random seat in a Pod with room (up to 50 active learners). Quiet members don&apos;t take a seat from you.</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {topicsWithoutPod.map((t: Topic) => (
-                <PressableScale
-                  key={t.id}
-                  disabled={busy === 't' + t.id}
-                  onPress={() => act('t' + t.id, () => joinLearning({ topic: t.id }))}
-                  accessibilityRole="button"
-                  style={{ height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 0.5, borderColor: c.bd, justifyContent: 'center' }}
-                >
-                  <Text style={[type.footnote, { color: c.tx }]}>+ {t.name}</Text>
-                </PressableScale>
-              ))}
-            </View>
-          </>
-        ) : null}
+        {data && !myPods.length ? <Text style={[type.callout, { color: c.sub }]}>You&apos;re not in a Learning Pod yet. Tap Find your Pod above and search a topic.</Text> : null}
 
         {/* Private Pods: invite-only study groups */}
         <MonoLabel style={{ marginTop: 22, marginBottom: 6 }}>Private Pods</MonoLabel>

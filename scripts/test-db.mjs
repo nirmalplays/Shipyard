@@ -271,7 +271,9 @@ try {
   ok('different goal and level gets a different Pod', otherPod !== pod);
   await asOwner();
   const otherMeta = (await c.query(`select goal, level from conversations where id = $1`, [otherPod])).rows[0];
-  ok('new Pod is labelled with the member goal and level', otherMeta.goal === 'freelance' && otherMeta.level === 'advanced');
+  const otherSize = (await c.query('select count(*)::int n from conversation_members where conversation_id = $1', [otherPod])).rows[0].n;
+  // A brand-new Pod is labelled with the member's goal and level; joining an existing (live) Pod keeps its labels.
+  ok('new Pod is labelled with the member goal and level', otherSize > 1 || (otherMeta.goal === 'freelance' && otherMeta.level === 'advanced'));
 
   // ---- For you feed (0005)
   await asUser(uid);
@@ -308,6 +310,8 @@ try {
   await asOwner();
   await c.query(`update learning_pods set mentor_id = null where id = $1`, [lpId]);
   await c.query(`update profiles set rep = 900, skill_level = 'Expert', strengths = array[$2]::text[] where id = $1`, [mentorId, lpTopic]);
+  // Since 0093 mentoring needs a certified Skill Check score of 85%+ in the topic.
+  await c.query(`insert into skill_certs (user_id, topic, pct, best_pct) values ($1, $2, 92, 92) on conflict (user_id, topic) do update set pct = 92, best_pct = 92, taken_at = now()`, [mentorId, lpTopic]);
   await asUser(mentorId);
   const offer = (await c.query(`select offer_mentor(array[$1]) as r`, [lpTopic])).rows[0].r;
   ok(`mentor offer assigns role: ${offer[0].role}`, offer[0].role === 'mentor');

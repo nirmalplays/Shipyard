@@ -43,6 +43,7 @@ const APP_SCREENS = [
   'thread/new',
   'game/[type]',
   'skill-check',
+  'playground', // Career Playground (roles, roadmap, skill tree)
   'code/index',
   'code/[sheet]',
   'code/problem/[id]',

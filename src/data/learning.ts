@@ -175,7 +175,7 @@ export interface TopicFull extends Topic {
   category: string;
   sort: number;
 }
-export type AssessMode = 'skill' | 'practice';
+export type AssessMode = 'skill' | 'practice' | 'role';
 export interface AssessQuestion {
   id: string;
   type: 'mcq' | 'short' | 'code';
@@ -198,7 +198,7 @@ export interface AssessTest {
   mode: AssessMode;
   topics: string[];
   topic_names: Record<string, string>;
-  source: 'ai' | 'bank' | 'mixed';
+  source: 'ai' | 'bank' | 'mixed' | 'cert';
   questions: AssessQuestion[];
   time_limit_seconds: number;
   seconds_left: number;
@@ -243,3 +243,35 @@ export async function loadTopicCatalogue(): Promise<TopicFull[]> {
 }
 export const startAssessment = (mode: AssessMode, topics: string[]) => assess<AssessTest>({ action: 'start', mode, topics });
 export const submitAssessment = (session: string, answers: Record<string, number | string>) => assess<AssessResult>({ action: 'submit', session, answers });
+
+// ---------------------------------------------------------------- Career Playground + certificates (0093)
+export interface TopicMastery {
+  topic: string;
+  pct: number;
+  last_pct: number;
+  attempts: number;
+  updated_at: string;
+}
+export interface SkillCert {
+  user_id: string;
+  topic: string;
+  pct: number;
+  best_pct: number;
+  taken_at: string;
+}
+export async function loadMyMastery(): Promise<TopicMastery[]> {
+  const { data, error } = await supabase.from('topic_mastery').select('topic, pct, last_pct, attempts, updated_at');
+  if (error) throw new Error(error.message);
+  return (data ?? []) as TopicMastery[];
+}
+export async function loadCerts(userId: string): Promise<SkillCert[]> {
+  const { data, error } = await supabase.from('skill_certs').select('*').eq('user_id', userId).order('pct', { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as SkillCert[];
+}
+export async function loadRolePath(): Promise<{ role_id: string; started_at: string } | null> {
+  const { data, error } = await supabase.from('role_paths').select('role_id, started_at').maybeSingle();
+  if (error) throw new Error(error.message);
+  return data as { role_id: string; started_at: string } | null;
+}
+export const setRolePath = (role: string) => rpc<null>('set_role_path', { p_role: role });

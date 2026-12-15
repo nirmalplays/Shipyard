@@ -1,7 +1,7 @@
 // Skill Check and practice tests. Questions are written fresh for every attempt by the "assess" Edge Function (Grok):
 // hard multiple choice, short written answers and a coding task, graded on the server. Pick up to 3 topics from the
 // full catalogue. A Skill Check sets your level (every 14 days) and seats you in a Pod per topic; practice is any time.
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -34,10 +34,13 @@ function clock(s: number) {
 export default function SkillCheck() {
   const { mode: storeMode, actions } = useStore();
   const me = useMe();
+  // Opened from the Career Playground: /skill-check?mode=practice|role&topics=a,b&auto=1&from=playground
+  const params = useLocalSearchParams<{ mode?: string; topics?: string; auto?: string; from?: string }>();
+  const fromPlayground = params.from === 'playground';
   const [phase, setPhase] = useState<Phase>('pick');
   const [catalogue, setCatalogue] = useState<TopicFull[] | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
-  const [kind, setKind] = useState<AssessMode>('skill');
+  const [kind, setKind] = useState<AssessMode>(params.mode === 'practice' || params.mode === 'role' ? params.mode : 'skill');
   const [test, setTest] = useState<AssessTest | null>(null);
   const [i, setI] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number | string>>({});
@@ -110,6 +113,33 @@ export default function SkillCheck() {
     }
   };
 
+  // Auto-start when the Playground sends us here with topics picked.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (autoStarted.current || storeMode !== 'cloud' || params.auto !== '1' || !params.topics) return;
+    autoStarted.current = true;
+    const ts = params.topics.split(',').filter(Boolean).slice(0, kind === 'role' ? 8 : 3);
+    setPicked(ts);
+    setBusy(true);
+    setErr(null);
+    setPhase('building');
+    startAssessment(kind, ts)
+      .then((t) => {
+        setTest(t);
+        setI(0);
+        setAnswers({});
+        const n = Date.now();
+        setNow(n);
+        setEndsAt(n + t.seconds_left * 1000);
+        setPhase('test');
+      })
+      .catch((e) => {
+        setErr(e instanceof Error ? e.message : String(e));
+        setPhase('pick');
+      })
+      .finally(() => setBusy(false));
+  }, [storeMode, params.auto, params.topics, kind]);
+
   const submit = async () => {
     if (!test) return;
     setPhase('grading');
@@ -137,7 +167,7 @@ export default function SkillCheck() {
     submitRef.current = submit;
   });
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/learn'));
+  const back = () => (router.canGoBack() ? router.back() : router.replace(fromPlayground ? '/playground' : '/learn'));
 
   if (storeMode !== 'cloud') {
     return (
@@ -161,7 +191,7 @@ export default function SkillCheck() {
           <Pressable onPress={back} style={{ width: 40, height: 44, marginLeft: -8, justifyContent: 'center' }} accessibilityLabel="Close">
             <Icon as={ChevronLeft} size={24} color={c.tx} />
           </Pressable>
-          <MonoLabel>{phase === 'test' && test ? `Question ${i + 1} of ${test.questions.length}` : kind === 'skill' ? 'Skill Check' : 'Practice test'}</MonoLabel>
+          <MonoLabel>{phase === 'test' && test ? `Question ${i + 1} of ${test.questions.length}` : kind === 'skill' ? 'Skill Check' : kind === 'role' ? 'Role check' : 'Practice test'}</MonoLabel>
           {phase === 'test' ? <Text style={{ fontFamily: mono, fontSize: 13, color: left <= 120 ? c.danger : c.sub, width: 56, textAlign: 'right' }}>{clock(left)}</Text> : <View style={{ width: 40 }} />}
         </View>
 
@@ -174,7 +204,7 @@ export default function SkillCheck() {
             </View>
             <Text style={[type.body, { color: c.sub, lineHeight: 22 }]}>
               {kind === 'skill'
-                ? '20 new questions, 40 minutes: hard multiple choice, written answers and coding tasks, graded on the server. Sets your level and seats you in a Pod for each topic. Every 14 days.'
+                ? '20 questions from the certified question bank, 25 minutes. Everyone gets the same mix of easy, medium and hard (hard ones count more), graded exactly. Your score per topic is your certificate: 70%+ can become a sub-mentor, 85%+ a mentor. Every 14 days.'
                 : '12 new questions, 25 minutes, any time. Doesn’t change your level. Every answer comes back with an explanation.'}
             </Text>
             <MonoLabel style={{ marginTop: 6 }}>Pick up to 3 topics · {picked.length}/3</MonoLabel>
@@ -465,13 +495,13 @@ export default function SkillCheck() {
             <View style={{ flex: 1, minHeight: 12 }} />
             <Button title="Take another test" variant="secondary" onPress={() => { setResult(null); setTest(null); setKind('practice'); setPhase('pick'); }} />
             <Button
-              title="Go to Learn"
+              title={fromPlayground ? 'Back to my roadmap' : 'Go to Learn'}
               loading={busy}
               onPress={async () => {
                 setBusy(true);
                 await actions.reloadCloud();
                 setBusy(false);
-                router.replace('/learn');
+                router.replace(fromPlayground ? '/playground' : '/learn');
               }}
             />
           </View>

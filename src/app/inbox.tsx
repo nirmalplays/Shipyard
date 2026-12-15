@@ -1,4 +1,5 @@
-// Inbox: who's active now (The Pool first), then Chats (DMs) / Groups / Pods / Suggestions.
+// Inbox: who's active now (The Pool first), then Chats (DMs) / Study Buddy / Groups / Pods / Suggestions.
+// Study Buddy shows your buddy (one tap to message) and anyone who chose you, so you can choose them back here.
 // Message and friend requests sit behind a small "Requests" link at the top of Chats, the way most messengers do it.
 import { router } from 'expo-router';
 import { ChevronLeft, ChevronRight, Compass, PenSquare, Search, Sparkles, UserPlus } from 'lucide-react-native';
@@ -8,20 +9,21 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Button, Empty, Icon, PressableScale, Tile, timeAgo, useWide } from '../components/ui';
 import { ChatView } from './chat/[id]';
 import { loadPeople, localPeople, type PersonCard } from '../data/explore';
+import { fitReason, loadStudyToday, studyChoose, type StudyToday } from '../data/studyBuddy';
 import { BOT } from '../data/seed';
 import { useMe, useStore } from '../data/store';
 import type { Conversation } from '../data/types';
 import { haptic } from '../theme/haptics';
 import { c, mono, sig, type, weight } from '../theme/tokens';
 
-type Tab = 'Chats' | 'Groups' | 'Pods' | 'Suggestions';
-const TABS: Tab[] = ['Chats', 'Groups', 'Pods', 'Suggestions'];
+type Tab = 'Chats' | 'Study Buddy' | 'Groups' | 'Pods' | 'Suggestions';
+const TABS: Tab[] = ['Chats', 'Study Buddy', 'Groups', 'Pods', 'Suggestions'];
 const KIND_TAG: Partial<Record<Conversation['kind'], string>> = { pod: 'POD', squad: 'SQUAD', batch: 'GROUP', stack: 'GROUP', college: 'GROUP', open: 'GROUP' };
 const ACTIVE_MS = 15 * 60_000;
 const tabOf = (cv: Conversation): Tab => (cv.kind === 'dm' ? 'Chats' : cv.kind === 'pod' || cv.kind === 'squad' ? 'Pods' : 'Groups');
 
 export default function Inbox() {
-  const { state, actions, mode } = useStore();
+  const { state, actions, mode, showToast } = useStore();
   const me = useMe();
   const [tab, setTab] = useState<Tab>('Chats');
   const [requestsOpen, setRequestsOpen] = useState(false);
@@ -36,6 +38,26 @@ export default function Inbox() {
   useEffect(() => {
     actions.onlineCount('pool').then(setOnline);
   }, [actions]);
+  // Study Buddy: loaded on open (for the badge) and again whenever the tab is shown.
+  const [study, setStudy] = useState<StudyToday | null>(null);
+  useEffect(() => {
+    if (mode !== 'cloud') return;
+    loadStudyToday().then(setStudy).catch(() => undefined);
+  }, [mode, tab]);
+  const chooseBack = async (id: string) => {
+    setBusy(id);
+    try {
+      const r = await studyChoose(id);
+      haptic('success');
+      if (r.matched && r.conv_id) open(r.conv_id);
+      setStudy(await loadStudyToday());
+    } catch (e) {
+      haptic('error');
+      showToast(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  };
   useEffect(() => {
     if (tab !== 'Suggestions' || people) return;
     const p = mode === 'cloud' ? loadPeople({ suggest: true, limit: 20 }) : Promise.resolve(localPeople(state, me, { suggest: true, limit: 20 }));
@@ -105,6 +127,7 @@ export default function Inbox() {
     Groups: { title: 'No groups yet', body: 'Group chats for your batch, stack and college show up here.' },
     Pods: { title: 'No Pods yet', body: 'A Pod is a small group that learns or builds together.' },
     Suggestions: { title: '', body: '' },
+    'Study Buddy': { title: '', body: '' },
   };
 
   return (
@@ -206,7 +229,7 @@ export default function Inbox() {
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} accessibilityRole="tablist">
                 {TABS.map((t) => {
                   const on = tab === t;
-                  const n = t === 'Suggestions' ? 0 : unreadBy(t);
+                  const n = t === 'Suggestions' ? 0 : t === 'Study Buddy' ? (study?.incoming.length ?? 0) : unreadBy(t);
                   return (
                     <Pressable
                       key={t}
@@ -246,7 +269,60 @@ export default function Inbox() {
                 </Pressable>
               ) : null}
 
-              {tab === 'Suggestions' ? (
+              {tab === 'Study Buddy' ? (
+                <View style={{ gap: 4 }}>
+                  {study?.incoming.length ? (
+                    <>
+                      <Text style={[type.footnote, weight(500), { color: c.sub, marginTop: 6 }]}>Chose you as their study buddy</Text>
+                      {study.incoming.map((p) => (
+                        <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
+                          <Avatar name={p.name} userId={p.id} size={54} ring onPress={() => router.push(`/profile/${p.id}`)} />
+                          <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => router.push(`/profile/${p.id}`)}>
+                            <Text style={[type.bodyMedium, { color: c.tx }]} numberOfLines={1}>{p.name || p.username}</Text>
+                            <Text style={[type.footnote, { color: c.sub }]} numberOfLines={1}>{fitReason({ ...p, chose_me: false })}</Text>
+                          </Pressable>
+                          <Button title="Choose back" small loading={busy === p.id} onPress={() => chooseBack(p.id)} />
+                        </View>
+                      ))}
+                    </>
+                  ) : null}
+                  {study?.buddies.length ? (
+                    <>
+                      <Text style={[type.footnote, weight(500), { color: c.sub, marginTop: 10 }]}>Your study buddy</Text>
+                      {study.buddies.map((b) => (
+                        <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
+                          <Avatar name={b.name} userId={b.buddy} size={56} onPress={() => router.push(`/profile/${b.buddy}`)} />
+                          <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => (b.conv_id ? open(b.conv_id) : messagePerson(b.buddy))}>
+                            <Text style={[type.bodyMedium, { color: c.tx }]} numberOfLines={1}>{b.name || b.username}</Text>
+                            <Text style={[type.footnote, { color: c.sub }]} numberOfLines={1}>
+                              {b.sessions} session{b.sessions === 1 ? '' : 's'}{b.streak ? ` · ${b.streak}-day streak` : ''}
+                            </Text>
+                          </Pressable>
+                          <Button title="Message" small loading={busy === b.buddy} onPress={() => (b.conv_id ? open(b.conv_id) : messagePerson(b.buddy))} />
+                        </View>
+                      ))}
+                    </>
+                  ) : null}
+                  {study && !study.incoming.length && !study.buddies.length ? (
+                    <Empty title="No study buddy yet" body="Pick someone who's learning what you're learning. When someone chooses you, they show up here." />
+                  ) : null}
+                  {!study && mode === 'cloud' ? <Text style={[type.footnote, { color: c.sub, paddingVertical: 12 }]}>Loading…</Text> : null}
+                  <PressableScale
+                    onPress={() => { haptic('tap'); router.push('/study-buddy'); }}
+                    accessibilityRole="link"
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, padding: 14, backgroundColor: sig.violet, marginTop: 10 }}
+                  >
+                    <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon as={Sparkles} size={22} color="#FFFFFF" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[type.bodyMedium, { color: '#FFFFFF' }]}>{study?.buddies.length ? 'Study Buddy' : 'Find a study buddy'}</Text>
+                      <Text style={[type.footnote, { color: sig.onVioletSub }]}>Today&apos;s picks, sessions and streaks</Text>
+                    </View>
+                    <Icon as={ChevronRight} size={18} color="#FFFFFF" />
+                  </PressableScale>
+                </View>
+              ) : tab === 'Suggestions' ? (
                 <View style={{ gap: 4 }}>
                   <PressableScale
                     onPress={() => { haptic('tap'); router.push('/pods'); }}

@@ -1,9 +1,10 @@
 // @mentions: highlighted, tappable @usernames in text, and the "who do you mean?" list shown while typing "@...".
 // The server (migration 0091) turns mentions into notifications; this file is only display + input help.
 import { router } from 'expo-router';
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View, type StyleProp, type TextStyle } from 'react-native';
 import { useStore } from '../data/store';
+import { supabase } from '../lib/supabase';
 import type { User } from '../data/types';
 import { haptic } from '../theme/haptics';
 import { c, type, weight } from '../theme/tokens';
@@ -85,19 +86,54 @@ export function insertMention(text: string, cursor: number, username: string): {
   return { text: next, cursor: a.start + insert.length };
 }
 
+/** Everyone in a chat, fetched from the server when the local copy is missing them (e.g. big Pods). */
+export function useChatMemberIds(conversationId: string | undefined, known: string[]): string[] {
+  const [fetched, setFetched] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (!conversationId) return;
+    let live = true;
+    supabase
+      .from('conversation_members')
+      .select('user_id')
+      .eq('conversation_id', conversationId)
+      .limit(500)
+      .then(({ data }) => {
+        if (live && data) setFetched(data.map((r: { user_id: string }) => r.user_id));
+      });
+    return () => {
+      live = false;
+    };
+  }, [conversationId]);
+  return fetched && fetched.length > known.length ? fetched : known;
+}
+
+/** Relevance of a person for the typed query: lower is better, -1 = no match. */
+function score(u: User, q: string): number {
+  if (!q) return 0;
+  const un = u.username.toLowerCase();
+  const nm = (u.name ?? '').toLowerCase();
+  if (un === q || nm === q) return 0;
+  if (un.startsWith(q)) return 1;
+  if (nm.startsWith(q)) return 2;
+  if (nm.split(/\s+/).some((w) => w.startsWith(q))) return 3;
+  if (un.includes(q) || nm.includes(q)) return 4;
+  return -1;
+}
+
 /**
- * Suggestions while typing "@...": people in `priority` (e.g. this chat's members) first, then people you follow,
- * then everyone else the app knows about. Renders nothing when not typing a mention.
+ * WhatsApp-style "@" picker. In a group chat (`members` given) it lists the participants only: all of them,
+ * scrollable, as soon as "@" is typed, and the best name matches float to the top as you type.
+ * Outside a chat (posts, comments) it suggests people you follow first, then everyone else.
  */
 export function MentionSuggestions({
   text,
   cursor,
-  priority = [],
+  members,
   onPick,
 }: {
   text: string;
   cursor: number;
-  priority?: string[];
+  members?: string[];
   onPick: (username: string) => void;
 }) {
   const { state } = useStore();
@@ -107,18 +143,31 @@ export function MentionSuggestions({
     if (q === null) return [];
     const me = state.meId;
     const following = new Set(state.users[me ?? '']?.following ?? []);
-    const pri = new Set(priority);
     const blocked = new Set(state.blocked);
-    const rank = (u: User) => (pri.has(u.id) ? 0 : following.has(u.id) ? 1 : 2);
-    return Object.values(state.users)
-      .filter((u) => u.id !== me && u.username && !blocked.has(u.id) && (!q || u.username.toLowerCase().startsWith(q) || u.name?.toLowerCase().includes(q)))
-      .sort((a, b) => rank(a) - rank(b) || a.username.localeCompare(b.username))
-      .slice(0, 6);
-  }, [q, state.users, state.meId, state.blocked, priority]);
-  if (!people.length) return null;
+    const inChat = members && members.length > 1 ? new Set(members) : null;
+    const pool = inChat ? [...inChat].map((id) => state.users[id]).filter(Boolean) : Object.values(state.users);
+    return pool
+      .filter((u) => u.id !== me && u.username && !blocked.has(u.id))
+      .map((u) => ({ u, s: score(u, q) }))
+      .filter((x) => x.s >= 0)
+      .sort((a, b) => a.s - b.s || (following.has(b.u.id) ? 1 : 0) - (following.has(a.u.id) ? 1 : 0) || (a.u.name || a.u.username).localeCompare(b.u.name || b.u.username))
+      .slice(0, inChat ? 200 : 8)
+      .map((x) => x.u);
+  }, [q, state.users, state.meId, state.blocked, members]);
+  if (q === null) return null;
+  if (!people.length) {
+    return members && members.length > 1 ? (
+      <View style={{ borderRadius: 16, backgroundColor: c.s1, borderWidth: 1, borderColor: c.bd, marginBottom: 8, padding: 12 }}>
+        <Text style={[type.footnote, { color: c.sub }]}>No one in this chat matches &quot;{active?.query}&quot;.</Text>
+      </View>
+    ) : null;
+  }
   return (
     <View style={{ borderRadius: 16, backgroundColor: c.s1, borderWidth: 1, borderColor: c.bd, marginBottom: 8, overflow: 'hidden' }}>
-      <ScrollView keyboardShouldPersistTaps="always" style={{ maxHeight: 240 }}>
+      {members && members.length > 1 ? (
+        <Text style={[type.caption, { color: c.sub, paddingHorizontal: 12, paddingTop: 8 }]}>{q ? 'Best matches' : `Participants · ${people.length}`}</Text>
+      ) : null}
+      <ScrollView keyboardShouldPersistTaps="always" nestedScrollEnabled style={{ maxHeight: 260 }}>
         {people.map((u) => (
           <Pressable
             key={u.id}

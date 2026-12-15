@@ -77,7 +77,9 @@ try {
   ok('non-admin cannot grant Pro', /Admins only/.test((await rejects(`select admin_grant_pro($1, 30, 'me')`, [A])) ?? ''));
 
   // ---- equip validation
-  ok('cannot equip a locked frame', /haven't unlocked/.test((await rejects(`select equip_cosmetic('avatar_frame', 'frame_bronze')`)) ?? ''));
+  // Frames and effects are free for everyone now; titles are what stays locked (e.g. staff-only titles).
+  const lockedTitle = (await one(`select id from cosmetics where type = 'title' and unlock_kind = 'admin' order by sort limit 1`))?.id;
+  ok('cannot equip a locked title', !!lockedTitle && /haven't unlocked/.test((await rejects(`select equip_cosmetic('title', $1)`, [lockedTitle])) ?? ''));
   ok('cannot equip into the wrong slot', !!(await rejects(`select equip_cosmetic('avatar_frame', 'cover_grid')`)));
   await c.query(`select equip_cosmetic('profile_cover', 'cover_grid')`);
   ok('default cover can be equipped', (await one('select equipped_cover from profiles where id = $1', [A])).equipped_cover === 'cover_grid');

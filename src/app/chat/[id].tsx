@@ -40,7 +40,7 @@ export default function Chat() {
 
 /** The chat itself. `embedded` = shown inside the desktop Inbox (no back button, no right rail). */
 export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
-  const { state, actions, mode } = useStore();
+  const { state, actions, mode, showToast } = useStore();
   const wide = useWide();
   const meId = state.meId!;
   const conv = state.conversations.find((cv) => cv.id === id);
@@ -458,7 +458,12 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
             label: 'File (up to 100 MB)',
             icon: FileText,
             onPress: async () => {
-              const media = await pickFile();
+              let media = null;
+              try {
+                media = await pickFile();
+              } catch (e) {
+                showToast((e as Error).message);
+              }
               if (media) actions.sendMessage(conv.id, { type: 'file', body: '', media, tag: tagForSend });
             },
           },

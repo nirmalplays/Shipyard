@@ -83,7 +83,6 @@ export default function PostDetail() {
         <MentionSuggestions
           text={text}
           cursor={cursor}
-          priority={[post.authorId, ...comments.map((x) => x.authorId)]}
           onPick={(username) => {
             const next = insertMention(text, cursor, username);
             setText(next.text);

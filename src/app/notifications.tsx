@@ -36,6 +36,7 @@ import { PostMediaView } from '../components/PostMedia';
 import { AccentTitle, Avatar, Header, Icon, MonoLabel, PressableScale, timeAgo, useWide } from '../components/ui';
 import { markNotificationRead } from '../data/explore';
 import { useStore } from '../data/store';
+import { usePushPermission } from '../lib/push';
 import type { Notification } from '../data/types';
 import { haptic } from '../theme/haptics';
 import { c, sig, type, weight } from '../theme/tokens';
@@ -108,6 +109,7 @@ export default function Notifications() {
   const [now] = useState(() => Date.now());
   const [readNow, setReadNow] = useState<string[]>([]);
   const me = state.meId!;
+  const push = usePushPermission(me);
   const items = useMemo(() => [...state.notifications].sort((a, b) => b.createdAt - a.createdAt), [state.notifications]);
   // What was new when the page opened keeps its dot for this visit; the bell badge clears as soon as the page is seen.
   const [fresh] = useState(() => state.notifications.filter((n) => !n.read).map((n) => n.id));
@@ -165,6 +167,17 @@ export default function Notifications() {
         />
         <AccentTitle text="Your" accent="activity." />
         <MonoLabel style={{ marginTop: 6 }}>{unread ? `${unread} unread` : 'All caught up'}</MonoLabel>
+
+        {push.off ? (
+          <Pressable onPress={push.turnOn} accessibilityRole="button" style={{ marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: c.s1, borderWidth: 1, borderColor: c.ac + '55' }}>
+            <Icon as={Bell} size={20} color={c.ac} />
+            <View style={{ flex: 1 }}>
+              <Text style={[type.callout, weight(600), { color: c.tx }]}>Phone notifications are off</Text>
+              <Text style={[type.caption, { color: c.sub }]}>Turn them on so you know when someone messages you, mentions you or picks you as their study buddy.</Text>
+            </View>
+            <Text style={[type.footnote, weight(600), { color: c.ac }]}>Turn on</Text>
+          </Pressable>
+        ) : null}
 
         {requests.length ? (
           <View style={{ marginTop: 20, borderRadius: 22, backgroundColor: sig.violet, padding: 16, gap: 12 }}>

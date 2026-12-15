@@ -1,6 +1,6 @@
-// Discover Pods: recommendations first (why each one fits you), then every public Pod with search and categories,
-// then every topic so you can start or join a Pod on anything. Ranking lives in recommend_pods() (0040).
-import { router, useFocusEffect } from 'expo-router';
+// Discover Pods: a few recommendations (why each one fits you) and your own Pods. Everything else is
+// search-first: type a topic or name to find a Pod, or start/join one for that topic. Ranking lives in recommend_pods() (0040).
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, GraduationCap, Search, Sparkles, Users } from 'lucide-react-native';
 import { ClipsIcon } from '../components/ClipsIcon';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -21,8 +21,8 @@ export default function Pods() {
   const [data, setData] = useState<PodDiscovery | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [q, setQ] = useState('');
-  const [cat, setCat] = useState('All');
+  const params = useLocalSearchParams<{ q?: string }>();
+  const [q, setQ] = useState(typeof params.q === 'string' ? params.q : '');
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -56,13 +56,13 @@ export default function Pods() {
   };
 
   const pods = useMemo(() => data?.pods ?? [], [data]);
-  const forYou = pods.filter((p) => !p.mine && !p.full).slice(0, 8);
+  const forYou = pods.filter((p) => !p.mine && !p.full).slice(0, 5);
   const mine = pods.filter((p) => p.mine);
-  const cats = useMemo(() => ['All', ...Array.from(new Set((data?.topics ?? []).map((t) => t.category)))], [data]);
   const term = q.trim().toLowerCase();
-  const match = (name: string, category: string | null) => (cat === 'All' || category === cat) && (!term || name.toLowerCase().includes(term) || (category ?? '').toLowerCase().includes(term));
-  const allPods = pods.filter((p) => match(p.title ?? p.topic_name ?? p.topic, p.category));
-  const topics = (data?.topics ?? []).filter((t) => match(t.name, t.category));
+  const match = (name: string, category: string | null) => term.length >= 2 && (name.toLowerCase().includes(term) || (category ?? '').toLowerCase().includes(term));
+  const foundPods = pods.filter((p) => !p.mine && match(p.title ?? p.topic_name ?? p.topic, p.category)).slice(0, 12);
+  const foundTopics = (data?.topics ?? []).filter((t) => match(t.name, t.category)).slice(0, 6);
+  const weakTopics = (data?.topics ?? []).filter((t) => t.weak).slice(0, 4);
   const name = (id: string) => state?.users[id]?.name ?? 'Member';
   const pad = wide ? 32 : 16;
 
@@ -79,7 +79,7 @@ export default function Pods() {
           </Pressable>
         </View>
         <View style={{ paddingHorizontal: pad }}>
-          <MonoLabel>Pods · {pods.length} open · {(data?.topics ?? []).length} topics</MonoLabel>
+          <MonoLabel>Pods</MonoLabel>
           <Text style={[{ fontSize: 34, letterSpacing: -1, color: c.tx, marginTop: 4 }, weight(500)]}>
             Find your <Text style={[serifItalic, { color: c.ac }]}>people.</Text>
           </Text>
@@ -143,43 +143,38 @@ export default function Pods() {
               </View>
             ) : null}
 
-            {/* Search + categories */}
+            {/* Search: nothing is dumped as a list; results appear as you type */}
             <View style={{ paddingHorizontal: pad, marginTop: 26 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: 14, backgroundColor: c.s1, paddingHorizontal: 12, borderWidth: 0.5, borderColor: c.bd }}>
                 <Icon as={Search} size={16} color={c.sub} />
-                <TextInput value={q} onChangeText={setQ} placeholder="Search Pods and topics: React, DSA, system design..." placeholderTextColor={c.faint} style={[type.callout, { flex: 1, color: c.tx }]} autoCapitalize="none" />
+                <TextInput value={q} onChangeText={setQ} placeholder="Search a topic: React, DSA, SQL..." placeholderTextColor={c.faint} style={[type.callout, { flex: 1, color: c.tx }]} autoCapitalize="none" returnKeyType="search" />
               </View>
             </View>
-            <HRow contentContainerStyle={{ paddingHorizontal: pad, gap: 8, paddingVertical: 12 }}>
-              {cats.map((k) => {
-                const on = k === cat;
-                const look = lookFor(k);
-                return (
-                  <Pressable key={k} onPress={() => { haptic('tick'); setCat(k); }} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: 'center', backgroundColor: on ? (k === 'All' ? c.tx : look.a) : c.s1, borderWidth: 0.5, borderColor: on ? 'transparent' : c.bd }}>
-                    <Text style={[type.footnote, weight(on ? 600 : 400), { color: on ? (k === 'All' ? c.bg : '#FFFFFF') : c.tx }]}>{k}</Text>
-                  </Pressable>
-                );
-              })}
-            </HRow>
 
-            <View style={{ paddingHorizontal: pad, gap: 8 }}>
-              <MonoLabel>All Pods · {allPods.length}</MonoLabel>
-              {allPods.length ? (
-                allPods.map((p) => <PodRow key={p.pod_id} p={p} busy={busy === p.pod_id} onJoin={() => join(p.pod_id, { podId: p.pod_id })} onOpen={() => router.push(`/learning/${p.pod_id}`)} />)
+            <View style={{ paddingHorizontal: pad, gap: 8, marginTop: 14 }}>
+              {term.length < 2 ? (
+                weakTopics.length ? (
+                  <>
+                    <Text style={[type.footnote, { color: c.sub }]}>Your weak spots. Tap one to get a seat in a Pod for it.</Text>
+                    {weakTopics.map((t) => (
+                      <TopicRow key={t.topic} t={t} busy={busy === 't' + t.topic} onPress={() => join('t' + t.topic, { topic: t.topic })} />
+                    ))}
+                  </>
+                ) : (
+                  <Text style={[type.footnote, { color: c.sub }]}>Search for what you want to learn. You&apos;ll get a seat in a Pod with room, or we open one when enough people want it.</Text>
+                )
               ) : (
-                <Text style={[type.footnote, { color: c.sub }]}>No Pod matches yet. Start one from a topic below.</Text>
+                <>
+                  {foundTopics.map((t) => (
+                    <TopicRow key={t.topic} t={t} busy={busy === 't' + t.topic} onPress={() => join('t' + t.topic, { topic: t.topic })} />
+                  ))}
+                  {foundPods.map((p) => (
+                    <PodRow key={p.pod_id} p={p} busy={busy === p.pod_id} onJoin={() => join(p.pod_id, { podId: p.pod_id })} onOpen={() => router.push(`/learning/${p.pod_id}`)} />
+                  ))}
+                  {!foundTopics.length && !foundPods.length ? <Text style={[type.footnote, { color: c.sub }]}>Nothing matches &quot;{q.trim()}&quot;. Try a broader topic.</Text> : null}
+                </>
               )}
-            </View>
-
-            <View style={{ paddingHorizontal: pad, marginTop: 26, gap: 10 }}>
-              <MonoLabel>Start or join by topic · {topics.length}</MonoLabel>
-              <Text style={[type.footnote, { color: c.sub }]}>Tap a topic: you get a seat in a Pod with room, or we open a new one when enough people want it.</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-                {topics.map((t) => (
-                  <TopicTile key={t.topic} t={t} busy={busy === 't' + t.topic} onPress={() => join('t' + t.topic, { topic: t.topic })} width={wide ? 200 : undefined} />
-                ))}
-              </View>
-              <Pressable onPress={() => router.push('/learn')} style={{ marginTop: 6 }}>
+              <Pressable onPress={() => router.push('/learn')} style={{ marginTop: 10 }}>
                 <Text style={[type.footnote, { color: c.ac }]}>Have a private Pod code? Join it on Learn →</Text>
               </Pressable>
             </View>
@@ -300,26 +295,19 @@ function PodRow({ p, busy, onJoin, onOpen }: { p: PodPick; busy: boolean; onJoin
   );
 }
 
-function TopicTile({ t, busy, onPress, width }: { t: TopicPick; busy: boolean; onPress: () => void; width?: number }) {
+/** One topic: joining gives a seat in a Pod with room for it (or the waitlist). */
+function TopicRow({ t, busy, onPress }: { t: TopicPick; busy: boolean; onPress: () => void }) {
   const look = lookFor(t.category);
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={busy}
-      accessibilityRole="button"
-      accessibilityLabel={`${t.name}. ${t.learners} learners`}
-      style={({ pressed }) => ({ width: width ?? '47.5%', padding: 12, borderRadius: 16, backgroundColor: pressed ? c.s2 : c.s1, borderWidth: t.weak ? 1.5 : 0.5, borderColor: t.weak ? look.a : c.bd, gap: 6 })}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: look.a }} />
-        <Text style={{ fontFamily: mono, fontSize: 9, letterSpacing: 1, color: c.sub }} numberOfLines={1}>
-          {t.weak ? 'FOR YOUR WEAK SPOT' : t.category.toUpperCase()}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, backgroundColor: c.s1, borderWidth: t.weak ? 1.5 : 0.5, borderColor: t.weak ? look.a : c.bd }}>
+      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: look.a, marginLeft: 4 }} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={[type.callout, weight(600), { color: c.tx }]} numberOfLines={1}>{t.name}</Text>
+        <Text style={[type.caption, { color: c.sub }]} numberOfLines={1}>
+          {t.weak ? 'Your weak spot · ' : ''}{t.learners ? `${t.learners} learning · ${t.pods} Pod${t.pods === 1 ? '' : 's'}` : 'Be the first'}
         </Text>
       </View>
-      <Text style={[type.callout, weight(600), { color: c.tx }]} numberOfLines={2}>
-        {t.name}
-      </Text>
-      <Text style={[type.caption, { color: c.sub }]}>{busy ? 'Joining…' : t.learners ? `${t.learners} learning · ${t.pods} Pod${t.pods === 1 ? '' : 's'}` : 'Be the first'}</Text>
-    </Pressable>
+      <Button title="Get a seat" small variant="secondary" loading={busy} onPress={onPress} />
+    </View>
   );
 }

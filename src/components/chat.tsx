@@ -19,7 +19,7 @@ import { MediaViewer, openFile } from './MediaViewer';
 import { SwipeToReply } from './SwipeToReply';
 import { checkVideo, fitPhoto, LIMITS } from '../data/social';
 import { Icon, MonoLabel, timeAgo } from './ui';
-import { insertMention, MentionSuggestions, MentionText } from './Mentions';
+import { insertMention, MentionSuggestions, MentionText, useChatMemberIds } from './Mentions';
 
 export const TAGS: { key: MessageTag | 'all'; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -552,8 +552,9 @@ export function Composer({
   const [text, setText] = useState('');
   const [cursor, setCursor] = useState(0);
   const inputRef = React.useRef<React.ComponentRef<typeof TextInput>>(null);
-  // Chat members are suggested first when typing "@".
-  const memberIds = React.useMemo(() => state.conversations.find((cv) => cv.id === conversationId)?.memberIds ?? [], [state.conversations, conversationId]);
+  // Typing "@" lists this chat's participants (WhatsApp-style); fetched from the server if the local copy is partial.
+  const knownIds = React.useMemo(() => state.conversations.find((cv) => cv.id === conversationId)?.memberIds ?? [], [state.conversations, conversationId]);
+  const memberIds = useChatMemberIds(conversationId, knownIds);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [recording, setRecording] = useState(false);
   const canRecord = Platform.OS !== 'web';
@@ -651,7 +652,7 @@ export function Composer({
       <MentionSuggestions
         text={text}
         cursor={cursor}
-        priority={memberIds}
+        members={memberIds}
         onPick={(username) => {
           const next = insertMention(text, cursor, username);
           setText(next.text);
@@ -771,11 +772,15 @@ export function Composer({
   );
 }
 
+const BLOCKED_FILE = /\.(apk|aab|xapk|exe|msi|bat|cmd|com|scr|pif|ps1|vbs|vbe|wsf|hta|jar|dll|sh|html?|xhtml|svg|js|mjs)$/i;
+
 export async function pickFile(): Promise<MediaInfo | null> {
   const res = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false });
   if (res.canceled || !res.assets[0]) return null;
   const a = res.assets[0];
-  if ((a.size ?? 0) > 100 * 1024 * 1024) return null;
+  // Same list the server refuses (migration 0092): apps, installers, scripts and web pages.
+  if (BLOCKED_FILE.test(a.name)) throw new Error("For everyone's safety, apps, installers, scripts and web pages can't be sent in chat.");
+  if ((a.size ?? 0) > 100 * 1024 * 1024) throw new Error('That file is over 100 MB.');
   return { kind: 'file', uri: a.uri, name: a.name, mime: a.mimeType ?? 'application/octet-stream', size: a.size };
 }
 

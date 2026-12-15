@@ -366,7 +366,8 @@ try {
     const pod = (await one(`select place_new_member() id`)).id;
     await owner();
     const ms = await q(`select m.user_id, m.role, p.is_seed from conversation_members m join profiles p on p.id = m.user_id where m.conversation_id = $1`, [pod]);
-    ok('new Pod: real person only, and they are Captain', ms.every((m) => !m.is_seed) && ms.some((m) => m.user_id === P && m.role === 'captain'));
+    // The live database has real Pods, so placement may join an existing one: then only the "real people" rule applies.
+    ok('Pod placement: real people only; Captain when the Pod is new', ms.every((m) => !m.is_seed) && ms.some((m) => m.user_id === P && (ms.length > 1 || m.role === 'captain')));
     const msgs = await q(`select sender_id from messages where conversation_id = $1 and sender_id not in ('system')`, [pod]);
     ok('new Pod greeting comes from the bot', msgs.length >= 1 && msgs.every((m) => m.sender_id === 'bot'));
   }
