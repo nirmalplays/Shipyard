@@ -9,7 +9,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { AppState as RNAppState, Platform } from 'react-native';
 import { cloudConfigured, supabase } from '../lib/supabase';
 import { unregisterPush } from '../lib/push';
-import { cloud, fetchConversation, fetchUserPosts, loadBuild, loadCloud, subscribe } from './cloud';
+import { cloud, fetchConversation, fetchMessagesSince, fetchUserPosts, loadBuild, loadCloud, subscribe } from './cloud';
 import { eraseMemberFiles } from './privacy';
 import { placeNewMember } from './placement';
 import { REP } from './rep';
@@ -57,6 +57,21 @@ type Updater = (s: AppState) => AppState;
 
 function toggle(list: string[], id: string) {
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+}
+
+/** True when a fresh profile row differs from what we have only in presence / login-streak fields. */
+/** A picture/voice note whose upload finished after we first saw the message. */
+function mediaArrived(have: Message, fresh: Message): boolean {
+  return !!fresh.media?.path && !have.media?.path && !have.media?.uri;
+}
+
+function presenceOnly(cur: User, next: User): boolean {
+  const skip = new Set(['lastSeenAt', 'loginStreak', 'streak', 'following', 'college']);
+  for (const k of Object.keys(next) as (keyof User)[]) {
+    if (skip.has(k)) continue;
+    if (JSON.stringify(cur[k]) !== JSON.stringify(next[k])) return false;
+  }
+  return true;
 }
 
 function upsertById<T extends { id: string }>(list: T[], item: T, atStart = false): T[] {
@@ -158,6 +173,8 @@ function useStoreValue() {
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const channel = useRef<RealtimeChannel | null>(null);
   const buildRefresh = useRef<() => void>(() => {});
+  const catchUpRef = useRef<() => void>(() => {});
+  const reconnectRef = useRef<() => void>(() => {});
   const heartbeatTimer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   // Short-lived message for server refusals (content filter, rate limits).
   const [toast, setToast] = useState<string | null>(null);
@@ -229,8 +246,53 @@ function useStoreValue() {
       };
       buildRefresh.current = refreshBuild;
 
-      channel.current?.unsubscribe();
-      channel.current = subscribe(userId, {
+      // Catch-up: phones drop the live connection when backgrounded or on flaky networks, and messages sent meanwhile
+      // never arrive live. Fetch anything newer than what we have (minus a margin) and merge in what's missing.
+      const catchUp = () => {
+        const s = stateRef.current;
+        if (!s || modeRef.current !== 'cloud') return;
+        let latest = 0;
+        for (const m of s.messages) if (!m.failed && m.createdAt > latest) latest = m.createdAt;
+        const since = Math.max(latest - 5 * 60_000, Date.now() - 3 * 86_400_000);
+        fetchMessagesSince(s.conversations.map((c) => c.id), since)
+          .then((fresh) =>
+            update((st) => {
+              const have = new Map(st.messages.map((m) => [m.id, m]));
+              const add = fresh.filter((m) => !st.blocked.includes(m.senderId) && (!have.has(m.id) || mediaArrived(have.get(m.id)!, m)));
+              if (!add.length) return st;
+              return { ...st, messages: add.reduce((acc, m) => upsertById(acc, m), st.messages) };
+            }),
+          )
+          .catch(() => {});
+      };
+      catchUpRef.current = catchUp;
+
+      let retry = 0;
+      let joinedOnce = false;
+      const connect = () => {
+        channel.current?.unsubscribe();
+        const ch = subscribe(userId, handlers, (status) => {
+          if (channel.current !== ch || modeRef.current !== 'cloud') return;
+          if (status === 'SUBSCRIBED') {
+            retry = 0;
+            if (joinedOnce) catchUp();
+            joinedOnce = true;
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            const wait = Math.min(30_000, 1000 * 2 ** retry++);
+            timers.current.push(
+              setTimeout(() => {
+                if (channel.current === ch && modeRef.current === 'cloud') connect();
+              }, wait),
+            );
+          }
+        });
+        channel.current = ch;
+      };
+      reconnectRef.current = () => {
+        if (channel.current?.state !== 'joined') connect();
+      };
+
+      const handlers: Parameters<typeof subscribe>[1] = {
         build: refreshBuild,
         message: (m) => update((s) => (s.blocked.includes(m.senderId) ? s : { ...s, messages: upsertById(s.messages, m) })),
         conversation: (id, patch) =>
@@ -285,7 +347,12 @@ function useStoreValue() {
         win: (w) => update((s) => ({ ...s, wins: upsertById(s.wins, w, true) })),
         notification: (n) => update((s) => ({ ...s, notifications: upsertById(s.notifications, n, true) })),
         profile: (u) =>
-          update((s) => ({
+          update((s) => {
+            // Every member's app pings last_seen_at once a minute. A ping that changes nothing else would redraw
+            // the whole app for everyone, so only apply it when "active" status could flip (over 4 minutes old).
+            const cur = s.users[u.id];
+            if (cur && presenceOnly(cur, u) && (u.lastSeenAt ?? 0) - (cur.lastSeenAt ?? 0) < 4 * 60_000) return s;
+            return {
             ...s,
             users: {
               ...s.users,
@@ -296,8 +363,10 @@ function useStoreValue() {
                 college: u.id === s.meId && u.showCollege === false ? (s.users[u.id]?.college ?? '') : u.college,
               },
             },
-          })),
-      });
+            };
+          }),
+      };
+      connect();
     },
     [go, update],
   );
@@ -391,11 +460,22 @@ function useStoreValue() {
     };
   }, [go, startCloud]);
 
+  // Safety net for dropped live updates: a light catch-up every 20 seconds while the app is open.
+  useEffect(() => {
+    if (mode !== 'cloud') return;
+    const id = setInterval(() => {
+      if (RNAppState.currentState === 'active') catchUpRef.current();
+    }, 20_000);
+    return () => clearInterval(id);
+  }, [mode]);
+
   // 2FA turned on from another device: this session is still password-only, so the server now refuses it. Re-check
   // whenever the app comes back to the foreground and ask for the code instead of showing empty screens.
   useEffect(() => {
     const sub = RNAppState.addEventListener('change', (s) => {
       if (s !== 'active' || modeRef.current !== 'cloud') return;
+      reconnectRef.current();
+      catchUpRef.current();
       needsSecondFactor()
         .then((need) => {
           if (need && modeRef.current === 'cloud') {
@@ -568,13 +648,9 @@ function useStoreValue() {
         patchMessage(message.id, { failed: false });
         return;
       }
-      if (row.media) {
-        // Keep media messages so the upload isn't lost; the user can retry.
-        patchMessage(message.id, { failed: true });
-      } else {
-        // The server refused it (filter / rate limit / slow mode): take it back and say why.
-        update((s) => bumpReplies({ ...s, messages: s.messages.filter((x) => x.id !== message.id) }, message.parentId, -1));
-      }
+      // Keep it on screen marked "Not sent" (rate limit, flaky network...) so it never silently vanishes; the member can
+      // tap to retry or delete it.
+      patchMessage(message.id, { failed: true });
       showToast(err);
     };
     const pushMessage = (s: AppState, conversationId: string, senderId: string, m: NewMessage): AppState => ({
@@ -709,6 +785,10 @@ function useStoreValue() {
         return url;
       },
       /** Signed URL for a private chat-media file (cloud), or the local URI (demo). */
+      /** Pulls in any messages the live connection missed (opening a chat, a notification tap). */
+      syncMessages() {
+        catchUpRef.current();
+      },
       async mediaUrl(media: MediaInfo): Promise<string | null> {
         if (media.uri) return media.uri;
         if (media.path && isCloud()) return cloud.mediaUrl(media.path);

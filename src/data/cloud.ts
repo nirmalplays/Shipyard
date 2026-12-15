@@ -553,7 +553,20 @@ const BUILD_TABLES = [
   'endorsements',
 ];
 
-export function subscribe(uid: string, h: RealtimeHandlers): RealtimeChannel {
+/** Messages sent since `sinceMs` in these conversations: the catch-up after the live connection dropped. */
+export async function fetchMessagesSince(convIds: string[], sinceMs: number): Promise<Message[]> {
+  if (!convIds.length) return [];
+  const { data } = await supabase
+    .from('messages')
+    .select('*')
+    .in('conversation_id', convIds)
+    .gte('created_at', new Date(sinceMs).toISOString())
+    .order('created_at')
+    .limit(500);
+  return ((data ?? []) as Row[]).map(mapMessage);
+}
+
+export function subscribe(uid: string, h: RealtimeHandlers, onStatus?: (status: string) => void): RealtimeChannel {
   let ch = supabase.channel(`app-${uid}`);
   for (const table of BUILD_TABLES) ch = ch.on('postgres_changes', { event: '*', schema: 'public', table }, () => h.build());
   return ch
@@ -592,5 +605,5 @@ export function subscribe(uid: string, h: RealtimeHandlers): RealtimeChannel {
         e.eventType === 'DELETE',
       );
     })
-    .subscribe();
+    .subscribe((status) => onStatus?.(status));
 }

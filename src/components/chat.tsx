@@ -118,11 +118,23 @@ function useMediaUrl(media?: MediaInfo) {
   const [url, setUrl] = useState<string | null>(media?.once ? null : (media?.uri ?? null));
   useEffect(() => {
     let live = true;
-    if (media && !media.uri && !media.once) actions.mediaUrl(media).then((u) => live && setUrl(u));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // A just-sent photo can take a moment to become readable: retry a few times instead of staying blank.
+    const load = (attempt: number) =>
+      actions
+        .mediaUrl(media!)
+        .catch(() => null)
+        .then((u) => {
+          if (!live) return;
+          if (u) setUrl(u);
+          else if (attempt < 5) timer = setTimeout(() => load(attempt + 1), 1500 * (attempt + 1));
+        });
+    if (media && !media.uri && !media.once && media.path) load(0);
     return () => {
       live = false;
+      clearTimeout(timer);
     };
-  }, [media, actions]);
+  }, [media?.path, media?.uri, media?.once, actions]); // eslint-disable-line react-hooks/exhaustive-deps
   return url;
 }
 
@@ -275,14 +287,8 @@ function MediaBody({ m, onLongPress }: { m: Message; onLongPress?: () => void })
 }
 
 // ---------------------------------------------------------------- one message
-export function MessageItem({
-  m,
-  prev,
-  showReplies = true,
-  onLongPress,
-  onOpenThread,
-  onReply,
-}: {
+type Actions = ReturnType<typeof useStore>['actions'];
+type ItemProps = {
   m: Message;
   prev?: Message;
   showReplies?: boolean;
@@ -290,14 +296,65 @@ export function MessageItem({
   onReply?: (m: Message) => void;
   onLongPress: (m: Message) => void;
   onOpenThread?: (m: Message) => void;
-}) {
+};
+
+/** One chat message. Reads the store, then hands plain props to a memoized row so a store change (a new message,
+ *  someone's presence ping) only redraws the bubbles whose data actually changed. */
+export function MessageItem({ m, prev, showReplies = true, onLongPress, onOpenThread, onReply }: ItemProps) {
   const { state, actions } = useStore();
-  const meId = state.meId!;
-  const mine = m.senderId === meId;
   // Bubbles use most of a phone's width but cap like Instagram's on wide screens.
   const { width: winW } = useWindowDimensions();
-  const bubbleMax = Math.min(winW * 0.78, 560);
+  const meId = state.meId!;
   const conv = state.conversations.find((cv) => cv.id === m.conversationId);
+  const sender = state.users[m.senderId];
+  const replied = m.replyToId ? state.messages.find((x) => x.id === m.replyToId) : undefined;
+  const role = conv?.captainIds.includes(m.senderId) ? 'captain' : sender?.isPoolMod && conv?.kind === 'pool' ? 'mod' : undefined;
+  return (
+    <MessageRow
+      m={m}
+      prev={prev}
+      showReplies={showReplies}
+      onLongPress={onLongPress}
+      onOpenThread={onOpenThread}
+      onReply={onReply}
+      meId={meId}
+      sender={sender}
+      label={[sender?.username ?? nameOf(state, m.senderId), m.tag ?? role].filter(Boolean).join(' · ')}
+      convKind={conv?.kind}
+      replied={replied}
+      repliedName={replied ? nameOf(state, replied.senderId) : ''}
+      bubbleMax={Math.min(winW * 0.78, 560)}
+      actions={actions}
+    />
+  );
+}
+
+const MessageRow = React.memo(function MessageRow({
+  m,
+  prev,
+  showReplies,
+  onLongPress,
+  onOpenThread,
+  onReply,
+  meId,
+  sender,
+  label,
+  convKind,
+  replied,
+  repliedName,
+  bubbleMax,
+  actions,
+}: ItemProps & {
+  meId: string;
+  sender?: ReturnType<typeof useStore>['state']['users'][string];
+  label: string;
+  convKind?: string;
+  replied?: Message;
+  repliedName: string;
+  bubbleMax: number;
+  actions: Actions;
+}) {
+  const mine = m.senderId === meId;
   const grouped = !!prev && prev.senderId === m.senderId && m.createdAt - prev.createdAt < 5 * 60_000 && prev.type !== 'system' && prev.type !== 'win';
 
   if (m.type === 'system' || m.type === 'welcome') {
@@ -317,11 +374,8 @@ export function MessageItem({
   }
   if (m.type === 'win') return <WinCard m={m} />;
 
-  const sender = state.users[m.senderId];
   const reactions = Object.entries(m.reactions).filter(([k, v]) => v.length && k !== 'cheer' && k !== '');
   const edited = !!m.editedAt && !m.deletedAt;
-  const role = conv?.captainIds.includes(m.senderId) ? 'captain' : sender?.isPoolMod && conv?.kind === 'pool' ? 'mod' : undefined;
-  const label = [sender?.username ?? nameOf(state, m.senderId), m.tag ?? role].filter(Boolean).join(' · ');
   const isCard = m.type === 'code' || !!m.media;
   const bubble = {
     backgroundColor: mine ? c.tx : c.s2,
@@ -332,7 +386,6 @@ export function MessageItem({
     paddingVertical: 9,
     paddingHorizontal: 14,
   };
-  const replied = m.replyToId ? state.messages.find((x) => x.id === m.replyToId) : undefined;
 
   return (
     <SwipeToReply onReply={() => onReply?.(m)} enabled={!!onReply && !m.deletedAt}>
@@ -343,7 +396,7 @@ export function MessageItem({
         </View>
       ) : null}
       <View style={{ maxWidth: bubbleMax, alignItems: mine ? 'flex-end' : 'flex-start' }}>
-        {!mine && !grouped && conv?.kind !== 'dm' ? <Text style={[type.caption, { color: c.sub, marginLeft: 12, marginBottom: 3 }]}>{label}</Text> : null}
+        {!mine && !grouped && convKind !== 'dm' ? <Text style={[type.caption, { color: c.sub, marginLeft: 12, marginBottom: 3 }]}>{label}</Text> : null}
         <Pressable
           onLongPress={() => {
             haptic('press');
@@ -357,7 +410,7 @@ export function MessageItem({
           {replied ? (
             <View style={{ borderLeftWidth: 2, borderLeftColor: mine ? c.bg : c.ac, paddingLeft: 8, opacity: 0.8 }}>
               <Text style={[type.caption, { color: mine ? c.bg : c.sub }]} numberOfLines={2}>
-                {nameOf(state, replied.senderId)}: {replied.body}
+                {repliedName}: {replied.body}
               </Text>
             </View>
           ) : null}
@@ -431,7 +484,7 @@ export function MessageItem({
     </View>
     </SwipeToReply>
   );
-}
+});
 
 function Poll({ m, mine }: { m: Message; mine: boolean }) {
   const { state, actions } = useStore();
@@ -468,6 +521,13 @@ function Poll({ m, mine }: { m: Message; mine: boolean }) {
 }
 
 // ---------------------------------------------------------------- composer
+/** The running "Recording 0:07" label. Polls the recorder only while it is on screen (during a recording), so the
+ *  composer itself doesn't redraw five times a second. */
+function RecordingTime({ recorder }: { recorder: ReturnType<typeof useAudioRecorder> }) {
+  const rec = useAudioRecorderState(recorder, 250);
+  return <Text style={[type.body, { color: c.tx }]}>Recording {fmtSecs(rec.durationMillis)}</Text>;
+}
+
 export function Composer({
   conversationId,
   placeholder,
@@ -490,7 +550,6 @@ export function Composer({
   const { state, actions, showToast } = useStore();
   const [text, setText] = useState('');
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
-  const rec = useAudioRecorderState(recorder, 200);
   const [recording, setRecording] = useState(false);
   const canRecord = Platform.OS !== 'web';
 
@@ -557,7 +616,7 @@ export function Composer({
       setRecording(true);
       return;
     }
-    const ms = rec.durationMillis;
+    const ms = recorder.getStatus().durationMillis;
     await recorder.stop();
     await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
     setRecording(false);
@@ -632,7 +691,7 @@ export function Composer({
           {recording ? (
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.danger }} />
-              <Text style={[type.body, { color: c.tx }]}>Recording {fmtSecs(rec.durationMillis)}</Text>
+              <RecordingTime recorder={recorder} />
             </View>
           ) : (
             <TextInput

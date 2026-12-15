@@ -61,6 +61,10 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
   const hasTags = isPool || (conv && conv.kind !== 'dm' && conv.kind !== 'squad');
 
   // Delete for me (server list) and unsent messages are left out of the thread.
+  // Opening a chat (often from a notification) fetches anything the live connection missed.
+  useEffect(() => {
+    if (mode === 'cloud') actions.syncMessages();
+  }, [mode, id, actions]);
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   useEffect(() => {
     if (mode === 'cloud') loadHiddenMessages().then((ids) => setHidden(new Set(ids))).catch(() => undefined);
@@ -68,6 +72,12 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
   const [editing, setEditing] = useState<Message | null>(null);
   const [selAt, setSelAt] = useState(0);
   const [editText, setEditText] = useState('');
+  // The React Compiler keeps these stable, so memoized message rows don't redraw on every render.
+  const onLongPressMsg = (msg: Message) => {
+    setSelected(msg);
+    setSelAt(Date.now());
+  };
+  const onReplyMsg = (msg: Message) => setReplyTo(msg);
   const messages = useMemo(
     () =>
       state.messages.filter(
@@ -272,7 +282,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
                 <View style={{ flex: 1, height: 0.5, backgroundColor: c.ac }} />
               </View>
             ) : (
-              <MessageItem m={item.m} prev={item.prev} onLongPress={(msg) => { setSelected(msg); setSelAt(Date.now()); }} onOpenThread={setThread} onReply={(msg) => setReplyTo(msg)} />
+              <MessageItem m={item.m} prev={item.prev} onLongPress={onLongPressMsg} onOpenThread={setThread} onReply={onReplyMsg} />
             )
           }
         />

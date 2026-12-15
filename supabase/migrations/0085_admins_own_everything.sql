@@ -67,7 +67,7 @@ begin
   end case;
 end $function$;
 
--- Founder: Shipyard team mark.
+-- Founder mark: superseded by 0086 (verified, not team).
 insert into public.member_roles (user_id, role, granted_by, note)
 select id, 'team', id, 'Founder' from public.profiles where username = 'nirmalplays'
 on conflict (user_id, role) do nothing;
