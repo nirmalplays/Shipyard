@@ -2,6 +2,7 @@
 // to their phone. Run it after the new APK is live on shipyardapp.vercel.app (it checks version.json first).
 // Safe to re-run: members who already have this version's notice are skipped.
 // Usage: node scripts/announce-update.mjs [--dry]
+//        node scripts/announce-update.mjs --notice "Text" [--dry]   (a fix shipped without a version bump, e.g. an OTA)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,8 +15,11 @@ const SITE = 'https://shipyardapp.vercel.app';
 const live = await (await fetch(`${SITE}/version.json`, { cache: 'no-store' })).json();
 if (live.version !== VERSION) throw new Error(`The site still says ${live.version}, not ${VERSION}. Deploy the website first.`);
 
-const text = `Shipyard ${VERSION} is out. ${WHATS_NEW} Update the app: open ${SITE.replace('https://', '')} on your phone and install the new version.`;
-const tag = `Shipyard ${VERSION} is out.`;
+const ni = process.argv.indexOf('--notice');
+const notice = ni > 0 ? process.argv[ni + 1] : null;
+const text =
+  notice ?? `Shipyard ${VERSION} is out. ${WHATS_NEW} Update the app: open ${SITE.replace('https://', '')} on your phone and install the new version.`;
+const tag = notice ?? `Shipyard ${VERSION} is out.`;
 
 for (const line of fs.readFileSync(path.join(root, '.env.local'), 'utf8').split(/\r?\n/)) {
   const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
