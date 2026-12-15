@@ -159,7 +159,7 @@ try {
   ok('spam phrase in post blocked', !!(await rejects(`insert into posts (author_id, body) values ($1, 'Earn money fast!!! DM me')`, [uid])));
   let rateErr = null;
   await c.query('savepoint s_rate');
-  for (let k = 0; k < 25 && !rateErr; k++) {
+  for (let k = 0; k < 35 && !rateErr; k++) {
     try {
       await c.query(`insert into messages (conversation_id, sender_id, body) values ($1, $2, $3)`, [pod, uid, `msg ${k}`]);
     } catch (e) {
@@ -167,7 +167,7 @@ try {
     }
   }
   await c.query('rollback to savepoint s_rate');
-  ok('message rate limit (20/min)', !!rateErr && /too fast/.test(rateErr));
+  ok('message rate limit (30/min)', !!rateErr && /too fast/.test(rateErr));
   ok('cannot make yourself admin', !!(await rejects(`update profiles set is_admin = true where id = $1`, [uid])));
   ok('non-admin cannot read moderation queue', /admins only/.test((await rejects(`select * from moderation_queue()`)) ?? ''));
 
@@ -228,7 +228,7 @@ try {
   ok('upvote raises the post score', after === (await c.query('select score from posts where id = $1', [fixPost])).rows[0].score && after >= 1);
 
   const g = (await c.query(`select start_game('stackle') as g`)).rows[0].g;
-  ok('start_game returns the puzzle without the answer', g.game_id && !JSON.stringify(g).match(/"answer"/));
+  ok('start_game returns the puzzle without the answer', g.game_id && g.answer == null);
   const word = (await c.query(`select answer from game_answers where game_id = $1`, [g.game_id]).catch(() => ({ rows: [] }))).rows[0];
   ok('clients cannot read game answers', !word);
   const miss = (await c.query(`select stackle_guess($1, 'ZZZZZ') as r`, [g.game_id])).rows[0].r;

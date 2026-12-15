@@ -46,7 +46,7 @@ export function ForgotPassword({ initialEmail, onDone, onBack }: { initialEmail:
 
   const reset = async () => {
     if (!/^\d{6,10}$/.test(code.trim())) return setMsg({ kind: 'error', text: 'Enter the code from the email.' });
-    if (pw.length < 6) return setMsg({ kind: 'error', text: 'Password needs at least 6 characters.' });
+    if (pw.length < 8) return setMsg({ kind: 'error', text: 'Password needs at least 8 characters.' });
     if (pw !== pw2) return setMsg({ kind: 'error', text: 'The two passwords do not match.' });
     setBusy(true);
     setMsg(null);
@@ -72,7 +72,7 @@ export function ForgotPassword({ initialEmail, onDone, onBack }: { initialEmail:
       ) : (
         <>
           <Input label="Code" value={code} onChangeText={(t: string) => setCode(t.replace(/\D/g, '').slice(0, 10))} placeholder="123456" keyboardType="number-pad" autoComplete="one-time-code" />
-          <Input label="New password" value={pw} onChangeText={setPw} placeholder="At least 6 characters" secureTextEntry autoComplete="new-password" />
+          <Input label="New password" value={pw} onChangeText={setPw} placeholder="At least 8 characters" secureTextEntry autoComplete="new-password" />
           <Input label="Confirm new password" value={pw2} onChangeText={setPw2} placeholder="Same again" secureTextEntry autoComplete="new-password" onSubmitEditing={reset} />
         </>
       )}
@@ -107,7 +107,7 @@ export function NewPasswordSheet() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const save = async () => {
-    if (a.length < 6) return setMsg('Password needs at least 6 characters.');
+    if (a.length < 8) return setMsg('Password needs at least 8 characters.');
     if (a !== b) return setMsg('The two passwords do not match.');
     setBusy(true);
     try {
@@ -127,7 +127,7 @@ export function NewPasswordSheet() {
     <Sheet visible={recovery && mode === 'cloud'} onClose={endRecovery} title="Choose a new password">
       <View style={{ gap: 12 }}>
         <Text style={[type.callout, { color: c.sub }]}>You opened a reset link, so you are signed in. Set a new password to finish.</Text>
-        <Input label="New password" value={a} onChangeText={setA} placeholder="At least 6 characters" secureTextEntry autoComplete="new-password" />
+        <Input label="New password" value={a} onChangeText={setA} placeholder="At least 8 characters" secureTextEntry autoComplete="new-password" />
         <Input label="Confirm new password" value={b} onChangeText={setB} placeholder="Same again" secureTextEntry autoComplete="new-password" onSubmitEditing={save} />
         {msg ? <Text style={[type.footnote, { color: c.danger }]}>{msg}</Text> : null}
         <Button title="Save new password" loading={busy} onPress={save} />

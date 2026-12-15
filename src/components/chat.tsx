@@ -19,6 +19,7 @@ import { MediaViewer, openFile } from './MediaViewer';
 import { SwipeToReply } from './SwipeToReply';
 import { checkVideo, fitPhoto, LIMITS } from '../data/social';
 import { Icon, MonoLabel, timeAgo } from './ui';
+import { insertMention, MentionSuggestions, MentionText } from './Mentions';
 
 export const TAGS: { key: MessageTag | 'all'; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -360,7 +361,7 @@ const MessageRow = React.memo(function MessageRow({
   if (m.type === 'system' || m.type === 'welcome') {
     return (
       <View style={{ alignItems: 'center', marginVertical: 6 }}>
-        <Text style={[type.caption, { color: c.sub, textAlign: 'center' }]}>{m.body}</Text>
+        <MentionText style={[type.caption, { color: c.sub, textAlign: 'center' }]} text={m.body} />
       </View>
     );
   }
@@ -368,7 +369,7 @@ const MessageRow = React.memo(function MessageRow({
     return (
       <View style={{ marginVertical: 8, borderRadius: 18, padding: 14, borderWidth: 0.5, borderColor: c.bd, backgroundColor: c.s1, gap: 4 }}>
         <MonoLabel>Daily prompt</MonoLabel>
-        <Text style={[type.body, { color: c.tx }]}>{m.body}</Text>
+        <MentionText style={[type.body, { color: c.tx }]} text={m.body} />
       </View>
     );
   }
@@ -424,7 +425,7 @@ const MessageRow = React.memo(function MessageRow({
             <>
               {m.body ? (
                 <View style={bubble}>
-                  <Text style={{ fontSize: 16, lineHeight: 21, color: mine ? c.bg : c.tx, ...weight(400) }}>{m.body}</Text>
+                  <MentionText style={{ fontSize: 16, lineHeight: 21, color: mine ? c.bg : c.tx, ...weight(400) }} text={m.body} />
                 </View>
               ) : null}
               <CodeCard code={m.code} lang={m.lang} />
@@ -432,11 +433,11 @@ const MessageRow = React.memo(function MessageRow({
           ) : m.type === 'poll' && m.poll ? (
             <Poll m={m} mine={mine} />
           ) : (
-            <Text style={{ fontSize: 16, lineHeight: 21, color: mine ? c.bg : c.tx, ...weight(400) }}>{m.body}</Text>
+            <MentionText style={{ fontSize: 16, lineHeight: 21, color: mine ? c.bg : c.tx, ...weight(400) }} text={m.body} />
           )}
           {m.media && m.body && m.type !== 'voice' ? (
             <View style={bubble}>
-              <Text style={{ fontSize: 16, lineHeight: 21, color: mine ? c.bg : c.tx }}>{m.body}</Text>
+              <MentionText style={{ fontSize: 16, lineHeight: 21, color: mine ? c.bg : c.tx }} text={m.body} />
               {edited ? <Text style={{ fontSize: 11, marginTop: 2, color: mine ? 'rgba(0,0,0,0.5)' : c.sub }}>Edited</Text> : null}
             </View>
           ) : null}
@@ -549,6 +550,10 @@ export function Composer({
 }) {
   const { state, actions, showToast } = useStore();
   const [text, setText] = useState('');
+  const [cursor, setCursor] = useState(0);
+  const inputRef = React.useRef<React.ComponentRef<typeof TextInput>>(null);
+  // Chat members are suggested first when typing "@".
+  const memberIds = React.useMemo(() => state.conversations.find((cv) => cv.id === conversationId)?.memberIds ?? [], [state.conversations, conversationId]);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [recording, setRecording] = useState(false);
   const canRecord = Platform.OS !== 'web';
@@ -643,6 +648,17 @@ export function Composer({
   const hasText = !!text.trim() || !!pending;
   return (
     <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, gap: 6 }}>
+      <MentionSuggestions
+        text={text}
+        cursor={cursor}
+        priority={memberIds}
+        onPick={(username) => {
+          const next = insertMention(text, cursor, username);
+          setText(next.text);
+          setCursor(next.cursor);
+          inputRef.current?.focus();
+        }}
+      />
       {replyTo ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, backgroundColor: c.s1 }}>
           <View style={{ width: 2, alignSelf: 'stretch', backgroundColor: c.ac, borderRadius: 1 }} />
@@ -695,8 +711,14 @@ export function Composer({
             </View>
           ) : (
             <TextInput
+              ref={inputRef}
               value={text}
-              onChangeText={setText}
+              onChangeText={(t) => {
+                setText(t);
+                // Typing normally keeps the cursor at the end; onSelectionChange corrects it when editing mid-text.
+                setCursor(t.length);
+              }}
+              onSelectionChange={(e) => setCursor(e.nativeEvent.selection.end)}
               placeholder={placeholder}
               placeholderTextColor={c.sub}
               accessibilityLabel={placeholder}

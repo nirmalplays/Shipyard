@@ -15,6 +15,7 @@ import { useMe, useStore } from '../data/store';
 import type { PostType } from '../data/types';
 import { haptic } from '../theme/haptics';
 import { c, mono, type, weight } from '../theme/tokens';
+import { insertMention, MentionSuggestions } from '../components/Mentions';
 
 const TOOLS: { t: PostType | 'win'; icon: typeof Code2; label: string }[] = [
   { t: 'question', icon: HelpCircle, label: 'Question' },
@@ -35,6 +36,7 @@ export default function Compose() {
   const [kind, setKind] = useState<PostType>('text');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [bodyCursor, setBodyCursor] = useState(0);
   const [extra, setExtra] = useState('');
   const [win, setWin] = useState(false);
   const [pick, setPick] = useState(false);
@@ -122,12 +124,25 @@ export default function Compose() {
           />
           <TextInput
             value={body}
-            onChangeText={setBody}
+            onChangeText={(t) => {
+              setBody(t);
+              setBodyCursor(t.length);
+            }}
+            onSelectionChange={(e) => setBodyCursor(e.nativeEvent.selection.end)}
             multiline
-            placeholder="Body text (optional)"
+            placeholder="Body text (optional). Type @ to mention someone"
             placeholderTextColor={c.faint}
             accessibilityLabel="Body"
             style={[type.body, { minHeight: 120, color: c.tx, textAlignVertical: 'top' }]}
+          />
+          <MentionSuggestions
+            text={body}
+            cursor={bodyCursor}
+            onPick={(username) => {
+              const next = insertMention(body, bodyCursor, username);
+              setBody(next.text);
+              setBodyCursor(next.cursor);
+            }}
           />
           {kind === 'code' ? (
             <TextInput

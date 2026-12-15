@@ -424,14 +424,14 @@ export default function Settings() {
       </Sheet>
       <Sheet visible={sheet === 'password'} onClose={() => setSheet(null)} title="Change password">
         <View style={{ gap: 12 }}>
-          <Input label="New password" value={pw.a} onChangeText={(a: string) => setPw({ ...pw, a, msg: '' })} placeholder="At least 6 characters" secureTextEntry autoComplete="new-password" />
+          <Input label="New password" value={pw.a} onChangeText={(a: string) => setPw({ ...pw, a, msg: '' })} placeholder="At least 8 characters" secureTextEntry autoComplete="new-password" />
           <Input label="Confirm new password" value={pw.b} onChangeText={(b: string) => setPw({ ...pw, b, msg: '' })} placeholder="Same again" secureTextEntry autoComplete="new-password" />
           {pw.msg ? <Text style={[type.footnote, { color: pw.ok ? c.ac : c.danger }]}>{pw.msg}</Text> : null}
           <Button
             title="Save password"
             loading={busy}
             onPress={async () => {
-              if (pw.a.length < 6) return setPw({ ...pw, msg: 'Password needs at least 6 characters.', ok: false });
+              if (pw.a.length < 8) return setPw({ ...pw, msg: 'Password needs at least 8 characters.', ok: false });
               if (pw.a !== pw.b) return setPw({ ...pw, msg: 'The two passwords do not match.', ok: false });
               setBusy(true);
               try {

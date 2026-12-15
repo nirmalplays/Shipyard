@@ -3,6 +3,7 @@
 import { router } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
 import {
+  AtSign,
   Award,
   Bell,
   BookOpen,
@@ -42,6 +43,7 @@ import { c, sig, type, weight } from '../theme/tokens';
 /** Server icon names (lucide) and legacy emoji from early migrations → lucide components. */
 const ICONS: Record<string, LucideIcon> = {
   'user-plus': UserPlus,
+  'at-sign': AtSign,
   heart: Heart,
   'phone-missed': PhoneMissed,
   'user-check': UserCheck,

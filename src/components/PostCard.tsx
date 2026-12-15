@@ -16,6 +16,7 @@ import { ReportSheet } from './ReportSheet';
 import { Sheet } from './Sheet';
 import { AvatarWithFrame, NameWithFlair } from './Flair';
 import { Avatar, CodeBlock, Icon, MonoLabel, PressableScale, Tag, Tile, timeAgo } from './ui';
+import { MentionText } from './Mentions';
 
 export function fmtCount(n: number) {
   if (Math.abs(n) >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, '')}k`;
@@ -214,9 +215,7 @@ export function PostCard({ post, full, column, reason }: { post: Post; full?: bo
           </View>
           <Text style={{ fontSize: 16, lineHeight: 21, letterSpacing: -0.2, color: c.tx, ...weight(500) }}>{post.title ?? post.body}</Text>
           {post.title ? (
-            <Text style={[type.callout, { color: c.sub }]} numberOfLines={2}>
-              {post.body}
-            </Text>
+            <MentionText style={[type.callout, { color: c.sub }]} numberOfLines={2} text={post.body} />
           ) : null}
           {media}
           <View style={{ flexDirection: 'row', gap: 14, marginTop: 4 }}>
@@ -289,9 +288,7 @@ export function PostCard({ post, full, column, reason }: { post: Post; full?: bo
 
       <Pressable onPress={full ? undefined : open} style={{ gap: 4 }}>
         {post.title ? <Text style={[type.headline, { color: c.tx }]}>{post.title}</Text> : null}
-        <Text style={[post.title ? type.callout : type.body, { color: post.title ? c.sub : c.tx }]} numberOfLines={full ? undefined : 4}>
-          {post.body}
-        </Text>
+        <MentionText style={[post.title ? type.callout : type.body, { color: post.title ? c.sub : c.tx }]} numberOfLines={full ? undefined : 4} text={post.body} />
       </Pressable>
       {media}
 

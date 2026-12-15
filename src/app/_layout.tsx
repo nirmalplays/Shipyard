@@ -135,6 +135,8 @@ function Gate() {
         headerShown: false,
         contentStyle: { backgroundColor: c.bg },
         animation: wide ? 'fade' : 'slide_from_right',
+        // Screens underneath (the tabs while a chat is open) stop redrawing until you come back to them.
+        freezeOnBlur: true,
       }}
     >
       <Stack.Protected guard={!signedIn}>

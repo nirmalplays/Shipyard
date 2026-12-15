@@ -12,7 +12,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       tabBar={(props) => <NavBar {...(props as unknown as Parameters<typeof NavBar>[0])} wide={wide} />}
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.bg }, animation: 'fade' }}
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.bg }, animation: 'fade', freezeOnBlur: true }}
     >
       {TABS.map((name) => (
         <Tabs.Screen key={name} name={name} />

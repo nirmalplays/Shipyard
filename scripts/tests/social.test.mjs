@@ -58,7 +58,7 @@ try {
   ok('post with 2 photos from my own folder', (await one('select jsonb_array_length(media) n from posts where id = $1', [pid])).n === 2);
   ok('media from someone else\'s folder is refused', /own account/.test((await rejects(`insert into posts (author_id, type, body, media) values ($1, 'text', 'x', $2)`, [A, JSON.stringify([{ kind: 'image', path: `${B}/posts/stolen.jpg` }])])) ?? ''));
   ok('a video plus photos is refused', /one video/.test((await rejects(`insert into posts (author_id, type, body, media) values ($1, 'text', 'x', $2)`, [A, JSON.stringify([{ kind: 'video', path: `${A}/posts/v.mp4` }, { kind: 'image', path: `${A}/posts/c.jpg` }])])) ?? ''));
-  ok('more than 4 photos is refused', /Up to 4/.test((await rejects(`insert into posts (author_id, type, body, media) values ($1, 'text', 'x', $2)`, [A, JSON.stringify([1, 2, 3, 4, 5].map((i) => ({ kind: 'image', path: `${A}/posts/${i}.jpg` })))])) ?? ''));
+  ok('more than 10 photos is refused', /Up to 10/.test((await rejects(`insert into posts (author_id, type, body, media) values ($1, 'text', 'x', $2)`, [A, JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => ({ kind: 'image', path: `${A}/posts/${i}.jpg` })))])) ?? ''));
 
   // ---- edit / delete
   await c.query(`select edit_post($1, null, 'my desk setup, updated')`, [pid]);
@@ -81,11 +81,9 @@ try {
   ok('others cannot unsend my message', /own messages/.test((await rejects(`select unsend_message($1)`, [mid])) ?? ''));
   await as(A);
   await c.query(`select unsend_message($1)`, [mid]);
-  ok('unsend replaces the message for everyone', (await one('select body, deleted_at from messages where id = $1', [mid])).body === 'This message was deleted');
-  await owner();
-  await c.query(`update messages set created_at = now() - interval '2 days', deleted_at = null where id = $1`, [mid]);
-  await as(A);
-  ok('older than 24 hours cannot be unsent', /24 hours/.test((await rejects(`select unsend_message($1)`, [mid])) ?? ''));
+  const gone = await one('select body, deleted_at from messages where id = $1', [mid]);
+  ok('unsend clears the message for everyone', gone.body === '' && !!gone.deleted_at);
+  // (No time limit on unsend any more: members can unsend older messages too.)
 
   // ---- stories
   const sid = (await one(`select post_story($1, 'image', 'first story') id`, [`${A}/stories/s.jpg`])).id;

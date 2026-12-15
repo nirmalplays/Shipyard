@@ -45,7 +45,7 @@ function MemberWelcome() {
   const submit = async () => {
     if (!valid) {
       haptic('warning');
-      setMsg({ kind: 'error', text: !/^\S+@\S+\.\S+$/.test(email) ? 'Enter a valid email.' : password.length < 6 ? 'Password needs at least 6 characters.' : 'Please read and accept the Terms, Privacy Policy and Community Guidelines.' });
+      setMsg({ kind: 'error', text: !/^\S+@\S+\.\S+$/.test(email) ? 'Enter a valid email.' : password.length < 8 ? 'Password needs at least 8 characters.' : 'Please read and accept the Terms, Privacy Policy and Community Guidelines.' });
       return;
     }
     setBusy(true);
@@ -172,7 +172,7 @@ function MemberWelcome() {
                 label="Password"
                 value={password}
                 onChangeText={setPassword}
-                placeholder="At least 6 characters"
+                placeholder="At least 8 characters"
                 secureTextEntry
                 autoComplete={signup ? 'new-password' : 'current-password'}
                 onSubmitEditing={submit}

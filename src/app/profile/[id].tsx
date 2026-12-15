@@ -33,8 +33,12 @@ const istDay = (ts: number) => new Date(ts + 5.5 * 3600_000).toISOString().slice
 type Tab = 'Posts' | 'Activity' | 'Projects' | 'Badges';
 
 export default function Profile() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id: rawId } = useLocalSearchParams<{ id: string }>();
   const { state, actions, mode } = useStore();
+  // "/profile/@username" (from a tapped @mention) resolves to that member's id.
+  const id = rawId?.startsWith('@')
+    ? (Object.values(state.users).find((x) => x.username.toLowerCase() === rawId.slice(1).toLowerCase())?.id ?? rawId)
+    : rawId;
   const wide = useWide();
   const meId = state.meId!;
   const u = state.users[id];

@@ -149,7 +149,7 @@ try {
     ok('client created_at is replaced by now()', Math.abs(Date.now() - new Date(m.created_at).getTime()) < 60_000);
     let err = null;
     await c.query('savepoint burst');
-    for (let k = 0; k < 25 && !err; k++) {
+    for (let k = 0; k < 35 && !err; k++) {
       try {
         await c.query(`insert into messages (conversation_id, sender_id, body, created_at) values ('pool', $1, $2, now() - interval '1 day')`, [A, `spam ${k}`]);
       } catch (e) {
@@ -179,7 +179,7 @@ try {
     await owner();
     const th = (await one(`insert into threads (slug, name) values ($1, 'Sec Thread') returning id`, [`S${tag}`])).id;
     await as(A);
-    ok('posting into a Thread you have not joined is refused', /Join this Thread/.test((await tryq(`insert into posts (author_id, body, thread_id) values ($1, 'x', $2)`, [A, th])).err ?? ''));
+    ok('posting into a Thread you have not joined is refused', /Join this (Thread|Harbor)/.test((await tryq(`insert into posts (author_id, body, thread_id) values ($1, 'x', $2)`, [A, th])).err ?? ''));
     await c.query(`insert into thread_members (thread_id, user_id) values ($1, $2)`, [th, A]);
     ok('members can post in the Thread', (await tryq(`insert into posts (author_id, body, thread_id) values ($1, 'hello thread', $2)`, [A, th])).err === null);
     const msg = await one(`insert into messages (conversation_id, sender_id, body, reactions, reply_count, type, poll)
@@ -316,7 +316,8 @@ try {
   {
     await owner();
     const anonExec = await q(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-      where n.nspname = 'public' and p.prosecdef and has_function_privilege('anon', p.oid, 'EXECUTE')`);
+      where n.nspname = 'public' and p.prosecdef and has_function_privilege('anon', p.oid, 'EXECUTE')
+        and p.proname <> 'check_mfa_request'`); // PostgREST pre-request hook: runs for every request (0069)
     ok(`anon can execute no SECURITY DEFINER function (${anonExec.map((r) => r.proname).join(', ') || 'none'})`, anonExec.length === 0);
     const pub = await q(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and p.prosecdef and exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0 and a.privilege_type = 'EXECUTE')`);

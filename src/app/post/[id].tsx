@@ -11,6 +11,7 @@ import { Avatar, Empty, Header, Icon, MonoLabel, useWide, timeAgo } from '../../
 import { useMe, useStore } from '../../data/store';
 import { haptic } from '../../theme/haptics';
 import { c, type, weight } from '../../theme/tokens';
+import { insertMention, MentionSuggestions, MentionText } from '../../components/Mentions';
 
 export default function PostDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -19,6 +20,7 @@ export default function PostDetail() {
   const wide = useWide();
   const post = state.posts.find((p) => p.id === id);
   const [text, setText] = useState('');
+  const [cursor, setCursor] = useState(0);
   const [del, setDel] = useState<string | null>(null);
 
   if (!post) {
@@ -59,7 +61,7 @@ export default function PostDetail() {
                   {u ? <RankDot rep={u.rep} /> : null}
                   <Text style={[type.caption, { color: c.sub }]}>· {timeAgo(cm.createdAt)}</Text>
                 </View>
-                <Text style={[type.body, { color: c.tx }]}>{cm.body}</Text>
+                <MentionText style={[type.body, { color: c.tx }]} text={cm.body} />
               </View>
               {cm.authorId === me.id || post.authorId === me.id || me.isAdmin ? (
                 <Pressable
@@ -77,11 +79,27 @@ export default function PostDetail() {
         })}
         {!comments.length ? <Text style={[type.callout, { color: c.sub, paddingHorizontal: 16, paddingVertical: 10 }]}>No comments yet. Be the first to help.</Text> : null}
       </ScrollView>
+      <View style={{ paddingHorizontal: 12 }}>
+        <MentionSuggestions
+          text={text}
+          cursor={cursor}
+          priority={[post.authorId, ...comments.map((x) => x.authorId)]}
+          onPick={(username) => {
+            const next = insertMention(text, cursor, username);
+            setText(next.text);
+            setCursor(next.cursor);
+          }}
+        />
+      </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderTopWidth: 0.5, borderTopColor: c.bd }}>
         <Avatar name={me.name} userId={me.id} size={30} />
         <TextInput
           value={text}
-          onChangeText={setText}
+          onChangeText={(t) => {
+            setText(t);
+            setCursor(t.length);
+          }}
+          onSelectionChange={(e) => setCursor(e.nativeEvent.selection.end)}
           placeholder="Add a helpful comment"
           placeholderTextColor={c.sub}
           multiline
