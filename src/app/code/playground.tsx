@@ -3,13 +3,14 @@
 import { router } from 'expo-router';
 import { ChevronLeft, Play, RotateCcw } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CodeEditor } from '../../components/CodeEditor';
 import { Preview, Table } from '../../components/CodeOutput';
 import { Button, Chip, Icon, MonoLabel, useWide } from '../../components/ui';
 import { SAMPLE_DB } from '../../data/sampleDb';
 import { Lang, LANG_LABEL, RunResult, runCode, RUNNABLE_HERE } from '../../lib/runner';
+import { WEB_CHECKS_HERE } from '../../lib/webcheck';
 import { c, mono, type, weight } from '../../theme/tokens';
 
 type PLang = Lang | 'html';
@@ -90,10 +91,10 @@ export default function Playground() {
   };
 
   const pad = wide ? 28 : 16;
-  const canRun = lang === 'html' ? Platform.OS === 'web' : RUNNABLE_HERE;
+  const canRun = lang === 'html' ? WEB_CHECKS_HERE : RUNNABLE_HERE;
   const output =
     lang === 'html' ? (
-      Platform.OS === 'web' ? (
+      WEB_CHECKS_HERE ? (
         <Preview html={code} />
       ) : null
     ) : res ? (
@@ -131,7 +132,7 @@ export default function Playground() {
             />
           ))}
         </View>
-        {!canRun ? <Text style={[type.footnote, { color: c.sub }]}>Running code works in the web app for now (shipyard-orcin.vercel.app). It comes to the phone app in the next update.</Text> : null}
+        {!canRun ? <Text style={[type.footnote, { color: c.sub }]}>Running code needs the latest Shipyard app (get it at shipyardapp.vercel.app) or the web app at shipyard-orcin.vercel.app.</Text> : null}
         <View style={{ flexDirection: wide ? 'row' : 'column', gap: 16 }}>
           <View style={{ flex: wide ? 1.2 : undefined, gap: 10 }}>
             <CodeEditor value={code} onChange={setCode} minLines={16} label={`${lang} code`} />

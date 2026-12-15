@@ -1,13 +1,13 @@
 // Runs member code for the coding sheets and the playground, on the member's own device (no server, no cost).
 // Web: a dedicated Web Worker per page session. Python runs on Pyodide, SQL on sql.js (SQLite), TypeScript is
 // stripped to JavaScript with Sucrase, JavaScript runs as-is. A run that takes too long (infinite loop) is stopped by
-// terminating the worker. Phones get the same runner inside a WebView in the next app build; until then
-// RUNNABLE_HERE is false there and the UI offers the web app.
+// terminating the worker. Phones (app 1.1.0+) run the same worker inside a hidden WebView (components/RunnerHost).
 import { Platform } from 'react-native';
+import { call, NATIVE_RUNNER } from './runBridge';
 
 export type Lang = 'python' | 'javascript' | 'typescript' | 'sql';
 export const LANG_LABEL: Record<Lang, string> = { python: 'Python', javascript: 'JavaScript', typescript: 'TypeScript', sql: 'SQL' };
-export const RUNNABLE_HERE = Platform.OS === 'web' && typeof Worker !== 'undefined';
+export const RUNNABLE_HERE = Platform.OS === 'web' ? typeof Worker !== 'undefined' : NATIVE_RUNNER;
 
 export interface FnTest {
   args: unknown[];
@@ -50,7 +50,7 @@ const SQLJS = 'https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/';
 const SUCRASE = 'https://esm.sh/sucrase@3.35.0?bundle';
 
 // The worker's source. Kept as a string so it needs no bundler setup (it is loaded from a Blob URL).
-const WORKER = `
+export const WORKER = `
 let py = null, SQL = null, sucrase = null;
 const close = (a, b) => {
   if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
@@ -173,7 +173,15 @@ function getWorker() {
 
 /** Runs code. The first Python or SQL run downloads its engine (a few MB), so it gets a longer time limit. */
 export function runCode(req: RunRequest): Promise<RunResult> {
-  if (!RUNNABLE_HERE) return Promise.resolve({ ok: false, stdout: '', error: 'Running code works in the web app for now. It comes to the phone app in the next update.', ms: 0 });
+  if (!RUNNABLE_HERE) return Promise.resolve({ ok: false, stdout: '', error: 'Running code needs the latest Shipyard app. Update it from shipyardapp.vercel.app, or use the web app.', ms: 0 });
+  if (Platform.OS !== 'web') {
+    const limit = loaded.has(req.lang) ? 8000 : 60000;
+    return call<RunResult>({ t: 'run', req }, limit, { ok: false, stdout: '', error: `Stopped after ${limit / 1000} seconds. Look for an infinite loop or a very slow step, or check your connection (the first run downloads the engine).`, ms: limit }).then((r) => {
+      if (r.ms < limit) loaded.add(req.lang);
+      else loaded.clear();
+      return r;
+    });
+  }
   const w = getWorker();
   const id = ++seq;
   const limit = loaded.has(req.lang) ? 8000 : 45000;

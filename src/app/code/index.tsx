@@ -48,7 +48,7 @@ export default function CodeHub() {
             Write code and run it against tests, query real little databases, build pages in HTML and CSS, and answer quick questions on the tools you can&apos;t run here. Easy, medium and hard.
           </Text>
           {!RUNNABLE_HERE ? (
-            <Text style={[type.footnote, { color: c.sub, marginTop: 8 }]}>Quizzes and typed answers work here. Running code works in the web app for now, and comes to the phone app in the next update.</Text>
+            <Text style={[type.footnote, { color: c.sub, marginTop: 8 }]}>Quizzes and typed answers work here. To run code on your phone, update to the latest Shipyard app from shipyardapp.vercel.app, or use the web app.</Text>
           ) : null}
         </View>
 

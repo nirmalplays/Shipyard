@@ -4,7 +4,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, ChevronLeft, Lightbulb, RotateCcw, Shuffle, Star, X } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CodeEditor } from '../../../components/CodeEditor';
 import { Preview, Table } from '../../../components/CodeOutput';
@@ -26,7 +26,7 @@ import {
 } from '../../../data/coding';
 import { useStore } from '../../../data/store';
 import { Lang, LANG_LABEL, RunResult, runCode, RUNNABLE_HERE } from '../../../lib/runner';
-import { checkWeb, WebCheck, WebCheckResult } from '../../../lib/webcheck';
+import { checkWeb, WEB_CHECKS_HERE, WebCheck, WebCheckResult } from '../../../lib/webcheck';
 import { haptic } from '../../../theme/haptics';
 import { c, mono, sig, type, weight } from '../../../theme/tokens';
 
@@ -175,7 +175,7 @@ function ProblemView({ id, d, t }: { id: string; d?: string; t?: string }) {
 
   const solved = prog?.status === 'solved';
   const needsRunner = p.kind === 'code' || p.kind === 'sql' || p.kind === 'web';
-  const canRun = p.kind === 'web' ? Platform.OS === 'web' : RUNNABLE_HERE;
+  const canRun = p.kind === 'web' ? WEB_CHECKS_HERE : RUNNABLE_HERE;
   const done = run?.ok || (webRes && webRes.every((x) => x.pass)) || answered === true;
 
   const statement = (
@@ -227,13 +227,13 @@ function ProblemView({ id, d, t }: { id: string; d?: string; t?: string }) {
             </View>
           ) : null}
           <CodeEditor value={code} onChange={setCode} minLines={p.kind === 'sql' ? 8 : 14} label={`${LANG_LABEL[lang as Lang] ?? 'HTML'} answer`} />
-          {p.kind === 'web' && Platform.OS === 'web' ? <Preview html={code} /> : null}
+          {p.kind === 'web' && WEB_CHECKS_HERE ? <Preview html={code} /> : null}
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <Button title={p.kind === 'web' ? 'Check my page' : p.kind === 'sql' ? 'Run query' : 'Run tests'} onPress={runIt} loading={running} disabled={!canRun || running} />
             <Button title="Reset" variant="secondary" icon={RotateCcw} onPress={() => setCode(starter)} />
             {running && !run ? <Text style={[type.caption, { color: c.sub }]}>The first run loads the {LANG_LABEL[lang as Lang] ?? ''} engine. A few seconds.</Text> : null}
           </View>
-          {!canRun ? <Text style={[type.footnote, { color: c.sub }]}>Running answers works in the web app for now (shipyard-orcin.vercel.app). It comes to the phone app in the next update.</Text> : null}
+          {!canRun ? <Text style={[type.footnote, { color: c.sub }]}>Running answers needs the latest Shipyard app (get it at shipyardapp.vercel.app) or the web app at shipyard-orcin.vercel.app.</Text> : null}
           {run ? <RunOutput r={run} sql={p.kind === 'sql'} /> : null}
           {webRes ? (
             <View style={{ gap: 6 }}>

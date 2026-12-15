@@ -8,7 +8,7 @@ import { useFonts } from 'expo-font';
 import { router, Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { KeyboardRoot } from '../components/KAV';
 import { IncomingCalls } from '../components/call/IncomingCalls';
@@ -16,7 +16,9 @@ import { Confetti } from '../components/Confetti';
 import { ConsentGate } from '../components/ConsentGate';
 import { Sidebar } from '../components/NavBar';
 import { PlatformBanner } from '../components/PlatformBanner';
+import { RunnerHost } from '../components/RunnerHost';
 import { Toast } from '../components/Toast';
+import { UpdateBanner } from '../components/UpdateBanner';
 import { useWide } from '../components/ui';
 import { StoreProvider, useStore } from '../data/store';
 import { usePushNotifications } from '../lib/push';
@@ -177,6 +179,8 @@ function Gate() {
       )}
       {state ? <Confetti trigger={state.celebrate} /> : null}
       {mode === 'cloud' && onboarded && !ADMIN_SITE ? <IncomingCalls /> : null}
+      {Platform.OS !== 'web' ? <RunnerHost /> : null}
+      {Platform.OS !== 'web' ? <UpdateBanner /> : null}
       {ADMIN_SITE ? null : <ConsentGate />}
       <NewPasswordSheet />
       <Toast />

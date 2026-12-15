@@ -1,6 +1,8 @@
 // Shared facts + Help centre content for the public website (scripts/build-website.mjs).
 export const APP = 'https://shipyard-orcin.vercel.app';
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
+// Shown in the app's "update available" banner (version.json) and on the download page.
+export const WHATS_NEW = 'Practice by topic with 600+ questions, and run Python, JavaScript, SQL and HTML right on your phone.';
 export const SUPPORT = 'shipyardcustomersupport@gmail.com';
 export const SOCIALS = [
   { name: 'Instagram', handle: '@shipyard.app', url: 'https://www.instagram.com/shipyard.app' },

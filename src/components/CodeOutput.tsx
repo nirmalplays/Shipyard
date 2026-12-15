@@ -1,6 +1,7 @@
 // Output pieces shared by the practice questions and the playground: a result table (SQL) and an HTML preview.
 import React from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, View } from 'react-native';
+import { NativePreview } from './RunnerHost';
 import { c, mono } from '../theme/tokens';
 
 export function Table({ columns, values }: { columns: string[]; values: unknown[][] }) {
@@ -37,7 +38,7 @@ export function Table({ columns, values }: { columns: string[]; values: unknown[
 export function Preview({ html }: { html: string }) {
   return (
     <View style={{ borderRadius: 14, overflow: 'hidden', borderWidth: 0.5, borderColor: c.bd, backgroundColor: '#FFFFFF', height: 280 }}>
-      {React.createElement('iframe', { srcDoc: html, sandbox: '', title: 'Preview', style: { border: 0, width: '100%', height: '100%', background: '#FFFFFF' } })}
+      {Platform.OS !== 'web' ? <NativePreview html={html} /> : React.createElement('iframe', { srcDoc: html, sandbox: '', title: 'Preview', style: { border: 0, width: '100%', height: '100%', background: '#FFFFFF' } })}
     </View>
   );
 }
