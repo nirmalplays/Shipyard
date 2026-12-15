@@ -4,11 +4,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import { Gamepad2, GraduationCap, type LucideIcon, ShieldCheck, Users } from 'lucide-react-native';
+import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { ForgotPassword } from '../components/ForgotPassword';
-import { Input, MonoLabel, PressableScale, useWide, WebForm, Wordmark } from '../components/ui';
+import { Icon, Input, MonoLabel, PressableScale, useWide, WebForm, Wordmark } from '../components/ui';
 import { INVITE_KEY, useStore } from '../data/store';
 import { ADMIN_SITE } from '../lib/site';
 import { cloudConfigured } from '../lib/supabase';
@@ -22,6 +23,9 @@ export default function Welcome() {
 function MemberWelcome() {
   const { auth, error: loadError } = useStore();
   const wide = useWide();
+  const { width } = useWindowDimensions();
+  // Computers get a two-column page: brand panel on the left, the form on the right. Phones keep the single column.
+  const desk = Platform.OS === 'web' && width >= 1000;
   const [tab, setTab] = useState<'signup' | 'signin'>('signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -68,10 +72,15 @@ function MemberWelcome() {
   const signup = tab === 'signup';
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 34 }} keyboardShouldPersistTaps="handled">
-        <View style={{ flex: 1, width: '100%', maxWidth: 440, alignSelf: 'center', paddingTop: wide ? 40 : 0 }}>
+      <ScrollView
+        contentContainerStyle={desk ? { flexGrow: 1, flexDirection: 'row' } : { flexGrow: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 34 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        {desk ? <BrandPanel /> : null}
+        <View style={desk ? { flex: 1, minWidth: 460, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 56, paddingVertical: 48 } : { flex: 1 }}>
+        <View style={desk ? { width: '100%', maxWidth: 420 } : { flex: 1, width: '100%', maxWidth: 440, alignSelf: 'center', paddingTop: wide ? 40 : 0 }}>
           <View style={{ height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Wordmark size={22} />
+            {desk ? <View /> : <Wordmark size={22} />}
             <MonoLabel>{signup ? 'Step 1 of 5' : 'Welcome back'}</MonoLabel>
             <Pressable
               onPress={() => {
@@ -91,11 +100,17 @@ function MemberWelcome() {
             ))}
           </View>
 
+          {desk ? (
+            <Text style={{ fontSize: 34, lineHeight: 40, letterSpacing: -1.2, color: c.tx, marginBottom: 8, ...weight(500) }} accessibilityRole="header">
+              {signup ? 'Create your account' : 'Welcome back'}
+            </Text>
+          ) : (
           <Text style={{ fontSize: 42, lineHeight: 44, letterSpacing: -1.8, color: c.tx, marginBottom: 10, ...weight(400) }} accessibilityRole="header">
             {signup ? 'Jobless together.' : 'Good to see'}
             {'\n'}
             <Text style={[serifItalic, { fontSize: 50, letterSpacing: -0.8 }]}>{signup ? 'Hired together.' : 'you again.'}</Text>
           </Text>
+          )}
           <Text style={[{ fontSize: 16, lineHeight: 22, color: c.sub, marginBottom: 24 }, weight(400)]}>
             {signup
               ? 'Your Pod, The Pool, Threads and daily games. Start with your email.'
@@ -174,7 +189,7 @@ function MemberWelcome() {
             <Text style={[type.callout, { color: c.sub }]}>Accounts are not configured on this build.</Text>
           )}
 
-          <View style={{ flex: 1, minHeight: 28 }} />
+          <View style={desk ? { height: 24 } : { flex: 1, minHeight: 28 }} />
           <PressableScale
             onPress={submit}
             disabled={busy}
@@ -223,6 +238,7 @@ function MemberWelcome() {
           )}
           </>
           )}
+        </View>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -289,5 +305,55 @@ function StaffSignIn() {
         </View>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+const BRAND_POINTS: { icon: LucideIcon; title: string; body: string }[] = [
+  { icon: Users, title: 'Your Pod', body: 'A small crew of students on the same path. Daily check-ins, chats and calls.' },
+  { icon: GraduationCap, title: 'Learning Pods and classes', body: 'Join a topic Pod, attend live classes, take Skill Checks.' },
+  { icon: ShieldCheck, title: 'Checked listings', body: 'Internships and jobs are reviewed before they reach you. Possible scams go to a moderator first.' },
+  { icon: Gamepad2, title: 'Daily games and streaks', body: 'Quick coding games, Rep and badges to keep you showing up.' },
+];
+
+/** Left half of the computer sign-in page: the brand, what Shipyard is, and why to join. */
+function BrandPanel() {
+  return (
+    <View style={{ flex: 1.1, minHeight: '100%', backgroundColor: '#0B0A12', overflow: 'hidden', paddingHorizontal: 64, paddingVertical: 48, justifyContent: 'space-between' }}>
+      <Svg style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none">
+        <Defs>
+          <RadialGradient id="glowA" cx="18%" cy="12%" r="60%">
+            <Stop offset="0" stopColor={sig.violet} stopOpacity="0.55" />
+            <Stop offset="1" stopColor={sig.violet} stopOpacity="0" />
+          </RadialGradient>
+          <RadialGradient id="glowB" cx="92%" cy="96%" r="50%">
+            <Stop offset="0" stopColor={sig.openToWork} stopOpacity="0.22" />
+            <Stop offset="1" stopColor={sig.openToWork} stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#glowA)" />
+        <Rect width="100%" height="100%" fill="url(#glowB)" />
+      </Svg>
+      <Wordmark size={26} color="#FFFFFF" />
+      <View style={{ gap: 34, maxWidth: 560, paddingVertical: 40 }}>
+        <Text style={{ fontSize: 56, lineHeight: 58, letterSpacing: -2.2, color: '#FFFFFF', ...weight(400) }}>
+          Jobless together.{'\n'}
+          <Text style={[serifItalic, { fontSize: 66, letterSpacing: -1, color: '#FFFFFF' }]}>Hired together.</Text>
+        </Text>
+        <View style={{ gap: 20 }}>
+          {BRAND_POINTS.map((p) => (
+            <View key={p.title} style={{ flexDirection: 'row', gap: 14, alignItems: 'flex-start' }}>
+              <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 0.5, borderColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }}>
+                <Icon as={p.icon} size={18} color="#FFFFFF" />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[type.callout, weight(600), { color: '#FFFFFF' }]}>{p.title}</Text>
+                <Text style={[type.footnote, { color: 'rgba(255,255,255,0.62)', lineHeight: 19 }]}>{p.body}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      </View>
+      <Text style={[type.caption, { color: 'rgba(255,255,255,0.45)' }]}>Free for students and early-career developers · 18+</Text>
+    </View>
   );
 }
