@@ -1,4 +1,4 @@
-// Unified search: people, Threads, posts, squads and opportunities. Signed in, it runs on the server
+// Unified search: people, Harbors, posts, squads and opportunities. Signed in, it runs on the server
 // (explore_search: people who turned off "appear in search", blocked members and banned accounts never show).
 import { router, useLocalSearchParams } from 'expo-router';
 import { Briefcase, ChevronLeft, Search as SearchIcon, Users } from 'lucide-react-native';
@@ -17,7 +17,7 @@ type Scope = 'all' | 'people' | 'threads' | 'posts' | 'squads' | 'opportunities'
 const SCOPES: { id: Scope; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'people', label: 'People' },
-  { id: 'threads', label: 'Threads' },
+  { id: 'threads', label: 'Harbors' },
   { id: 'posts', label: 'Posts' },
   { id: 'squads', label: 'Squads' },
   { id: 'opportunities', label: 'Opportunities' },
@@ -117,7 +117,7 @@ export default function Search() {
             value={q}
             onChangeText={setQ}
             autoFocus
-            placeholder={params.people ? 'Search people to message' : 'People, Threads, posts, squads, opportunities'}
+            placeholder={params.people ? 'Search people to message' : 'People, Harbors, posts, squads, opportunities'}
             placeholderTextColor={c.sub}
             accessibilityLabel="Search"
             returnKeyType="search"
@@ -150,7 +150,7 @@ export default function Search() {
           <SoftEmpty icon={SearchIcon} title="Search didn't go through" body={error} />
         ) : !searching && total === 0 ? (
           <View style={{ paddingTop: 12 }}>
-            <SoftEmpty icon={SearchIcon} title={`No results for "${term}"`} body="Try a skill, a city or a Thread name. Or start the Thread yourself." cta="New Thread" onPress={() => router.push('/thread/new')} />
+            <SoftEmpty icon={SearchIcon} title={`No results for "${term}"`} body="Try a skill, a city or a Harbor name. Or start the Harbor yourself." cta="New Harbor" onPress={() => router.push('/thread/new')} />
           </View>
         ) : null}
 
@@ -161,7 +161,7 @@ export default function Search() {
           <PersonRow key={p.id} p={p} />
         )))}
 
-        {show('threads') && res.threads.length ? <MonoLabel style={{ marginTop: 16, marginBottom: 4 }}>Threads</MonoLabel> : null}
+        {show('threads') && res.threads.length ? <MonoLabel style={{ marginTop: 16, marginBottom: 4 }}>Harbors</MonoLabel> : null}
         {show('threads') &&
           res.threads.slice(0, cap).map((t) => {
             const joined = state.threads.find((x) => x.id === t.id)?.joined;

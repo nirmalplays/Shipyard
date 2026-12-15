@@ -484,7 +484,7 @@ export const cloud = {
       },
     }),
   upvoteProject: (id: string) => supabase.rpc('toggle_project_upvote', { p_project: id }),
-  // ---- v1: presence, friends, requests, Threads, votes, games, media ----
+  // ---- v1: presence, friends, requests, Harbors, votes, games, media ----
   heartbeat: () => supabase.rpc('heartbeat'),
   onlineCount: (conv?: string) => supabase.rpc('online_count', { p_conv: conv ?? null }),
   sendFriendRequest: (to: string) => supabase.rpc('send_friend_request', { p_to: to }),

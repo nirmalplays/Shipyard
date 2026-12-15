@@ -1,5 +1,5 @@
-// Explore hub (compass tab): search, the week's pulse, live classes, trending posts and Threads, your Threads,
-// Threads by category, people to follow, rising builders, the Got Hired wall and squads looking for people.
+// Explore hub (compass tab): search, the week's pulse, live classes, trending posts and Harbors, your Harbors,
+// Harbors by category, people to follow, rising builders, the Got Hired wall and squads looking for people.
 // Every count is real (src/data/explore.ts → 0011_explore.sql). Phone: carousels and lists; desktop: a 2-3 column grid.
 import { router } from 'expo-router';
 import { Bell, Compass, PartyPopper, Plus, Search, TrendingUp, Users } from 'lucide-react-native';
@@ -59,7 +59,7 @@ function Pulse({ data }: { data: ExploreData | null }) {
         <View style={{ height: 54 }} />
       )}
       <Text style={{ fontSize: 17, lineHeight: 23, color: '#FFFFFF', ...weight(400) }}>
-        {quiet ? 'Shipyard is brand new. The first builders here set the tone: post, help, and share your wins.' : 'Devs helping devs get hired. Jump into a Thread, follow builders like you, cheer a win.'}
+        {quiet ? 'Shipyard is brand new. The first builders here set the tone: post, help, and share your wins.' : 'Devs helping devs get hired. Jump into a Harbor, follow builders like you, cheer a win.'}
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {(
@@ -93,7 +93,7 @@ function YourThreads() {
   const mine = state.threads.filter((t) => t.joined).sort((a, b) => b.memberCount - a.memberCount);
   return (
     <View>
-      <SectionHead label="Your Threads" title={mine.length ? `${mine.length} joined` : 'Nothing joined yet'} />
+      <SectionHead label="Your Harbors" title={mine.length ? `${mine.length} joined` : 'Nothing joined yet'} />
       {mine.length ? (
         <View style={{ borderRadius: 20, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd, paddingHorizontal: 14, paddingVertical: 4 }}>
           {mine.slice(0, 8).map((t) => {
@@ -119,7 +119,7 @@ function YourThreads() {
           })}
         </View>
       ) : (
-        <SoftEmpty icon={Compass} title="Join a Thread or two" body="Threads are where your stack, your city and your job hunt meet. Pick from trending or the categories." />
+        <SoftEmpty icon={Compass} title="Join a Harbor or two" body="Harbors are where your stack, your city and your job hunt meet. Pick from trending or the categories." />
       )}
     </View>
   );
@@ -135,7 +135,7 @@ function DiscoverByCategory({ data, cols }: { data: ExploreData | null; cols: nu
   const label = CATEGORIES.find((k) => k.id === cat)?.label;
   return (
     <View>
-      <SectionHead label="Discover Threads" title="Browse by category" action="Create" onAction={() => router.push('/thread/new')} />
+      <SectionHead label="Discover Harbors" title="Browse by category" action="Create" onAction={() => router.push('/thread/new')} />
       {mode === 'cloud' ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }} contentContainerStyle={{ gap: 8 }}>
           <Chip label="All" selected={cat === 'all'} onPress={() => setCat('all')} />
@@ -155,8 +155,8 @@ function DiscoverByCategory({ data, cols }: { data: ExploreData | null; cols: nu
       ) : (
         <SoftEmpty
           icon={Plus}
-          title={cat === 'all' ? "You've joined every Thread" : `No ${label} Threads yet`}
-          body={cat === 'all' ? 'Start a new one for a topic nobody covers yet.' : `Be the first: start a ${label} Thread and invite people in.`}
+          title={cat === 'all' ? "You've joined every Harbor" : `No ${label} Harbors yet`}
+          body={cat === 'all' ? 'Start a new one for a topic nobody covers yet.' : `Be the first: start a ${label} Harbor and invite people in.`}
           cta="Create"
           onPress={() => router.push('/thread/new')}
         />
@@ -228,7 +228,7 @@ export default function Explore() {
               <Pressable
                 onPress={() => router.push('/thread/new')}
                 accessibilityRole="button"
-                accessibilityLabel="Start a Thread"
+                accessibilityLabel="Start a Harbor"
                 style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center' }}
               >
                 <Icon as={Plus} size={21} color={c.tx} />
@@ -242,7 +242,7 @@ export default function Explore() {
               onChangeText={setQ}
               onSubmitEditing={search}
               returnKeyType="search"
-              placeholder="Search people, Threads, posts, squads, opportunities"
+              placeholder="Search people, Harbors, posts, squads, opportunities"
               placeholderTextColor={c.sub}
               accessibilityLabel="Search Shipyard"
               style={[type.body, { flex: 1, color: c.tx, paddingVertical: 0 }]}

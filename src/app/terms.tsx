@@ -34,7 +34,7 @@ export default function Terms() {
           id: 'service',
           title: 'What Shipyard provides',
           body: [
-            'Shipyard offers community spaces (Pods, The Pool, groups, Threads, direct messages), a feed, a Skill Check and Learning Pods, live classes and calls, daily games, leaderboards and rewards, squads and projects, opportunities (jobs, internships, gigs, hackathons and bounties) and career tools. Features may change, be added or be removed as we improve the service, and some may be offered in limited regions or to limited groups first.',
+            'Shipyard offers community spaces (Pods, The Pool, groups, Harbors, direct messages), a feed, a Skill Check and Learning Pods, live classes and calls, daily games, leaderboards and rewards, squads and projects, opportunities (jobs, internships, gigs, hackathons and bounties) and career tools. Features may change, be added or be removed as we improve the service, and some may be offered in limited regions or to limited groups first.',
             'Shipyard is currently free. If we introduce paid features we will show the price and terms before you pay; nothing paid will be added to your account without your consent.',
           ],
         },

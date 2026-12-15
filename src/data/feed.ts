@@ -62,7 +62,7 @@ export function rankForYou(s: AppState, meId: string, now: number): Ranked[] {
     })
     .sort((x, y) => y.raw - x.raw);
 
-  // Diversity: each extra post from the same author x0.7, from the same Thread (after two) x0.85.
+  // Diversity: each extra post from the same author x0.7, from the same Harbor (after two) x0.85.
   const byAuthor = new Map<string, number>();
   const byThread = new Map<string, number>();
   return base
@@ -77,7 +77,7 @@ export function rankForYou(s: AppState, meId: string, now: number): Ranked[] {
     .sort((x, y) => y.score - x.score);
 }
 
-/** Thread pages: Reddit "hot" (log of net votes plus time), pinned first. */
+/** Harbor pages: Reddit "hot" (log of net votes plus time), pinned first. */
 export function redditHot(p: Post) {
   const s = p.score ?? 0;
   const order = Math.log10(Math.max(Math.abs(s), 1));

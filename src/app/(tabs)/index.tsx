@@ -136,7 +136,7 @@ export default function Home() {
           <T variant="h1">Feed</T>
           <Pressable onPress={() => router.push('/search')} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 38, borderRadius: 19, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd, paddingHorizontal: 14, width: 260 }}>
             <Icon as={Search} size={16} color={c.sub} />
-            <T variant="muted">Search people, Threads, posts</T>
+            <T variant="muted">Search people, Harbors, posts</T>
           </Pressable>
         </View>
       )}
@@ -203,7 +203,7 @@ export default function Home() {
       ListEmptyComponent={
         <Empty
           title={sort === 'Following' ? 'Nothing from people you follow yet' : 'No posts yet'}
-          body={sort === 'Following' ? 'Join a few Threads or follow builders to fill this up.' : 'Be the first to post.'}
+          body={sort === 'Following' ? 'Join a few Harbors or follow builders to fill this up.' : 'Be the first to post.'}
         />
       }
       contentContainerStyle={{ paddingBottom: 40 }}

@@ -1,5 +1,5 @@
-// Thread mod tools (docs/ui-motion-spec.md: "The creator and the mods they pick can pin, set rules and flair,
-// remove posts and ban from their Thread; Pool mods and admins can step in anywhere").
+// Harbor mod tools (docs/ui-motion-spec.md: "The creator and the mods they pick can pin, set rules and flair,
+// remove posts and ban from their Harbor; Pool mods and admins can step in anywhere").
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ban, Flag, Pin, PinOff, RotateCcw, ScrollText, Search, Shield, Tag as TagIcon, Trash2, Users } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
@@ -71,7 +71,7 @@ export default function ThreadModPage() {
     return (
       <Screen>
         <Header title="Mod tools" back />
-        <Empty icon={Shield} title="Needs an account" body="Thread moderation works with a signed-in cloud account." />
+        <Empty icon={Shield} title="Needs an account" body="Harbor moderation works with a signed-in cloud account." />
       </Screen>
     );
   }
@@ -137,7 +137,7 @@ export default function ThreadModPage() {
 
   const postsView = (
     <View style={{ gap: 8 }}>
-      {data.posts.length === 0 ? <Empty title="No posts yet" body="Posts in this Thread will show up here." /> : null}
+      {data.posts.length === 0 ? <Empty title="No posts yet" body="Posts in this Harbor will show up here." /> : null}
       {data.posts.map((p) => (
         <Card key={p.id}>
           <Row style={{ justifyContent: 'space-between' }}>
@@ -167,13 +167,13 @@ export default function ThreadModPage() {
               <Chip label="Flair" icon={TagIcon} onPress={() => ask({ action: 'set_flair', target: p.id, label: 'Save flair', placeholder: 'Flair (empty clears it)', value: true, initial: p.flair ?? '' })} />
             ) : null}
             {p.removed ? (
-              <Chip label="Restore" icon={RotateCcw} onPress={() => run('restore_post', p.id, 'Restored by Thread mods')} />
+              <Chip label="Restore" icon={RotateCcw} onPress={() => run('restore_post', p.id, 'Restored by Harbor mods')} />
             ) : (
               <Chip label="Remove" icon={Trash2} color={c.danger} onPress={() => ask({ action: 'remove_post', target: p.id, label: 'Remove post', placeholder: 'Reason (the author sees it)' })} />
             )}
             {p.reports && !p.removed ? <Chip label="Dismiss reports" onPress={() => run('dismiss_reports', p.id, undefined, 'post')} /> : null}
             {data.thread.created_by !== p.author_id ? (
-              <Chip label="Ban author" icon={Ban} color={c.danger} onPress={() => ask({ action: 'ban', target: p.author_id, label: 'Ban from Thread', placeholder: 'Reason (the member sees it)' })} />
+              <Chip label="Ban author" icon={Ban} color={c.danger} onPress={() => ask({ action: 'ban', target: p.author_id, label: 'Ban from Harbor', placeholder: 'Reason (the member sees it)' })} />
             ) : null}
           </Row>
           {composer(`set_flair:${p.id}`)}
@@ -186,7 +186,7 @@ export default function ThreadModPage() {
 
   const reportsView = (
     <View style={{ gap: 8 }}>
-      {data.reports.length === 0 ? <Empty icon={Flag} title="No open reports" body="Reports on posts and comments in this Thread show up here." /> : null}
+      {data.reports.length === 0 ? <Empty icon={Flag} title="No open reports" body="Reports on posts and comments in this Harbor show up here." /> : null}
       {data.reports.map((r) => (
         <Card key={`${r.target_type}:${r.target_id}`}>
           <Row style={{ justifyContent: 'space-between' }}>
@@ -378,7 +378,7 @@ function PeopleView({
                 {h.banned ? <Tag label="Banned" tone="orange" /> : null}
                 {owner && h.role === 'member' && !h.banned ? <Chip label="Make mod" onPress={() => run('add_mod', h.id, 'Added by owner')} /> : null}
                 {!h.banned && h.role !== 'owner' ? (
-                  <Chip label="Ban" icon={Ban} color={c.danger} onPress={() => ask({ action: 'ban', target: h.id, label: 'Ban from Thread', placeholder: 'Reason (the member sees it)' })} />
+                  <Chip label="Ban" icon={Ban} color={c.danger} onPress={() => ask({ action: 'ban', target: h.id, label: 'Ban from Harbor', placeholder: 'Reason (the member sees it)' })} />
                 ) : null}
               </Row>
             </Row>
@@ -400,7 +400,7 @@ function PeopleView({
                 {b.banned_by ? ` · by ${b.banned_by}` : ''}
               </Text>
             </View>
-            <Chip label="Unban" onPress={() => run('unban', b.user_id, 'Unbanned by Thread mods')} />
+            <Chip label="Unban" onPress={() => run('unban', b.user_id, 'Unbanned by Harbor mods')} />
           </Row>
         ))}
       </Card>
@@ -419,7 +419,7 @@ function AboutView({ data, busy, run }: { data: ThreadModOverview; busy: boolean
         onChangeText={setDesc}
         multiline
         maxLength={300}
-        placeholder="What this Thread is about"
+        placeholder="What this Harbor is about"
         placeholderTextColor={c.faint}
         style={[type.body, { color: c.tx, backgroundColor: c.s2, borderRadius: radius.input, padding: 12, minHeight: 60, textAlignVertical: 'top' }]}
       />
@@ -437,7 +437,7 @@ function AboutView({ data, busy, run }: { data: ThreadModOverview; busy: boolean
       <Button title="Save rules" small variant="secondary" loading={busy} disabled={rules === data.thread.rules} onPress={() => run('set_rules', null, undefined, rules)} />
       <Row gap={6}>
         <Icon as={Shield} size={14} color={c.sub} />
-        <Text style={[type.caption, { color: c.sub, flex: 1 }]}>Members see these on the Thread page (Wiki tab).</Text>
+        <Text style={[type.caption, { color: c.sub, flex: 1 }]}>Members see these on the Harbor page (Wiki tab).</Text>
       </Row>
     </Card>
   );

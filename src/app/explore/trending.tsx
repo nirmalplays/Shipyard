@@ -1,4 +1,4 @@
-// Trending: posts ranked by votes, saves and comments (this week / this month) and Threads ranked by
+// Trending: posts ranked by votes, saves and comments (this week / this month) and Harbors ranked by
 // new members + posts this week. All counts come from trending_posts / trending_threads (0011_explore.sql).
 import { router, useLocalSearchParams } from 'expo-router';
 import { TrendingUp, Users } from 'lucide-react-native';
@@ -36,7 +36,7 @@ export default function Trending() {
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
           <Chip label="Posts" selected={tab === 'posts'} onPress={() => setTab('posts')} />
-          <Chip label="Threads" selected={tab === 'threads'} onPress={() => setTab('threads')} />
+          <Chip label="Harbors" selected={tab === 'threads'} onPress={() => setTab('threads')} />
           <View style={{ width: 1, backgroundColor: c.bd, marginHorizontal: 4 }} />
           {tab === 'posts' ? (
             <>
@@ -96,7 +96,7 @@ export default function Trending() {
               <View style={{ width: '100%' }}>
                 <SoftEmpty
                   icon={Users}
-                  title={cat ? `No ${CATEGORIES.find((k) => k.id === cat)?.label ?? ''} Threads yet` : 'No Threads yet'}
+                  title={cat ? `No ${CATEGORIES.find((k) => k.id === cat)?.label ?? ''} Harbors yet` : 'No Harbors yet'}
                   body="Start the one you wish existed."
                   cta="Create"
                   onPress={() => router.push('/thread/new')}

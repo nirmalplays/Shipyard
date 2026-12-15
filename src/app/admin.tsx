@@ -114,7 +114,7 @@ const ALL_NAV: { group: string; items: { key: Tab; label: string; hint: string }
       { key: 'comments', label: 'Comments', hint: 'Every comment. Remove or delete.' },
       { key: 'stories', label: 'Stories', hint: 'Live photo and video stories. Delete anything that breaks the rules.' },
       { key: 'pool', label: 'Pool chat', hint: 'The public chat everyone shares. Private DMs and groups are not shown unless reported.' },
-      { key: 'threads', label: 'Threads', hint: 'Topic communities. Clear descriptions or delete a Thread.' },
+      { key: 'threads', label: 'Harbors', hint: 'Topic communities. Clear descriptions or delete a Harbor.' },
       { key: 'pods', label: 'Learning Pods', hint: 'Public and private Pods, their mentors and size. Step down a mentor or close a Pod.' },
       { key: 'opps', label: 'Jobs & hackathons', hint: 'Listings held by the scam rules come first. Approve, hide, verify the organisation or remove.' },
     ],
@@ -811,7 +811,7 @@ const OVERVIEW: [string, string][] = [
   ['calls_today', 'Calls today'],
   ['opportunities_open', 'Open opportunities'],
   ['opportunities_review', 'Opportunities to review'],
-  ['threads', 'Threads'],
+  ['threads', 'Harbors'],
   ['learning_pods', 'Learning Pods'],
   ['announcements', 'Pinned announcements'],
 ];

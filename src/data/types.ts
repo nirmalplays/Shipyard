@@ -128,7 +128,7 @@ export interface Message {
   reactions: Record<string, string[]>;
   createdAt: number;
   tag?: MessageTag;
-  /** Thread reply: the message this one replies under (Pool threads). */
+  /** Harbor reply: the message this one replies under (Pool threads). */
   parentId?: string;
   replyCount?: number;
   media?: MediaInfo;
@@ -175,7 +175,7 @@ export interface Post {
   editedAt?: number;
 }
 
-/** Threads: open topic communities anyone can create and join (like subreddits). */
+/** Harbors: open topic communities anyone can create and join (like subreddits). */
 export interface Thread {
   id: string;
   slug: string;

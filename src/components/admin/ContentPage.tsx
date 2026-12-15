@@ -1,5 +1,5 @@
 // Content: browse and act on everything members create, one page per kind (posts, comments, stories, Pool chat,
-// Threads, Learning Pods, opportunities). Every action asks for a reason, notifies the author and is audit-logged.
+// Harbors, Learning Pods, opportunities). Every action asks for a reason, notifies the author and is audit-logged.
 import { Image } from 'expo-image';
 import React, { useEffect, useState } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
@@ -61,7 +61,7 @@ const FILTERS: Record<ContentKind, { key: string; label: string }[]> = {
   ],
 };
 
-const NOUN: Record<ContentKind, string> = { post: 'post', comment: 'comment', story: 'story', pool: 'Pool message', thread: 'Thread', pod: 'Learning Pod', opportunity: 'listing' };
+const NOUN: Record<ContentKind, string> = { post: 'post', comment: 'comment', story: 'story', pool: 'Pool message', thread: 'Harbor', pod: 'Learning Pod', opportunity: 'listing' };
 const LIMIT = 50;
 
 export function ContentPage({ kind }: { kind: ContentKind }) {
@@ -172,9 +172,9 @@ export function ContentPage({ kind }: { kind: ContentKind }) {
               title="Clear description"
               small
               variant="secondary"
-              onPress={() => act(r, 'remove', { title: 'Clear this Thread’s description?', body: 'Replaces the description with a removal notice.', confirm: 'Clear', done: 'Description cleared.' })}
+              onPress={() => act(r, 'remove', { title: 'Clear this Harbor’s description?', body: 'Replaces the description with a removal notice.', confirm: 'Clear', done: 'Description cleared.' })}
             />
-            {del(r, ' Every post in the Thread is deleted with it.')}
+            {del(r, ' Every post in the Harbor is deleted with it.')}
           </>
         );
       case 'pod':
@@ -279,7 +279,7 @@ export function ContentPage({ kind }: { kind: ContentKind }) {
         ];
       case 'thread':
         return [
-          { key: 't', label: 'Thread', flex: 2.4, render: (r) => <Cell strong sub={r.description}>{`t/${r.slug} · ${r.name}`}</Cell> },
+          { key: 't', label: 'Harbor', flex: 2.4, render: (r) => <Cell strong sub={r.description}>{`t/${r.slug} · ${r.name}`}</Cell> },
           { key: 'n', label: 'Members · posts', width: 120, render: (r) => <Cell>{`${r.members} · ${r.posts}`}</Cell> },
           { key: 'a', label: 'Created by', flex: 1.4, render: (r) => <MemberLink id={r.author_id} name={r.author_name} username={r.author_username} /> },
           reports,

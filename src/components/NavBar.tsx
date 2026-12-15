@@ -1,5 +1,5 @@
 // Navigation (docs/design/screens/TabBar.dc.html + Web.dc.html).
-// Phone: icon-only bottom bar (Home, Threads, Create, Learn, Play). Chats live in the Inbox (top right of
+// Phone: icon-only bottom bar (Home, Harbors, Create, Learn, Play). Chats live in the Inbox (top right of
 // Home); Settings in Profile. Desktop: left sidebar with the wordmark, sections and "Your spaces".
 import { router, usePathname } from 'expo-router';
 import React from 'react';
@@ -76,9 +76,10 @@ function TabIcon({ name, active }: { name: TabName; active: boolean }) {
   if (name === 'clips')
     return (
       <Svg {...p}>
-        <Rect x={3.5} y={3.5} width={17} height={17} rx={5} fill="none" stroke={color} strokeWidth={active ? 2 : 1.6} />
-        <Path d="M3.5 8.5h17M9 3.5l2.5 5M14.5 3.5l2.5 5" fill="none" stroke={color} strokeWidth={active ? 2 : 1.6} strokeLinejoin="round" />
-        <Path d="M10.5 11.5v5l4.2-2.5z" fill={color} stroke={color} strokeWidth={1.2} strokeLinejoin="round" />
+        {/* Shipyard's own Clips mark: a tall card with a play button and a second card behind it (the swipe feed). */}
+        <Rect x={8} y={2.5} width={12} height={19} rx={3} fill={fill} stroke={color} strokeWidth={active ? 2 : 1.6} />
+        <Path d="M4.5 5.5v13" fill="none" stroke={color} strokeWidth={active ? 2 : 1.6} strokeLinecap="round" />
+        <Path d="M12 9.2v5.6l4.4-2.8z" fill={active ? c.bg : color} stroke={active ? c.bg : color} strokeWidth={1.2} strokeLinejoin="round" />
       </Svg>
     );
   if (name === 'learn')

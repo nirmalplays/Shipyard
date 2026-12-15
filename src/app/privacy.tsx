@@ -23,7 +23,7 @@ export default function Privacy() {
             ],
             'Data created when you use Shipyard:',
             [
-              'Activity: Pods, groups and Threads you are in, who you follow or friend, what you save, Rep and badges, login streaks, when you were last online.',
+              'Activity: Pods, groups and Harbors you are in, who you follow or friend, what you save, Rep and badges, login streaks, when you were last online.',
               'Technical: sign-in sessions and tokens, the IP addresses you connect from (to stop spam and ban evasion), the notification token for your device (to send you notifications), device model, operating system and app version (with bug reports), and error logs needed to keep the service secure and working. Calls and classes carry audio and video in real time; we do not record them.',
               'Sponsored posts: which sponsored posts were shown to you and whether you opened them, so we can count views and clicks.',
             ],
@@ -36,7 +36,7 @@ export default function Privacy() {
           body: [
             [
               'Provide the service: create your account, show your builder card, deliver chats, feeds, classes, calls, games and notifications.',
-              'Match and recommend: place you in a Pod, Skill Pod and Learning Pods, rank your feed, and suggest people, Threads and opportunities. Our matching and ranking rules are published in the app documentation.',
+              'Match and recommend: place you in a Pod, Skill Pod and Learning Pods, rank your feed, and suggest people, Harbors and opportunities. Our matching and ranking rules are published in the app documentation.',
               'Keep the community safe: content filters, rate limits, scam detection on opportunities, reports, moderation and appeals.',
               'Show sponsored posts: a small number of sponsored posts and partner announcements appear in the feed, picked using the stack and city on your Shipyard profile. We do not track you across other apps or websites, and advertisers never receive your personal data: they only see total views and clicks.',
               'Improve Shipyard: understand which features work, fix bugs and plan improvements (using aggregated data where possible).',
@@ -50,7 +50,7 @@ export default function Privacy() {
           title: 'Who can see your information',
           body: [
             [
-              'Public to signed-in members: your profile (subject to your privacy settings), and what you post in The Pool, Threads, open groups, Learning Pods and opportunities.',
+              'Public to signed-in members: your profile (subject to your privacy settings), and what you post in The Pool, Harbors, open groups, Learning Pods and opportunities.',
               'Members only: Pod chats, squads and their chats, private groups.',
               'Only the people in it: direct messages and mock-interview chats.',
               'Only you (and moderators when investigating a report): your application tracker, Skill Check answers, reports you file.',

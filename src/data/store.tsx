@@ -904,7 +904,7 @@ function useStoreValue() {
         };
         update((s) => ({ ...s, posts: [post, ...s.posts] }));
         if (isCloud()) {
-          // Posting into a Thread requires membership on the server: join it first (no-op if already a member).
+          // Posting into a Harbor requires membership on the server: join it first (no-op if already a member).
           const thread = post.threadId ? stateRef.current?.threads.find((t) => t.id === post.threadId) : undefined;
           const ready = thread && !thread.joined
             ? cloud.run('joinThread', cloud.joinThread(thread.id, meId)).then(() =>
@@ -1038,7 +1038,7 @@ function useStoreValue() {
         }
         return rankForYou(stateRef.current!, meId, Date.now());
       },
-      /** "Not interested" (hide this post) or "Show less like this" (a Thread or an author). */
+      /** "Not interested" (hide this post) or "Show less like this" (a Harbor or an author). */
       feedFeedback(kind: 'hide_post' | 'less_thread' | 'less_author', target: string) {
         update((s) => ({ ...s, feedFeedback: [...(s.feedFeedback ?? []).filter((f) => !(f.kind === kind && f.target === target)), { kind, target }] }));
         if (isCloud()) cloud.run('feedFeedback', cloud.feedFeedback(kind, target));

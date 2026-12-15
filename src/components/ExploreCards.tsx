@@ -371,7 +371,7 @@ export function TrendingThreadsRow({ items, limit = 6, cols }: { items?: Trendin
   const list = (items ?? res.data ?? []).slice(0, limit);
   return (
     <View>
-      <SectionHead label="Trending Threads" title="Communities picking up" action="See all" onAction={() => router.push('/explore/trending?tab=threads')} />
+      <SectionHead label="Trending Harbors" title="Communities picking up" action="See all" onAction={() => router.push('/explore/trending?tab=threads')} />
       {list.length ? (
         <CardRail cols={cols}>
           {list.map((t) => (
@@ -381,7 +381,7 @@ export function TrendingThreadsRow({ items, limit = 6, cols }: { items?: Trendin
       ) : items === null || (res.loading && items === undefined) ? (
         <Skeleton h={150} />
       ) : (
-        <SoftEmpty icon={Users} title="No Threads yet" body="Start one for your stack, city or college." cta="Create" onPress={() => router.push('/thread/new')} />
+        <SoftEmpty icon={Users} title="No Harbors yet" body="Start one for your stack, city or college." cta="Create" onPress={() => router.push('/thread/new')} />
       )}
     </View>
   );

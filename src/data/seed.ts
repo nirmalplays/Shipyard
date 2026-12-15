@@ -1,5 +1,5 @@
 // Fixed lists the app needs (stacks, cities, roles, the Shipyard bot, daily prompts) and the empty starting state.
-// There is deliberately no made-up community here: every person, post, group and Thread is created by real members.
+// There is deliberately no made-up community here: every person, post, group and Harbor is created by real members.
 import type { AppState } from './types';
 
 export const STATE_VERSION = 3;

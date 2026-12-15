@@ -23,7 +23,7 @@ export default function NewThread() {
     try {
       const id = await actions.createThread(name, description.trim(), rules.trim());
       if (mode === 'cloud' && category && category !== 'general') {
-        // The Thread exists either way; a failed category update is only a warning.
+        // The Harbor exists either way; a failed category update is only a warning.
         await setThreadCategory(id, category).catch((e: unknown) => showToast(`Created, but the category wasn't saved: ${e instanceof Error ? e.message : e}`));
       }
       haptic('success');
@@ -38,7 +38,7 @@ export default function NewThread() {
 
   return (
     <Screen>
-      <Header title="New Thread" back />
+      <Header title="New Harbor" back />
       <AccentTitle text="Start a" accent="thread." />
       <T variant="muted">A home for one topic. You&apos;ll be its owner and can pin posts and set the rules.</T>
       <Input label="Name" value={name} onChangeText={setName} placeholder="FlutterIndia" autoCapitalize="none" maxLength={24} />
@@ -51,14 +51,14 @@ export default function NewThread() {
             <Chip key={k.id} label={k.label} selected={category === k.id} onPress={() => setCategory(k.id)} />
           ))}
         </View>
-        <Text style={[type.caption, { color: c.sub }]}>Helps people find it under Explore → Discover Threads.</Text>
+        <Text style={[type.caption, { color: c.sub }]}>Helps people find it under Explore → Discover Harbors.</Text>
       </View>
       <Input label="Rules" value={rules} onChangeText={setRules} multiline style={{ minHeight: 90, textAlignVertical: 'top' }} />
       {err ? <Text style={[type.footnote, { color: c.danger }]}>{err}</Text> : null}
       <View style={{ marginTop: 6 }}>
-        <Button title="Create Thread" onPress={create} loading={busy} disabled={slug.length < 3 || !description.trim() || !category} />
+        <Button title="Create Harbor" onPress={create} loading={busy} disabled={slug.length < 3 || !description.trim() || !category} />
       </View>
-      <Text style={[type.caption, { color: c.sub }]}>Accounts older than a day can create up to 3 Threads a day.</Text>
+      <Text style={[type.caption, { color: c.sub }]}>Accounts older than a day can create up to 3 Harbors a day.</Text>
     </Screen>
   );
 }

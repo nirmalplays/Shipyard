@@ -1,4 +1,4 @@
-// Create a post: pick a Thread (or your profile), title, body, then code / link / question / win.
+// Create a post: pick a Harbor (or your profile), title, body, then code / link / question / win.
 import { router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { Camera, ChevronDown, Code2, HelpCircle, ImagePlus, Link2, Rocket, Trophy, X } from 'lucide-react-native';
@@ -222,7 +222,7 @@ export default function Compose() {
             {t.id === threadId ? <MonoLabel>Selected</MonoLabel> : null}
           </Pressable>
         ))}
-        {!joined.length ? <Text style={[type.callout, { color: c.sub }]}>Join a Thread to post in it.</Text> : null}
+        {!joined.length ? <Text style={[type.callout, { color: c.sub }]}>Join a Harbor to post in it.</Text> : null}
       </Sheet>
       <Sheet visible={mediaMenu} onClose={() => setMediaMenu(false)} title="Add media">
         <Pressable onPress={() => addMedia(true)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>

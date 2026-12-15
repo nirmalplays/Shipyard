@@ -401,7 +401,7 @@ function MemberRecord({ userId, onGone }: { userId: string; onGone: () => void }
             onPress={() =>
               ask({
                 title: `Delete ${u.name}'s account permanently?`,
-                body: 'Their profile, login, posts, comments, messages and uploaded files are deleted. Groups and Threads they led pass to another member. This cannot be undone. Use Ban if they may appeal.',
+                body: 'Their profile, login, posts, comments, messages and uploaded files are deleted. Groups and Harbors they led pass to another member. This cannot be undone. Use Ban if they may appeal.',
                 confirm: 'Delete account',
                 danger: true,
                 needsReason: true,

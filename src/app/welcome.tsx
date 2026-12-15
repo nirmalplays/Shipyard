@@ -113,7 +113,7 @@ function MemberWelcome() {
           )}
           <Text style={[{ fontSize: 16, lineHeight: 22, color: c.sub, marginBottom: 24 }, weight(400)]}>
             {signup
-              ? 'Your Pod, The Pool, Threads and daily games. Start with your email.'
+              ? 'Your Pod, The Pool, Harbors and daily games. Start with your email.'
               : 'Sign in to your Pod, your chats and your streak.'}
           </Text>
 

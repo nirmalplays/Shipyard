@@ -1,4 +1,4 @@
-// Moderation & Safety: admin console, appeals, Thread mod tools.
+// Moderation & Safety: admin console, appeals, Harbor mod tools.
 // Thin, typed wrappers over the RPCs in supabase/migrations/0012_moderation.sql. Cloud-only (needs a real account).
 import { supabase } from '../lib/supabase';
 
@@ -230,7 +230,7 @@ export interface MyModeration {
 export const myModeration = () => rpc<MyModeration>('my_moderation');
 export const fileAppeal = (actionId: string, text: string) => rpc<string>('appeal', { p_action: actionId, p_text: text });
 
-// ---------------------------------------------------------------- Thread moderation
+// ---------------------------------------------------------------- Harbor moderation
 export type ThreadRole = 'owner' | 'admin' | 'mod' | 'pool_mod';
 export type ThreadModActionName =
   | 'remove_post'

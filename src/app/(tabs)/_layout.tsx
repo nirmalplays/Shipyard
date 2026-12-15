@@ -4,7 +4,7 @@ import { NavBar } from '../../components/NavBar';
 import { useWide } from '../../components/ui';
 import { c } from '../../theme/tokens';
 
-// Phone tabs: Home, Threads, (Create), Clips, Learn, Play. Build is reachable from the desktop sidebar and Profile.
+// Phone tabs: Home, Harbors, (Create), Clips, Learn, Play. Build is reachable from the desktop sidebar and Profile.
 const TABS = ['index', 'threads', 'clips', 'learn', 'play', 'build'];
 
 export default function TabsLayout() {

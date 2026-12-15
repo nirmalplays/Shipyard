@@ -6,7 +6,7 @@ export default function Guidelines() {
     <LegalPage
       kicker="Community Guidelines"
       title="Community Guidelines"
-      intro="Shipyard is built by people looking for their first break, for people looking for their first break. These guidelines keep it a place where you can ask anything, share honestly and get hired. They apply everywhere: The Pool, Pods, groups, Threads, DMs, classes, calls and opportunities."
+      intro="Shipyard is built by people looking for their first break, for people looking for their first break. These guidelines keep it a place where you can ask anything, share honestly and get hired. They apply everywhere: The Pool, Pods, groups, Harbors, DMs, classes, calls and opportunities."
       sections={[
         {
           id: 'help',
@@ -81,7 +81,7 @@ export default function Guidelines() {
           id: 'enforcement',
           title: 'What happens when rules are broken',
           body: [
-            'Moderators (admins, Pool moderators, Thread moderators and Pod Captains) act on reports. We use a strike ladder: a warning, then a short mute, then a suspension, then a ban. Serious harm such as scams, sexual content involving minors or threats can lead to an immediate ban. You can appeal any decision once from the Appeals page.',
+            'Moderators (admins, Pool moderators, Harbor moderators and Pod Captains) act on reports. We use a strike ladder: a warning, then a short mute, then a suspension, then a ban. Serious harm such as scams, sexual content involving minors or threats can lead to an immediate ban. You can appeal any decision once from the Appeals page.',
           ],
         },
         {

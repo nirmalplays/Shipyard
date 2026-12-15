@@ -1,4 +1,4 @@
-// Thread page (docs/design/screens/Feed.dc.html): violet banner, tile, Join, Hot / New / Top / Wiki,
+// Harbor page (docs/design/screens/Feed.dc.html): violet banner, tile, Join, Hot / New / Top / Wiki,
 // pinned post, posts with a vote column.
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, PenLine, Search, Shield } from 'lucide-react-native';
@@ -56,8 +56,8 @@ export default function ThreadPage() {
   if (!thread) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-        <Empty title="Thread not found" body="It may have been removed." />
-        <Button title="All Threads" onPress={() => router.replace('/threads')} style={{ margin: 16 }} />
+        <Empty title="Harbor not found" body="It may have been removed." />
+        <Button title="All Harbors" onPress={() => router.replace('/threads')} style={{ margin: 16 }} />
       </SafeAreaView>
     );
   }
