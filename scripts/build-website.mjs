@@ -104,7 +104,7 @@ const foot = (scripts = '') => `  </main>
       <nav aria-label="Product"><b>Product</b><a href="index.html#how">How it works</a><a href="download.html">Download for Android</a><a href="${APP}" rel="noopener">Web app</a><a href="index.html#look">Customize</a></nav>
       <nav aria-label="Help"><b>Help</b><a href="help.html">Help centre</a><a href="help.html#install">Install guide</a><a href="support.html">Ask Ducky (help bot)</a><a href="download.html#safety">Is it safe?</a></nav>
       <nav aria-label="Legal"><b>Legal</b><a href="${APP}/terms" rel="noopener">Terms</a><a href="${APP}/privacy" rel="noopener">Privacy</a><a href="${APP}/guidelines" rel="noopener">Guidelines</a></nav>
-      <nav aria-label="Contact"><b>Contact</b><a href="mailto:${SUPPORT}" class="mail">${SUPPORT.replace("@","<wbr>@")}</a><a href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener">Discord server</a></nav>
+      <nav aria-label="Contact"><b>Contact</b><a href="mailto:${SUPPORT}" class="mail">${SUPPORT.replace("@","<wbr>@")}</a><a href="https://discord.gg/9kWPUzM9VQ" target="_blank" rel="noopener">Discord server</a></nav>
     </div>
     <div class="foot-word" aria-hidden="true">
       <span>SHIPYARD</span>
@@ -482,7 +482,7 @@ const support = head('Support | Shipyard', 'Get help with Shipyard: chat with Du
           ${st('debug_duck', 'duck-big')}
           <div class="sup-cards">
             <a class="scard c-pink" href="mailto:${SUPPORT}">${I.mail}<b>Email a human</b><span class="em">${SUPPORT.replace("@","<wbr>@")}</span></a>
-            <a class="scard c-violet" href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener">${I.chat}<b>Discord</b><span>Chat with members and the team</span></a>
+            <a class="scard c-violet" href="https://discord.gg/9kWPUzM9VQ" target="_blank" rel="noopener">${I.chat}<b>Discord</b><span>Chat with members and the team</span></a>
             <a class="scard c-lime" href="help.html">${I.search}<b>Help centre</b><span>${GROUPS.reduce((n, g) => n + g[3].length, 0)} detailed answers</span></a>
             <a class="scard c-sun" href="mailto:${SUPPORT}?subject=Bug%20report&body=Phone%20model%3A%0AAndroid%20version%3A%0AApp%20version%3A%20${VERSION}%0AWhat%20I%20tapped%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%3A">${I.bug}<b>Report a bug</b><span>Opens a ready-made email</span></a>
           </div>
@@ -506,7 +506,7 @@ const KB = `FACTS
 - Shipyard: free app for students and developers looking for internships and jobs. Tagline: Jobless together. Hired together.
 - Android app v${VERSION}, needs Android ${ANDROID_MIN}+. Download page: ${SITE}/download.html. 64-bit build ${B64.mb} MB (recommended), 32-bit build ${B32.mb} MB for older phones. Released ${RELEASED}.
 - Not on Google Play yet; installed as an APK from the website. Web app (same account, works on iPhone and computers): ${APP}
-- Support email: ${SUPPORT}. Discord: https://discord.gg/hCWFPThfC. Help centre: ${SITE}/help.html
+- Support email: ${SUPPORT}. Discord: https://discord.gg/9kWPUzM9VQ. Help centre: ${SITE}/help.html
 - 49 skill topics: ${SHELF.flatMap(([, t]) => t).join(', ')}.
 - Permissions: ${PERMS.map(([k, v]) => `${k} (${v})`).join('; ')}.
 

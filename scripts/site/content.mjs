@@ -7,7 +7,7 @@ export const SOCIALS = [
   { name: 'Threads', handle: '@shipyard.app', url: 'https://www.threads.com/@shipyard.app' },
   { name: 'X', handle: '@shipyardsocials', url: 'https://x.com/shipyardsocials' },
   { name: 'Reddit', handle: 'u/shipyardapp', url: 'https://www.reddit.com/u/shipyardapp/s/8tdVxkA3TY' },
-  { name: 'Discord', handle: 'Join the server', url: 'https://discord.gg/hCWFPThfC' },
+  { name: 'Discord', handle: 'Join the server', url: 'https://discord.gg/9kWPUzM9VQ' },
 ];
 
 export const GROUPS = [
@@ -66,7 +66,7 @@ export const GROUPS = [
   ]],
   ['contact', 'Contact us', 'We reply to every message.', [
     ['How do I contact support?', '<p>Email <a href="mailto:' + SUPPORT + '">' + SUPPORT + '</a>. To get a faster answer, include your phone model, Android version, the app version (' + VERSION + ' now) and a screenshot or short description of what happened.</p>'],
-    ['Where can I follow news or chat with other members?', '<p>Join us on <a href="https://discord.gg/hCWFPThfC" target="_blank" rel="noopener">Discord</a>, or follow <a href="https://www.instagram.com/shipyard.app" target="_blank" rel="noopener">Instagram</a>, <a href="https://www.threads.com/@shipyard.app" target="_blank" rel="noopener">Threads</a>, <a href="https://x.com/shipyardsocials" target="_blank" rel="noopener">X</a> and <a href="https://www.reddit.com/u/shipyardapp/s/8tdVxkA3TY" target="_blank" rel="noopener">Reddit</a>.</p>'],
+    ['Where can I follow news or chat with other members?', '<p>Join us on <a href="https://discord.gg/9kWPUzM9VQ" target="_blank" rel="noopener">Discord</a>, or follow <a href="https://www.instagram.com/shipyard.app" target="_blank" rel="noopener">Instagram</a>, <a href="https://www.threads.com/@shipyard.app" target="_blank" rel="noopener">Threads</a>, <a href="https://x.com/shipyardsocials" target="_blank" rel="noopener">X</a> and <a href="https://www.reddit.com/u/shipyardapp/s/8tdVxkA3TY" target="_blank" rel="noopener">Reddit</a>.</p>'],
     ['I have an idea or found a bug', '<p>Please tell us. Send an email or a message in Discord. For bugs, tell us what you tapped, what you expected and what happened instead.</p>'],
   ]],
 ];
