@@ -1,0 +1,45 @@
+// Linux & shell: type the command, plus concept questions.
+import { M, T } from '../coding-bank.mjs';
+export const sheet = 'linux';
+export const meta = { title: 'Linux & Shell', blurb: 'Files, permissions, processes, pipes and the commands servers run on.', skill_topic: 'linux', sort: 31 };
+
+export const problems = [
+  T('lx-pwd', 'Files', 'Where am I?', 'easy', 'Type the command that prints the current directory.', ['pwd'], ''),
+  T('lx-ls-hidden', 'Files', 'List hidden files', 'easy', 'Type the command that lists all files in the current directory in long format, including hidden ones.', ['ls -la', 'ls -al', 'ls -l -a', 'ls -a -l'], ''),
+  T('lx-mkdir-p', 'Files', 'Make nested folders', 'easy', 'Type the command that creates the folders projects/shipyard/logs in one go, including any missing parents.', ['mkdir -p projects/shipyard/logs'], ''),
+  T('lx-rm-dir', 'Files', 'Delete a folder', 'easy', 'Type the command that deletes the folder build and everything in it, without asking for confirmation.', ['rm -rf build', 'rm -fr build', 'rm -r -f build'], 'Careful: there is no recycle bin.'),
+  T('lx-cp-r', 'Files', 'Copy a folder', 'easy', 'Type the command that copies the folder src to a new folder named backup.', ['cp -r src backup', 'cp -R src backup'], ''),
+  T('lx-tail-f', 'Logs', 'Follow a log', 'easy', 'Type the command that shows new lines of app.log as they are written.', ['tail -f app.log'], ''),
+  T('lx-grep-r', 'Search', 'Search inside files', 'medium', 'Type the command that searches every file under the current folder, recursively, for the text TODO, ignoring case.', ['grep -ri TODO .', 'grep -ir TODO .', 'grep -r -i TODO .', 'grep -i -r TODO .', 'grep -ri "TODO" .', 'grep -ri todo .'], ''),
+  T('lx-find-name', 'Search', 'Find files by name', 'medium', 'Type the command that finds every file ending in .log under /var, by name.', ['find /var -name "*.log"', "find /var -name '*.log'", 'find /var -type f -name "*.log"', "find /var -type f -name '*.log'"], 'Quote the pattern so the shell does not expand it first.'),
+  T('lx-chmod-x', 'Permissions', 'Make a script runnable', 'easy', 'Type the command that makes deploy.sh executable.', ['chmod +x deploy.sh', 'chmod u+x deploy.sh', 'chmod 755 deploy.sh'], ''),
+  T('lx-chmod-600', 'Permissions', 'Lock down a key file', 'medium', 'Type the chmod command (in numbers) that lets only the owner read and write id_rsa, and nobody else do anything.', ['chmod 600 id_rsa'], '6 = read (4) + write (2) for the owner; 0 for group and others. SSH refuses keys that others can read.'),
+  T('lx-chown', 'Permissions', 'Change the owner', 'medium', 'Type the command that makes the user deploy own the folder /srv/app and everything inside it.', ['sudo chown -R deploy /srv/app', 'chown -R deploy /srv/app', 'sudo chown -R deploy: /srv/app', 'sudo chown -R deploy:deploy /srv/app'], ''),
+  T('lx-ps-grep', 'Processes', 'Find a process', 'easy', 'Type a command (using a pipe) that lists running processes and keeps only lines containing node.', ['ps aux | grep node', 'ps -ef | grep node'], 'pgrep node is a shorter alternative.'),
+  T('lx-kill', 'Processes', 'Stop a process', 'easy', 'Type the command that asks process 4821 to stop gracefully (the default signal).', ['kill 4821', 'kill -15 4821', 'kill -TERM 4821', 'kill -SIGTERM 4821'], 'The default is SIGTERM. kill -9 (SIGKILL) cannot be caught, so the process cannot clean up.'),
+  T('lx-port', 'Networking', 'What is using port 3000?', 'medium', 'Type a command that shows which process is listening on port 3000.', ['lsof -i :3000', 'sudo lsof -i :3000', 'ss -ltnp | grep 3000', 'sudo ss -ltnp | grep 3000', 'netstat -tulpn | grep 3000', 'sudo netstat -tulpn | grep 3000', 'fuser 3000/tcp'], ''),
+  T('lx-disk', 'System', 'Disk space', 'easy', 'Type the command that shows free disk space on every mounted filesystem in human-readable sizes.', ['df -h'], '`du -sh folder` shows how much one folder uses.'),
+  T('lx-du', 'System', 'Folder size', 'easy', 'Type the command that shows the total size of the folder node_modules in human-readable form.', ['du -sh node_modules'], ''),
+  T('lx-count-lines', 'Pipes', 'Count lines', 'easy', 'Type the command that prints how many lines access.log has.', ['wc -l access.log', 'wc -l < access.log', 'cat access.log | wc -l'], ''),
+  T('lx-redirect-append', 'Pipes', 'Append to a file', 'easy', 'Type a command that adds the line "done" to the end of notes.txt without erasing it.', ['echo done >> notes.txt', 'echo "done" >> notes.txt', "echo 'done' >> notes.txt"], '> overwrites; >> appends.'),
+  T('lx-top-ips', 'Pipes', 'Top visitors', 'hard', 'access.log has one request per line with the IP first. Type a pipeline that prints the 5 most frequent IPs with their counts, most frequent first.', ["awk '{print $1}' access.log | sort | uniq -c | sort -rn | head -5", "cut -d' ' -f1 access.log | sort | uniq -c | sort -rn | head -5", "awk '{print $1}' access.log | sort | uniq -c | sort -nr | head -5", "cut -d ' ' -f1 access.log | sort | uniq -c | sort -rn | head -5", "awk '{print $1}' access.log | sort | uniq -c | sort -rn | head -n 5"], 'uniq -c only counts neighbouring duplicates, so sort first.'),
+  T('lx-env', 'Shell', 'Set a variable for one command', 'medium', 'Type a single command that runs `node server.js` with the environment variable PORT set to 8080 just for that run.', ['PORT=8080 node server.js'], ''),
+  T('lx-ssh', 'Networking', 'Log in to a server', 'easy', 'Type the command that opens an SSH session as user deploy on the host 203.0.113.10.', ['ssh deploy@203.0.113.10'], ''),
+  T('lx-scp', 'Networking', 'Copy a file to a server', 'medium', 'Type the command that copies app.tar.gz to /srv on host 203.0.113.10 as user deploy.', ['scp app.tar.gz deploy@203.0.113.10:/srv', 'scp app.tar.gz deploy@203.0.113.10:/srv/'], ''),
+  T('lx-tar', 'Files', 'Extract an archive', 'medium', 'Type the command that extracts app.tar.gz into the current folder.', ['tar -xzf app.tar.gz', 'tar xzf app.tar.gz', 'tar -xvzf app.tar.gz', 'tar -zxvf app.tar.gz', 'tar -zxf app.tar.gz', 'tar xvzf app.tar.gz'], 'x = extract, z = gzip, f = the file name follows.'),
+
+  M('lx-q-perm-755', 'Permissions', 'Read 755', 'easy', 'What does permission 755 on a file mean?',
+    ['Owner can read, write and run; group and others can read and run', 'Everyone can do everything', 'Only the owner can read', 'Owner can read only'], 0, '7 = rwx, 5 = r-x.'),
+  M('lx-q-sudo', 'System', 'sudo', 'easy', 'What does `sudo` do?',
+    ['Runs a command with another user\'s privileges, usually root', 'Switches the shell to zsh', 'Installs software', 'Shows the current user'], 0, ''),
+  M('lx-q-pipe', 'Pipes', 'The pipe', 'easy', 'What does `|` do in `cat log | grep error`?',
+    ['Sends the output of the first command as input to the second', 'Runs both commands in parallel without connecting them', 'Writes output to a file named grep', 'Means OR'], 0, ''),
+  M('lx-q-sigkill', 'Processes', 'kill -9', 'medium', 'Why should `kill -9` be a last resort?',
+    ['The process is stopped instantly with no chance to save data or clean up', 'It restarts the server', 'It deletes the program', 'It only works as root'], 0, 'Try SIGTERM first and give the process a moment.'),
+  M('lx-q-path', 'Shell', 'PATH', 'medium', 'You installed a tool, but typing its name says "command not found". The most likely cause is:',
+    ['Its folder is not in the PATH environment variable', 'Linux needs a reboot', 'The file is too big', 'You must use sudo'], 0, ''),
+  M('lx-q-systemd', 'System', 'Keep a service running', 'medium', 'On most modern Linux servers, which tool starts your app at boot and restarts it if it crashes?',
+    ['systemd (systemctl)', 'cron only', 'chmod', 'ls'], 0, 'A systemd unit with Restart=always keeps it alive; journalctl -u name shows its logs.'),
+  M('lx-q-stdout-stderr', 'Pipes', 'Redirect errors too', 'medium', 'What does `2>&1` mean in `npm run build > build.log 2>&1`?',
+    ['Send errors (stderr) to the same place as normal output (stdout)', 'Run the command twice', 'Ignore errors', 'Write to two files'], 0, ''),
+];

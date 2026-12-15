@@ -1,0 +1,42 @@
+// React: read the code, predict what happens, fix the bug.
+import { M, T } from '../coding-bank.mjs';
+export const sheet = 'react';
+export const meta = { title: 'React', blurb: 'Hooks, state, effects, rendering and the bugs that show up in reviews.', skill_topic: 'react_hooks', sort: 22 };
+
+export const problems = [
+  M('re-q-state-batch', 'State', 'Three clicks in one', 'medium', 'count starts at 0. After one click, what is count?\n```jsx\nconst [count, setCount] = useState(0);\nconst onClick = () => {\n  setCount(count + 1);\n  setCount(count + 1);\n  setCount(count + 1);\n};\n```',
+    ['1', '3', '0', '2'], 0, 'All three read the same count (0) from this render. Use the updater form setCount((c) => c + 1) to get 3.', { must_do: true }),
+  M('re-q-updater', 'State', 'The updater form', 'easy', 'With `setCount((c) => c + 1)` called three times in one click (count starts at 0), what is count after the click?',
+    ['3', '1', '0', 'It throws'], 0, 'Each updater receives the latest pending value.'),
+  M('re-q-effect-deps', 'Effects', 'When does it run?', 'easy', 'When does `useEffect(fn, [])` run fn?',
+    ['Once after the first render (and again in development Strict Mode)', 'On every render', 'Before the first render', 'Never'], 0, 'Strict Mode runs effects twice in development to surface missing cleanups.'),
+  M('re-q-effect-loop', 'Effects', 'Infinite loop', 'medium', 'Why does this loop forever?\n```jsx\nconst [user, setUser] = useState(null);\nuseEffect(() => {\n  fetchUser().then(setUser);\n});\n```',
+    ['The effect has no dependency array, so it runs after every render, and setting state causes another render', 'fetchUser is async', 'useState cannot hold objects', 'setUser is not a function'], 0, 'Pass [] (or the ids it depends on) as the second argument.'),
+  M('re-q-cleanup', 'Effects', 'Cleaning up', 'medium', 'What should an effect that starts `setInterval` return?',
+    ['A function that calls clearInterval', 'The interval id', 'Nothing', 'A promise'], 0, 'React calls the cleanup before re-running the effect and on unmount.'),
+  M('re-q-key', 'Rendering', 'Keys in lists', 'medium', 'Why is `key={index}` a problem for a list where items can be reordered or deleted?',
+    ['React matches items by key, so state (like an input\'s text) can end up on the wrong item', 'Indexes are not allowed as keys', 'It makes the list render twice', 'It breaks CSS'], 0, 'Use a stable id from the data.', { must_do: true }),
+  M('re-q-mutate', 'State', 'Mutating state', 'medium', 'Why does this not re-render?\n```jsx\nconst [items, setItems] = useState([]);\nconst add = (x) => { items.push(x); setItems(items); };\n```',
+    ['The array is the same object, so React sees no change; create a new array', 'push is not allowed in React', 'setItems only accepts strings', 'useState arrays are read-only'], 0, 'setItems([...items, x]) or setItems((prev) => [...prev, x]).'),
+  M('re-q-memo', 'Performance', 'useMemo', 'medium', 'What is useMemo for?',
+    ['Caching an expensive calculated value until its dependencies change', 'Storing state that survives reloads', 'Making a component render less often by itself', 'Fetching data'], 0, 'memo (for components) and useCallback (for functions) are the related tools.'),
+  M('re-q-ref', 'Hooks', 'useRef', 'easy', 'Which is a good use of useRef?',
+    ['Holding a DOM element or a value that should not trigger re-renders', 'Storing what the screen shows', 'Replacing useState everywhere', 'Fetching data'], 0, ''),
+  M('re-q-controlled', 'Forms', 'Controlled inputs', 'easy', 'What makes an input "controlled"?',
+    ['Its value comes from state and changes go through onChange', 'It has a ref', 'It is inside a form', 'It uses defaultValue'], 0, ''),
+  M('re-q-lifting', 'State', 'Sharing state', 'easy', 'Two sibling components need the same piece of state. The usual fix is to:',
+    ['Move the state up to their closest common parent and pass it down', 'Copy it into both and keep them in sync with effects', 'Use a global variable', 'Use localStorage'], 0, ''),
+  M('re-q-context', 'State', 'When to use context', 'medium', 'Context is a good fit for:',
+    ['Values many components need, like the theme or the signed-in user', 'Every piece of state', 'Rapidly changing values like mouse position for the whole app', 'Replacing props entirely'], 0, 'Every consumer re-renders when the value changes, so keep fast-changing state out of wide contexts.'),
+  M('re-q-stale-closure', 'Effects', 'Stale closure', 'hard', 'This interval always logs 0. Why?\n```jsx\nconst [n, setN] = useState(0);\nuseEffect(() => {\n  const id = setInterval(() => console.log(n), 1000);\n  return () => clearInterval(id);\n}, []);\n```',
+    ['The effect ran once and its callback captured n from the first render', 'setInterval cannot read state', 'console.log is async', 'n is a constant'], 0, 'Add n to the dependencies, or keep the latest value in a ref.'),
+  M('re-q-conditional-hook', 'Hooks', 'Rules of hooks', 'medium', 'Why is `if (open) { useEffect(...) }` not allowed?',
+    ['Hooks must be called in the same order on every render', 'Effects cannot be conditional in JavaScript', 'It is allowed', 'useEffect must be the first line'], 0, 'Put the condition inside the effect instead.'),
+  M('re-q-strict-double', 'Rendering', 'Logs twice', 'medium', 'In development your component logs twice per render. The most likely reason:',
+    ['React Strict Mode renders components twice in development to catch impure code', 'A bug in React', 'The component is mounted twice in production', 'console.log is called by React'], 0, ''),
+  M('re-q-derived', 'State', 'Derived state', 'medium', 'You keep `fullName` in state and update it with an effect whenever first or last name changes. What is better?',
+    ['Compute fullName during render from first and last', 'Add another effect', 'Store it in a ref', 'Use context'], 0, 'If a value can be calculated from props or state, do not store it separately.'),
+  T('re-t-usestate', 'Hooks', 'Declare state', 'easy', 'Write the line that declares a state variable `open` with setter `setOpen`, starting as false.', ['const [open, setOpen] = useState(false);', 'const [open, setOpen] = useState(false)'], ''),
+  T('re-t-render-output', 'Rendering', 'What renders?', 'medium', 'What text does this component render?\n```jsx\nfunction Count() {\n  const items = [];\n  return <p>{items.length && "Has items"}</p>;\n}\n```', ['0'], '`0 && x` evaluates to 0, and React renders the number 0. Use items.length > 0 && ...'),
+  T('re-t-key-prop', 'Rendering', 'Fix the warning', 'easy', 'React warns: "Each child in a list should have a unique key prop." Which prop do you add to each item in the map? Type the prop name.', ['key'], ''),
+];

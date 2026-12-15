@@ -1,0 +1,48 @@
+// Git: type the command, plus scenario questions.
+import { M, T } from '../coding-bank.mjs';
+export const sheet = 'git';
+export const meta = { title: 'Git', blurb: 'The commands and fixes you actually need: branches, merges, rebases, undoing mistakes.', skill_topic: 'git', sort: 30 };
+
+export const problems = [
+  T('gt-init', 'Basics', 'Start a repository', 'easy', 'Type the command that turns the current folder into a new Git repository.', ['git init'], 'Creates the .git folder that holds the history.'),
+  T('gt-status', 'Basics', 'What changed?', 'easy', 'Type the command that shows which files are changed, staged or untracked.', ['git status'], ''),
+  T('gt-stage-all', 'Basics', 'Stage everything', 'easy', 'Type the command that stages every change in the current folder and below.', ['git add .', 'git add -A', 'git add --all'], '`git add .` stages changes under the current folder; `git add -A` stages everything in the repo.'),
+  T('gt-commit', 'Basics', 'Commit with a message', 'easy', 'Type the command that commits the staged changes with the message: fix login bug', ['git commit -m "fix login bug"', "git commit -m 'fix login bug'", 'git commit --message "fix login bug"'], ''),
+  T('gt-new-branch', 'Branches', 'Create and switch to a branch', 'easy', 'Type one command that creates a branch called feature/search and switches to it.', ['git switch -c feature/search', 'git checkout -b feature/search'], '`git switch -c` is the newer form; `git checkout -b` does the same.', { must_do: true }),
+  T('gt-log-oneline', 'History', 'Short history', 'easy', 'Type the command that shows the commit history with one line per commit.', ['git log --oneline'], ''),
+  T('gt-diff-staged', 'History', 'See what you are about to commit', 'medium', 'Type the command that shows the diff of staged changes (what the next commit will contain).', ['git diff --staged', 'git diff --cached'], 'Plain `git diff` shows unstaged changes only.'),
+  T('gt-unstage', 'Undo', 'Unstage a file', 'medium', 'You ran `git add secrets.env` by mistake. Type the command that unstages it but keeps your changes in the file.', ['git restore --staged secrets.env', 'git reset secrets.env', 'git reset HEAD secrets.env', 'git rm --cached secrets.env'], '`git restore --staged` is the modern way. (`git rm --cached` also untracks it, which is what you want for a file that should never be committed; add it to .gitignore too.)'),
+  T('gt-amend', 'Undo', 'Fix the last commit message', 'medium', 'Type the command that changes the message of your last (not yet pushed) commit to: add search bar', ['git commit --amend -m "add search bar"', "git commit --amend -m 'add search bar'"], 'Only amend commits you have not pushed, because it rewrites history.'),
+  T('gt-undo-commit-keep', 'Undo', 'Undo a commit but keep the work', 'medium', 'Type the command that removes your last commit but keeps its changes staged.', ['git reset --soft HEAD~1', 'git reset --soft HEAD^', 'git reset --soft head~1'], '--soft keeps changes staged; --mixed (the default) keeps them unstaged; --hard throws them away.', { must_do: true }),
+  T('gt-revert', 'Undo', 'Undo a pushed commit safely', 'medium', 'A bad commit a1b2c3d is already on the shared main branch. Type the command that creates a new commit undoing it, without rewriting history.', ['git revert a1b2c3d'], 'revert is safe on shared branches; reset would rewrite history others already have.'),
+  T('gt-stash', 'Workflow', 'Put work aside', 'easy', 'You need to switch branches but your changes are not ready to commit. Type the command that saves them away and cleans the working tree.', ['git stash', 'git stash push'], 'Bring them back with `git stash pop`.'),
+  T('gt-stash-pop', 'Workflow', 'Bring stashed work back', 'easy', 'Type the command that reapplies your most recent stash and removes it from the stash list.', ['git stash pop'], '`git stash apply` reapplies but keeps it in the list.'),
+  T('gt-remote-add', 'Remotes', 'Connect to GitHub', 'easy', 'Type the command that adds a remote named origin pointing at https://github.com/asha/portfolio.git', ['git remote add origin https://github.com/asha/portfolio.git'], ''),
+  T('gt-push-upstream', 'Remotes', 'First push of a branch', 'medium', 'Type the command that pushes the new local branch feature/search to origin and sets it to track the remote branch.', ['git push -u origin feature/search', 'git push --set-upstream origin feature/search'], 'After -u, plain `git push` and `git pull` know where to go.'),
+  T('gt-cherry', 'Workflow', 'Copy one commit', 'medium', 'Type the command that applies just commit 9f8e7d6 (from another branch) onto your current branch.', ['git cherry-pick 9f8e7d6'], ''),
+  T('gt-rebase-main', 'Branches', 'Replay your branch on main', 'medium', 'You are on your feature branch. Type the command that replays your commits on top of the latest local main.', ['git rebase main'], 'Gives a straight history. Never rebase commits others have already pulled.'),
+  T('gt-delete-branch', 'Branches', 'Delete a merged branch', 'easy', 'Type the command that deletes the local branch feature/search (already merged).', ['git branch -d feature/search'], '-D forces deletion even if not merged.'),
+  T('gt-blame', 'History', 'Who changed this line?', 'medium', 'Type the command that shows who last changed each line of src/app.ts.', ['git blame src/app.ts'], ''),
+  T('gt-clone', 'Remotes', 'Copy a repository', 'easy', 'Type the command that downloads https://github.com/asha/portfolio.git into a new folder.', ['git clone https://github.com/asha/portfolio.git'], ''),
+
+  M('gt-q-fetch-pull', 'Remotes', 'fetch vs pull', 'easy', 'What is the difference between `git fetch` and `git pull`?',
+    ['fetch downloads new commits without changing your branch; pull fetches and then merges (or rebases)', 'They are the same', 'pull only downloads; fetch also merges', 'fetch deletes local branches'], 0, 'fetch is always safe; look at what arrived with `git log origin/main` before merging.', { must_do: true }),
+  M('gt-q-merge-rebase', 'Branches', 'Merge or rebase?', 'medium', 'Which statement about merge and rebase is true?',
+    ['Merge keeps history as it happened with a merge commit; rebase rewrites your commits onto a new base for a straight line', 'Rebase is always safe on shared branches', 'Merge deletes the feature branch', 'They produce identical histories'], 0, 'Rebase your own local work freely; avoid rebasing commits others have pulled.'),
+  M('gt-q-conflict', 'Branches', 'Merge conflicts', 'easy', 'After fixing the conflict markers in a file during a merge, what do you do next?',
+    ['git add the file, then git commit (or git merge --continue)', 'git push --force', 'git reset --hard', 'Nothing; Git notices automatically'], 0, 'Staging the file tells Git the conflict is resolved.'),
+  M('gt-q-head-detached', 'History', 'Detached HEAD', 'medium', 'You checked out an old commit and Git says "detached HEAD". What does that mean?',
+    ['You are not on any branch; new commits will not belong to a branch unless you create one', 'The repository is corrupted', 'Your branch was deleted', 'You cannot look at files'], 0, 'Run `git switch -c new-branch` to keep any work you make there.'),
+  M('gt-q-gitignore', 'Basics', '.gitignore and tracked files', 'medium', 'You add config.json to .gitignore, but Git still shows changes to it. Why?',
+    ['It was already tracked; .gitignore only affects untracked files. Run git rm --cached config.json', '.gitignore needs a restart', 'The file name is case-sensitive', '.gitignore only works on folders'], 0, ''),
+  M('gt-q-force-push', 'Remotes', 'Force pushing', 'medium', 'Why is `git push --force-with-lease` safer than `--force`?',
+    ['It refuses to overwrite the remote if someone else pushed since you last fetched', 'It is faster', 'It keeps a backup on GitHub', 'It only works on main'], 0, ''),
+  M('gt-q-reset-hard', 'Undo', 'reset --hard', 'easy', 'What does `git reset --hard HEAD` do?',
+    ['Throws away all uncommitted changes to tracked files', 'Deletes the last commit only', 'Pushes to the remote', 'Unstages files but keeps changes'], 0, 'Uncommitted work is gone (untracked files stay). `git reflog` can recover commits, not uncommitted edits.'),
+  M('gt-q-reflog', 'Undo', 'Recover a lost commit', 'hard', 'You ran `git reset --hard HEAD~3` and lost three commits. How can you get them back?',
+    ['Find their hashes with git reflog and reset or cherry-pick back to them', 'They are gone forever', 'git undo', 'Ask GitHub support'], 0, 'The reflog records where HEAD has been, for about 90 days by default.'),
+  M('gt-q-squash', 'Workflow', 'Squash merging', 'easy', 'What does a "squash merge" of a pull request do?',
+    ['Combines all the PR\'s commits into one commit on the target branch', 'Deletes the PR', 'Merges without any commit', 'Keeps every commit plus a merge commit'], 0, ''),
+  M('gt-q-commit-msg', 'Workflow', 'Good commit messages', 'easy', 'Which is the most useful commit message?',
+    ['Fix crash when the resume upload is empty', 'fix', 'changes', 'asdf'], 0, 'Say what changed and why in a short imperative line; add detail in the body if needed.'),
+];

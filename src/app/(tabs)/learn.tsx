@@ -109,6 +109,19 @@ export default function Learn() {
           )}
         </View>
 
+        {/* Practice: coding questions, SQL, HTML/CSS and quizzes by topic */}
+        <Pressable
+          onPress={() => router.push('/code')}
+          accessibilityRole="link"
+          accessibilityLabel="Practice coding questions"
+          style={({ pressed }) => ({ borderRadius: 22, padding: 18, borderWidth: 0.5, borderColor: c.bd, backgroundColor: c.s1, gap: 6, transform: [{ scale: pressed ? 0.98 : 1 }] })}
+        >
+          <MonoLabel>Practice · code · SQL · quizzes</MonoLabel>
+          <Text style={{ fontSize: 22, letterSpacing: -0.6, color: c.tx, ...weight(500) }}>Practice like it&apos;s the interview</Text>
+          <Text style={[type.callout, { color: c.sub }]}>Coding questions you run and check, SQL on real little databases, HTML and CSS, and quick questions on the tools. Easy to hard, plus a playground.</Text>
+          <Text style={[type.callout, weight(600), { color: c.ac, marginTop: 2 }]}>Start practising →</Text>
+        </Pressable>
+
         {/* 02 — areas to strengthen */}
         {weak.length ? (
           <View style={{ gap: 8 }}>
