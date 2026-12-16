@@ -340,9 +340,12 @@ export default function Customize() {
               const hero = xs.find((x) => x.art.hero) ?? xs[0];
               const have = xs.filter((x) => x.owned).length;
               const blurb = xs[0].art.bundleBlurb ?? BUNDLE_BLURB[name];
+              // The bundle sits in its own tinted panel so it reads as one set, apart from the loose items below.
+              const inner = 12;
+              const bW = Math.floor((listW - inner * 2 - 2 - gap * (cols - 1)) / cols);
               return (
-                <View key={name} style={{ marginBottom: 26 }}>
-                  <View style={{ width: listW, height: wide ? 168 : 140, borderRadius: 20, overflow: 'hidden', marginBottom: 14, borderWidth: 1, borderColor: D.bd2, backgroundColor: '#0B0B14', justifyContent: 'flex-end' }}>
+                <View key={name} style={{ marginBottom: 30, padding: inner, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(167,139,250,0.45)', backgroundColor: 'rgba(124,92,255,0.10)' }}>
+                  <View style={{ width: listW - inner * 2 - 2, height: wide ? 168 : 140, borderRadius: 20, overflow: 'hidden', marginBottom: 14, borderWidth: 1, borderColor: D.bd2, backgroundColor: '#0B0B14', justifyContent: 'flex-end' }}>
                     <PlateFill art={hero.art} live={false} />
                     <View style={{ padding: 18, maxWidth: 420 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -357,12 +360,18 @@ export default function Customize() {
                     </View>
                   </View>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
-                    {xs.map((x) => <Tile key={x.id} item={x} width={tileW} trying={focus?.item?.id === x.id} onTry={onTry} me={me} />)}
+                    {xs.map((x) => <Tile key={x.id} item={x} width={bW} trying={focus?.item?.id === x.id} onTry={onTry} me={me} />)}
                   </View>
                 </View>
               );
             })}
-            {shownBundles.length && rest.length ? <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.5, color: D.faint, marginBottom: 10 }}>MORE {tabLabel(tab).toUpperCase()}</Text> : null}
+            {shownBundles.length && rest.length ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+                <Text style={[type.callout, weight(600), { color: D.tx }]}>All {tabLabel(tab).toLowerCase()}</Text>
+                <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1, color: D.faint }}>{rest.length} SINGLES</Text>
+                <View style={{ flex: 1, height: 1, backgroundColor: D.bd2 }} />
+              </View>
+            ) : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>{rest.slice(0, revealN).map(tile)}</View>
 
             {classic.length ? (
