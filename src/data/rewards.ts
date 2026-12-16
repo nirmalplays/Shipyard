@@ -98,6 +98,10 @@ export interface CosmeticArt {
   fy?: number;
   /** Shop bundle this item belongs to (shown as a section in Customize). */
   bundle?: string;
+  /** One-line pitch for the bundle's header (from the data, so bundles can be renamed without an app update). */
+  bundleBlurb?: string;
+  /** This item's art is the bundle's hero banner in the shop. */
+  hero?: boolean;
 }
 export interface Cosmetic {
   id: string;

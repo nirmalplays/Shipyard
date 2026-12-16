@@ -327,24 +327,42 @@ export default function Customize() {
               </View>
             ) : null}
 
-            {shownBundles.map(([name, xs]) => (
-              <View key={name} style={{ marginBottom: 22 }}>
-                <View style={{ borderRadius: 18, overflow: 'hidden', marginBottom: 12, borderWidth: 1, borderColor: D.bd2, backgroundColor: '#0B0B14', minHeight: 96, justifyContent: 'flex-end' }}>
-                  <PlateFill art={xs[0].art} live={false} />
-                  <View style={{ padding: 16 }}>
-                    <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.5, color: 'rgba(255,255,255,0.8)' }}>BUNDLE · {xs.length} {tabLabel(tab).toUpperCase()}</Text>
-                    <Text style={[{ fontSize: 26, lineHeight: 32, color: '#FFFFFF', marginTop: 4, textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 6 }, serifItalic]}>{name}</Text>
-                    {BUNDLE_BLURB[name] ? <Text style={[type.footnote, { color: 'rgba(255,255,255,0.85)', marginTop: 2, textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 4 }]}>{BUNDLE_BLURB[name]}</Text> : null}
+            {/* "None" first: taking something off is the first choice, not something to scroll past the shop for. */}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap, marginBottom: 18 }}>
+              <NoneTile width={tileW} slot={tab} selected={!equipped(tab)} trying={focus?.type === tab && !focus.item} onPress={() => tryOn(tab, null)} wideRow={tab === 'name_banner'} />
+            </View>
+
+            {shownBundles.map(([name, xs]) => {
+              // Discord shop style: a big collection hero (art, NEW tag, name, pitch, how many you own), then its items in a grid.
+              const hero = xs.find((x) => x.art.hero) ?? xs[0];
+              const have = xs.filter((x) => x.owned).length;
+              const blurb = xs[0].art.bundleBlurb ?? BUNDLE_BLURB[name];
+              const bCols = tab === 'name_banner' && listW > 600 ? 2 : cols;
+              const bW = Math.floor((listW - gap * (bCols - 1)) / bCols);
+              return (
+                <View key={name} style={{ marginBottom: 26 }}>
+                  <View style={{ height: wide ? 168 : 140, borderRadius: 20, overflow: 'hidden', marginBottom: 14, borderWidth: 1, borderColor: D.bd2, backgroundColor: '#0B0B14', justifyContent: 'flex-end' }}>
+                    <PlateFill art={hero.art} live={false} />
+                    <View style={{ padding: 18, maxWidth: 420 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <View style={{ paddingHorizontal: 8, height: 20, borderRadius: 10, backgroundColor: D.ac, justifyContent: 'center' }}>
+                          <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1, color: '#FFFFFF' }}>NEW</Text>
+                        </View>
+                        <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.5, color: 'rgba(255,255,255,0.85)' }}>BUNDLE · {xs.length} {tabLabel(tab).toUpperCase()}</Text>
+                      </View>
+                      <Text style={[{ fontSize: wide ? 32 : 26, lineHeight: wide ? 38 : 32, color: '#FFFFFF', marginTop: 6, textShadowColor: 'rgba(0,0,0,0.75)', textShadowRadius: 8 }, serifItalic]}>{name}</Text>
+                      {blurb ? <Text style={[type.footnote, { color: 'rgba(255,255,255,0.88)', marginTop: 2, textShadowColor: 'rgba(0,0,0,0.75)', textShadowRadius: 4 }]}>{blurb}</Text> : null}
+                      <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1, color: 'rgba(255,255,255,0.7)', marginTop: 8 }}>{have} OF {xs.length} COLLECTED</Text>
+                    </View>
+                  </View>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
+                    {xs.map((x) => <Tile key={x.id} item={x} width={bW} trying={focus?.item?.id === x.id} onTry={onTry} me={me} />)}
                   </View>
                 </View>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>{xs.map(tile)}</View>
-              </View>
-            ))}
-            {shownBundles.length && rest.length ? <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.5, color: D.faint, marginBottom: 10 }}>MORE</Text> : null}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
-              <NoneTile width={tileW} slot={tab} selected={!equipped(tab)} trying={focus?.type === tab && !focus.item} onPress={() => tryOn(tab, null)} wideRow={tab === 'name_banner'} />
-              {rest.slice(0, revealN).map(tile)}
-            </View>
+              );
+            })}
+            {shownBundles.length && rest.length ? <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.5, color: D.faint, marginBottom: 10 }}>MORE {tabLabel(tab).toUpperCase()}</Text> : null}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>{rest.slice(0, revealN).map(tile)}</View>
 
             {classic.length ? (
               <View style={{ marginTop: 22 }}>
