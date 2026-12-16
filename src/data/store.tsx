@@ -798,6 +798,17 @@ function useStoreValue() {
       syncMessages() {
         catchUpRef.current();
       },
+      /** Loads a chat's messages from a point in time onwards (opening an older search result). */
+      async loadChatFrom(conversationId: string, fromMs: number) {
+        if (!isCloud()) return;
+        const fresh = await fetchMessagesSince([conversationId], fromMs - 1000);
+        update((st) => {
+          const have = new Set(st.messages.map((m) => m.id));
+          const add = fresh.filter((m) => !have.has(m.id) && !st.blocked.includes(m.senderId));
+          if (!add.length) return st;
+          return { ...st, messages: [...add, ...st.messages].sort((x, y) => x.createdAt - y.createdAt) };
+        });
+      },
       /** Fast catch-up for the chat that's open: new messages in this one conversation since its latest. */
       syncChat(conversationId: string) {
         const s = stateRef.current;

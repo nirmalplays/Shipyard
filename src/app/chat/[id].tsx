@@ -1,6 +1,6 @@
 // Chat screen for The Pool, Pods, groups, squads and DMs (docs/design/screens/Chat.dc.html).
 import { router, useLocalSearchParams } from 'expo-router';
-import { BarChart3, ChevronLeft, Clapperboard, Code2, Ellipsis, FileText, Phone, Trophy, Video } from 'lucide-react-native';
+import { BarChart3, ChevronDown, ChevronLeft, Search, Clapperboard, Code2, Ellipsis, FileText, Phone, Trophy, Video } from 'lucide-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, FlatList, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { KAV } from '../../components/KAV';
@@ -139,8 +139,71 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
     for (const m of messages) if (mentionsMe(m, meUser, (x) => byId.get(x))) out.add(m.id);
     return out;
   }, [messages, meUser, byId]);
+  // Highlighted only if it was unread when you opened the chat: once you've read it, next time it looks normal.
+  const highlight = useMemo(() => new Set(messages.filter((m) => pointsAtMe.has(m.id) && m.createdAt > readAt).map((m) => m.id)), [messages, pointsAtMe, readAt]);
   const [jumpedTo, setJumpedTo] = useState<Set<string>>(() => new Set());
   const pendingMentions = messages.filter((m) => pointsAtMe.has(m.id) && m.createdAt > readAt && !jumpedTo.has(m.id));
+  // Scrolled up: a "back to latest" button (WhatsApp / Instagram), with a count of messages that arrived meanwhile.
+  const [awaySince, setAwaySince] = useState(0);
+  const onListScroll = (e: { nativeEvent: { contentOffset: { y: number } } }) => {
+    const away = e.nativeEvent.contentOffset.y > 500;
+    if (away && !awaySince) setAwaySince(Date.now());
+    else if (!away && awaySince) setAwaySince(0);
+  };
+  const newWhileAway = awaySince ? messages.filter((m) => m.createdAt > awaySince && m.senderId !== meId).length : 0;
+  const toBottom = () => {
+    haptic('tap');
+    list.current?.scrollToOffset({ offset: 0, animated: true });
+    setAwaySince(0);
+  };
+
+  // Search in this chat: loaded messages instantly, older ones from the server.
+  const [searching, setSearching] = useState(false);
+  const [searchTop, setSearchTop] = useState(60);
+  const [q, setQ] = useState('');
+  const [found, setFound] = useState<{ q: string; list: Message[] }>({ q: '', list: [] });
+  const query = q.trim().toLowerCase();
+  const older = useMemo(() => (found.q === query ? found.list : []), [found, query]);
+  useEffect(() => {
+    if (!searching || query.length < 2 || mode !== 'cloud' || !id) return;
+    let live = true;
+    const t = setTimeout(() => {
+      cloud
+        .searchMessages(id, query)
+        .then((r) => live && setFound({ q: query, list: r }))
+        .catch(() => undefined);
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [searching, query, mode, id]);
+  const results = useMemo(() => {
+    if (query.length < 2) return [];
+    const local = messages.filter((m) => m.body?.toLowerCase().includes(query));
+    const seenIds = new Set(local.map((m) => m.id));
+    return [...local, ...older.filter((m) => !seenIds.has(m.id) && !state.blocked.includes(m.senderId))].sort((a, b) => b.createdAt - a.createdAt).slice(0, 60);
+  }, [query, messages, older, state.blocked]);
+  const openResult = async (m: Message) => {
+    haptic('tap');
+    setSearching(false);
+    setQ('');
+    if (filter !== 'all') setFilter('all');
+    const go = () => {
+      const index = rowsRef.current.findIndex((r) => r.id === m.id);
+      if (index >= 0) list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
+      setFlashId(m.id);
+      setTimeout(() => setFlashId(null), 2200);
+    };
+    if (!messages.some((x) => x.id === m.id)) await actions.loadChatFrom(m.conversationId, m.createdAt);
+    setTimeout(go, 350);
+  };
+  const [flashId, setFlashId] = useState<string | null>(null);
+  const rowsRef = useRef(rows);
+  useEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
+
   const jumpToMention = () => {
     const m = pendingMentions[0];
     if (!m) return;
@@ -277,6 +340,9 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
           </Pressable>
         </>
       ) : null}
+      <Pressable onPress={() => setSearching(true)} style={{ width: 36, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Search this chat">
+        <Icon as={Search} size={20} color={c.tx} />
+      </Pressable>
       <Pressable onPress={() => setSheet('menu')} style={{ width: 36, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Chat menu">
         <Icon as={Ellipsis} size={20} color={c.tx} />
       </Pressable>
@@ -286,7 +352,58 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
   const body = (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
       <KAV style={{ flex: 1 }}>
-        {header}
+        {searching ? (
+          <View onLayout={(e) => setSearchTop(e.nativeEvent.layout.y + e.nativeEvent.layout.height)} style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 10, borderBottomWidth: 0.5, borderBottomColor: c.bd }}>
+            <Pressable onPress={() => { setSearching(false); setQ(''); }} style={{ width: 36, height: 40, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Close search">
+              <Icon as={ChevronLeft} size={24} color={c.tx} />
+            </Pressable>
+            <TextInput
+              autoFocus
+              value={q}
+              onChangeText={setQ}
+              placeholder={`Search ${isPool ? 'The Pool' : title}`}
+              placeholderTextColor={c.sub}
+              returnKeyType="search"
+              style={[type.body, { flex: 1, height: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: c.s1, color: c.tx }]}
+            />
+          </View>
+        ) : (
+          header
+        )}
+        {searching ? (
+          <ScrollView style={{ position: 'absolute', top: searchTop, left: 0, right: 0, bottom: 0, zIndex: 20, backgroundColor: c.bg }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 12, gap: 4 }}>
+            {query.length < 2 ? (
+              <Text style={[type.footnote, { color: c.sub, textAlign: 'center', marginTop: 24 }]}>Type at least 2 letters to search messages.</Text>
+            ) : !results.length ? (
+              <Text style={[type.footnote, { color: c.sub, textAlign: 'center', marginTop: 24 }]}>No messages with &quot;{q.trim()}&quot;.</Text>
+            ) : (
+              results.map((m) => {
+                const u = state.users[m.senderId];
+                const body = m.body ?? '';
+                const at = body.toLowerCase().indexOf(query);
+                const from = Math.max(0, at - 30);
+                const snippet = (from > 0 ? '…' : '') + body.slice(from, at + query.length + 70);
+                const hitAt = at - from + (from > 0 ? 1 : 0);
+                return (
+                  <Pressable key={m.id} onPress={() => openResult(m)} style={({ pressed }) => ({ flexDirection: 'row', gap: 10, padding: 10, borderRadius: 14, backgroundColor: pressed ? c.s2 : c.s1 })} accessibilityRole="button">
+                    <Avatar name={u?.name ?? '?'} userId={m.senderId} size={32} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                        <Text style={[type.footnote, weight(600), { color: c.tx, flexShrink: 1 }]} numberOfLines={1}>{m.senderId === meId ? 'You' : u?.username ?? 'Someone'}</Text>
+                        <Text style={[type.caption, { color: c.sub }]}>{timeAgo(m.createdAt)}</Text>
+                      </View>
+                      <Text style={[type.callout, { color: c.sub }]} numberOfLines={2}>
+                        {snippet.slice(0, hitAt)}
+                        <Text style={{ color: c.tx, backgroundColor: c.acSoft, ...weight(600) }}>{snippet.slice(hitAt, hitAt + query.length)}</Text>
+                        {snippet.slice(hitAt + query.length)}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })
+            )}
+          </ScrollView>
+        ) : null}
         <ChatClassBanner classes={chatCls.classes} />
         {hasTags ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 14, paddingVertical: 10 }}>
@@ -312,6 +429,8 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
           initialNumToRender={24}
           maxToRenderPerBatch={24}
           keyboardShouldPersistTaps="handled"
+          onScroll={onListScroll}
+          scrollEventThrottle={100}
           contentContainerStyle={{ paddingHorizontal: Platform.OS === 'web' ? 24 : 14, paddingTop: 10, paddingBottom: 6, width: '100%' }}
           onScrollToIndexFailed={(info) => {
             list.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
@@ -330,7 +449,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
                 <View style={{ flex: 1, height: 0.5, backgroundColor: c.ac }} />
               </View>
             ) : (
-              <View style={pointsAtMe.has(item.m.id) ? { borderRadius: 18, backgroundColor: c.acSoft, marginHorizontal: -6, paddingHorizontal: 6, paddingBottom: 4 } : undefined}>
+              <View style={flashId === item.m.id ? { borderRadius: 18, backgroundColor: c.acSoft, marginHorizontal: -6, paddingHorizontal: 6 } : highlight.has(item.m.id) ? { borderRadius: 18, backgroundColor: c.acSoft, marginHorizontal: -6, paddingHorizontal: 6, paddingBottom: 4 } : undefined}>
                 <MessageItem m={item.m} prev={item.prev} onLongPress={onLongPressMsg} onOpenThread={setThread} onReply={onReplyMsg} />
                 {seen.get(item.m.id) ? (
                   <SeenRow ids={seen.get(item.m.id)!} dm={conv.kind === 'dm'} mine={item.m.senderId === meId} onPress={() => setSeenSheet(seen.get(item.m.id)!)} />
@@ -339,12 +458,27 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
             )
           }
         />
+        {awaySince ? (
+          <Pressable
+            onPress={toBottom}
+            accessibilityRole="button"
+            accessibilityLabel={newWhileAway ? `Jump to latest, ${newWhileAway} new` : 'Jump to latest message'}
+            style={{ position: 'absolute', right: 16, bottom: 92, width: 46, height: 46, borderRadius: 23, backgroundColor: c.s1, borderWidth: 1, borderColor: c.bd, alignItems: 'center', justifyContent: 'center', zIndex: 5, elevation: 6 }}
+          >
+            <Icon as={ChevronDown} size={24} color={c.tx} />
+            {newWhileAway ? (
+              <View style={{ position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: c.ac, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: c.bg }}>
+                <Text style={{ color: '#FFFFFF', fontSize: 10, ...weight(600) }}>{newWhileAway > 99 ? '99+' : newWhileAway}</Text>
+              </View>
+            ) : null}
+          </Pressable>
+        ) : null}
         {pendingMentions.length ? (
           <Pressable
             onPress={jumpToMention}
             accessibilityRole="button"
             accessibilityLabel={`Jump to ${pendingMentions.length} message${pendingMentions.length > 1 ? 's' : ''} that mention or reply to you`}
-            style={{ position: 'absolute', right: 16, bottom: 92, width: 46, height: 46, borderRadius: 23, backgroundColor: c.ac, alignItems: 'center', justifyContent: 'center', zIndex: 5, elevation: 6 }}
+            style={{ position: 'absolute', right: 16, bottom: awaySince ? 148 : 92, width: 46, height: 46, borderRadius: 23, backgroundColor: c.ac, alignItems: 'center', justifyContent: 'center', zIndex: 5, elevation: 6 }}
           >
             <Text style={[type.callout, weight(600), { color: '#FFFFFF', fontSize: 20 }]}>@</Text>
             <View style={{ position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: c.badge, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: c.bg }}>

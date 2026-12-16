@@ -413,6 +413,7 @@ export const cloud = {
       return e instanceof Error ? e.message : String(e);
     }
   },
+  searchMessages: searchMessagesIn,
   createProfile: (u: User) => supabase.from('profiles').insert({ ...profileRow(u), rep: 0 }),
   updateProfile: (u: User) => supabase.from('profiles').update(profileRow(u)).eq('id', u.id),
   placeNewMember: () => supabase.rpc('place_new_member'),
@@ -571,6 +572,21 @@ const BUILD_TABLES = [
 ];
 
 /** Messages sent since `sinceMs` in these conversations: the catch-up after the live connection dropped. */
+/** Messages in one chat whose text contains `q` (newest 40), for in-chat search. */
+export async function searchMessagesIn(conversationId: string, q: string): Promise<Message[]> {
+  const safe = q.replace(/[%_\\]/g, (ch) => '\\' + ch);
+  const { data } = await supabase
+    .from('messages')
+    .select('*')
+    .eq('conversation_id', conversationId)
+    .is('deleted_at', null)
+    .is('parent_id', null)
+    .ilike('body', `%${safe}%`)
+    .order('created_at', { ascending: false })
+    .limit(40);
+  return ((data ?? []) as Row[]).map(mapMessage);
+}
+
 export async function fetchMessagesSince(convIds: string[], sinceMs: number): Promise<Message[]> {
   if (!convIds.length) return [];
   const { data } = await supabase

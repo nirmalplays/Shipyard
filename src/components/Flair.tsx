@@ -11,6 +11,7 @@ import { useReducedMotion } from '../theme/motion';
 import { c, mono, scheme, serifItalic, sig, swatches, type, weight } from '../theme/tokens';
 import { cardFrameOverhang, FxDeco, FxLayer, FxName, fxColors, IlloCard, IlloDeco, IlloLayer, IlloWrap, wrapFrameUnderhang } from './fx';
 import { illoFor, wrapFor } from './fx/illo';
+import { usePausableClock } from './fx/pause';
 import { NAMECARD_IMAGES } from './fx/namecardImages';
 import { Avatar } from './ui';
 import { VerifiedMark } from './VerifiedMark';
@@ -203,22 +204,16 @@ export function BundleBanner({ img, live }: { img: string; live?: boolean }) {
   const on = !!live && !reduced;
   const src = NAMECARD_IMAGES[img];
   const [w, setW] = useState(0);
-  const t = useSharedValue(0);
-  const sweep = useSharedValue(0);
-  useEffect(() => {
-    if (!on) return;
-    t.set(withRepeat(withTiming(1, { duration: 16000, easing: Easing.inOut(Easing.sin) }), -1, true));
-    sweep.set(withRepeat(withDelay(3500, withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.quad) })), -1, false));
-    return () => {
-      cancelAnimation(t);
-      cancelAnimation(sweep);
-    };
-  }, [on, t, sweep]);
-  const pan = useAnimatedStyle(() => ({ transform: [{ scale: 1.03 + 0.04 * t.value }, { translateX: (0.5 - t.value) * w * 0.03 }, { translateY: 3 * t.value }] }));
-  const shine = useAnimatedStyle(() => ({
-    opacity: sweep.value > 0.01 && sweep.value < 0.99 ? 1 : 0,
-    transform: [{ translateX: -w * 0.3 + sweep.value * w * 1.5 }, { skewX: '-20deg' }],
-  }));
+  const clock = usePausableClock(on);
+  const pan = useAnimatedStyle(() => {
+    const t = 0.5 - 0.5 * Math.cos((clock.value / 16000) * Math.PI);
+    return { transform: [{ scale: 1.03 + 0.04 * t }, { translateX: (0.5 - t) * w * 0.03 }, { translateY: 3 * t }] };
+  });
+  const shine = useAnimatedStyle(() => {
+    const ph = clock.value % 5300;
+    const sweep = ph < 3500 ? 0 : (ph - 3500) / 1800;
+    return { opacity: sweep > 0.01 && sweep < 0.99 ? 1 : 0, transform: [{ translateX: -w * 0.3 + sweep * w * 1.5 }, { skewX: '-20deg' }] };
+  });
   if (!src) return null;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={(e) => setW(e.nativeEvent.layout.width)} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -264,22 +259,17 @@ function ImgPlate({ art, live }: { art: CosmeticArt; live?: boolean }) {
   const on = !!live && !reduced;
   const src = art.img ? NAMECARD_IMAGES[art.img] : undefined;
   const [w, setW] = useState(0);
-  const t = useSharedValue(0);
-  const sweep = useSharedValue(0);
-  useEffect(() => {
-    if (!on) return;
-    t.set(withRepeat(withTiming(1, { duration: 9000, easing: Easing.inOut(Easing.sin) }), -1, true));
-    sweep.set(withRepeat(withDelay(2200, withTiming(1, { duration: 1500, easing: Easing.inOut(Easing.quad) })), -1, false));
-    return () => {
-      cancelAnimation(t);
-      cancelAnimation(sweep);
-    };
-  }, [on, t, sweep]);
-  const pan = useAnimatedStyle(() => ({ transform: [{ scale: 1.02 + 0.04 * t.value }, { translateX: -5 * t.value }] }));
-  const shine = useAnimatedStyle(() => ({
-    opacity: sweep.value > 0.01 && sweep.value < 0.99 ? 1 : 0,
-    transform: [{ translateX: -w * 0.4 + sweep.value * w * 1.6 }, { skewX: '-20deg' }],
-  }));
+  // Driven by the shared 30 fps clock: freezes while scrolling or off-screen, and still plates run nothing.
+  const clock = usePausableClock(on);
+  const pan = useAnimatedStyle(() => {
+    const t = 0.5 - 0.5 * Math.cos((clock.value / 9000) * Math.PI);
+    return { transform: [{ scale: 1.02 + 0.04 * t }, { translateX: -5 * t }] };
+  });
+  const shine = useAnimatedStyle(() => {
+    const ph = clock.value % 3700;
+    const sweep = ph < 2200 ? 0 : (ph - 2200) / 1500;
+    return { opacity: sweep > 0.01 && sweep < 0.99 ? 1 : 0, transform: [{ translateX: -w * 0.4 + sweep * w * 1.6 }, { skewX: '-20deg' }] };
+  });
   if (!src) return null;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={(e) => setW(e.nativeEvent.layout.width)} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

@@ -10,7 +10,8 @@ import { AvatarWithFrame, BundleBanner, CardFrame, cardFrameOverhang, wrapFrameU
 import { Button, Icon, useWide } from '../components/ui';
 import { Cosmetic, CosmeticType, equipCosmetic, invalidateFlair, loadMyCosmetics, loadRewardProfile, Rarity, RewardProfile } from '../data/rewards';
 import { supabase } from '../lib/supabase';
-import { fxPaused, pauseWhileScrolling } from '../components/fx/pause';
+import { useSharedValue } from 'react-native-reanimated';
+import { FxPauseScope, fxPaused, pauseWhileScrolling } from '../components/fx/pause';
 import { NAMECARD_IMAGES } from '../components/fx/namecardImages';
 import { useMe, useStore } from '../data/store';
 import { haptic } from '../theme/haptics';
@@ -191,6 +192,42 @@ export default function Customize() {
       : Math.max(2, Math.min(6, Math.floor((listW + gap) / (wide ? 220 : 160))));
   const tileW = Math.floor((listW - gap * (cols - 1)) / cols);
 
+  // Off-screen art stops animating: the banner once it scrolls out of view, and on phones the preview card too (on
+  // wide screens it stays pinned beside the list, so it keeps moving).
+  const contentRef = useRef<React.ComponentRef<typeof View>>(null);
+  const previewRef = useRef<React.ComponentRef<typeof View>>(null);
+  const bannerRef = useRef<React.ComponentRef<typeof View>>(null);
+  const spans = useRef<Record<string, [number, number]>>({});
+  const previewOff = useSharedValue(false);
+  const bannerOff = useSharedValue(false);
+  const viewH = useRef(800);
+  const lastY = useRef(0);
+  const applyVisibility = (y: number) => {
+    const out = (k: string) => {
+      const sp = spans.current[k];
+      return !!sp && (sp[1] < y || sp[0] > y + viewH.current);
+    };
+    const p = !wide && out('preview');
+    const b = out('banner');
+    if (previewOff.get() !== p) previewOff.set(p);
+    if (bannerOff.get() !== b) bannerOff.set(b);
+  };
+  const track = (key: string, ref: React.RefObject<React.ComponentRef<typeof View> | null>) => {
+    const node = ref.current;
+    const root = contentRef.current;
+    if (!node || !root) return;
+    node.measureLayout(root, (_x: number, y: number, _w: number, h: number) => {
+      spans.current[key] = [y, y + h];
+      applyVisibility(lastY.current);
+    });
+  };
+  const onScroll = (e: { nativeEvent: { contentOffset: { y: number }; layoutMeasurement: { height: number } } }) => {
+    pauseWhileScrolling.onScroll();
+    lastY.current = e.nativeEvent.contentOffset.y;
+    viewH.current = e.nativeEvent.layoutMeasurement.height;
+    applyVisibility(lastY.current);
+  };
+
   const preview = (
     <Preview
       me={me}
@@ -252,17 +289,20 @@ export default function Customize() {
   const onTry = useCallback((x: Cosmetic) => tryRef.current(x.type, x), []);
   // Mount tiles a few per frame: each illustrated tile is a large vector drawing, and building a whole tab of them in
   // one frame froze the screen on tab switches.
-  const [reveal, setReveal] = useState({ tab, n: 6 });
-  const revealN = reveal.tab === tab ? reveal.n : 6;
+  // Bundle cards count first, then the rest, so a tab with a big bundle also opens instantly.
+  const bundleCount = shownBundles.reduce((n, [, xs]) => n + xs.length, 0);
+  const [reveal, setReveal] = useState({ tab, n: 3 });
+  const revealN = reveal.tab === tab ? reveal.n : 3;
   useEffect(() => {
-    if (revealN >= rest.length) return;
-    const id = requestAnimationFrame(() => setReveal({ tab, n: revealN + 4 }));
+    if (revealN >= bundleCount + rest.length) return;
+    const id = requestAnimationFrame(() => setReveal({ tab, n: revealN + 3 }));
     return () => cancelAnimationFrame(id);
-  }, [tab, revealN, rest.length]);
+  }, [tab, revealN, rest.length, bundleCount]);
   const tile = (x: Cosmetic) => <Tile key={x.id} item={x} width={tileW} trying={focus?.item?.id === x.id} onTry={onTry} me={me} />;
 
   const body = (
-    <ScrollView ref={scrollRef} {...pauseWhileScrolling} style={{ backgroundColor: D.bg }} contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: 80 }} showsVerticalScrollIndicator={!wide}>
+    <ScrollView ref={scrollRef} {...pauseWhileScrolling} onScroll={onScroll} style={{ backgroundColor: D.bg }} contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: 80 }} showsVerticalScrollIndicator={!wide}>
+      <View ref={contentRef} collapsable={false}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8 }}>
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={{ width: 44, height: 44, justifyContent: 'center' }} accessibilityLabel="Back">
           <Icon as={ChevronLeft} size={24} color={D.tx} />
@@ -288,7 +328,9 @@ export default function Customize() {
       ) : (
         <View style={wide ? { flexDirection: 'row', gap: 28, alignItems: 'flex-start', marginTop: 18 } : { marginTop: 18 }}>
           <View style={wide ? ({ width: 340, position: Platform.OS === 'web' ? 'sticky' : 'relative', top: 12, zIndex: 2 } as unknown as ViewStyle) : undefined}>
-            {preview}
+            <View ref={previewRef} collapsable={false} onLayout={() => track('preview', previewRef)}>
+              <FxPauseScope paused={previewOff}>{preview}</FxPauseScope>
+            </View>
             {focusBar ?? <Text style={[type.caption, { color: D.sub, marginTop: 12 }]}>Tap anything to see it on your profile, even locked items.</Text>}
           </View>
 
@@ -347,8 +389,8 @@ export default function Customize() {
               const bW = Math.floor((listW - inner * 2 - 2 - gap * (cols - 1)) / cols);
               return (
                 <View key={name} style={{ marginBottom: 30, padding: inner, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(167,139,250,0.45)', backgroundColor: 'rgba(124,92,255,0.10)' }}>
-                  <View style={{ width: listW - inner * 2 - 2, height: keyArt ? (wide ? 280 : 190) : wide ? 168 : 140, borderRadius: 20, overflow: 'hidden', marginBottom: 14, borderWidth: 1, borderColor: D.bd2, backgroundColor: '#0B0B14', justifyContent: 'flex-end' }}>
-                    {keyArt ? <BundleBanner img={keyArt} live /> : <PlateFill art={hero.art} live />}
+                  <View ref={bannerRef} collapsable={false} onLayout={() => track('banner', bannerRef)} style={{ width: listW - inner * 2 - 2, height: keyArt ? (wide ? 280 : 190) : wide ? 168 : 140, borderRadius: 20, overflow: 'hidden', marginBottom: 14, borderWidth: 1, borderColor: D.bd2, backgroundColor: '#0B0B14', justifyContent: 'flex-end' }}>
+                    <FxPauseScope paused={bannerOff}>{keyArt ? <BundleBanner img={keyArt} live /> : <PlateFill art={hero.art} live />}</FxPauseScope>
                     <View style={{ padding: 18, maxWidth: 420 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                         <View style={{ paddingHorizontal: 8, height: 20, borderRadius: 10, backgroundColor: D.ac, justifyContent: 'center' }}>
@@ -362,7 +404,7 @@ export default function Customize() {
                     </View>
                   </View>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
-                    {xs.map((x) => <Tile key={x.id} item={x} width={bW} trying={focus?.item?.id === x.id} onTry={onTry} me={me} />)}
+                    {xs.slice(0, revealN).map((x) => <Tile key={x.id} item={x} width={bW} trying={focus?.item?.id === x.id} onTry={onTry} me={me} />)}
                   </View>
                 </View>
               );
@@ -374,7 +416,7 @@ export default function Customize() {
                 <View style={{ flex: 1, height: 1, backgroundColor: D.bd2 }} />
               </View>
             ) : null}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>{rest.slice(0, revealN).map(tile)}</View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>{rest.slice(0, Math.max(0, revealN - bundleCount)).map(tile)}</View>
 
             {classic.length ? (
               <View style={{ marginTop: 22 }}>
@@ -388,6 +430,7 @@ export default function Customize() {
           </View>
         </View>
       )}
+      </View>
     </ScrollView>
   );
 
