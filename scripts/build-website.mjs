@@ -18,7 +18,10 @@ const SITE = 'https://shipyardapp.vercel.app';
 const V = '67';
 const ANDROID_MIN = '7.0'; // React Native minSdk 24
 // From `apksigner verify --print-certs` on both builds (same certificate). Update when the signing key changes.
-const CERT_SHA256 = 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c';
+// 1.3.0+: Shipyard release key (APK Signature Scheme v3, Android 9+), rotated from the 1.0–1.2 key so existing
+// installs update in place. Android 8 and older still verify with the previous key (PREV_CERT_SHA256).
+const CERT_SHA256 = '0331fc65c83ffdc4dd960ce0e86020a7aad67edf5f9c72e900a2e6a5de5004a8';
+const PREV_CERT_SHA256 = 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c';
 
 const apkPath = (f) => path.join(root, 'downloads', f);
 const sizeMB = (f) => (fs.existsSync(apkPath(f)) ? Math.round(fs.statSync(apkPath(f)).size / 1e6) : null);
@@ -417,6 +420,7 @@ const download = head('Download Shipyard for Android', 'Download the free Shipya
             <tr><th>64-bit SHA-256</th><td><code>${B64.sha}</code></td></tr>
             <tr><th>32-bit SHA-256</th><td><code>${B32.sha}</code></td></tr>
             <tr><th>Signing certificate SHA-256</th><td><code>${CERT_SHA256}</code></td></tr>
+            <tr><th>Previous certificate (Android 8 and older)</th><td><code>${PREV_CERT_SHA256}</code></td></tr>
           </table>
           <h3 class="perm-h">Permissions the app asks for</h3>
           <table class="spec perms">

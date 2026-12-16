@@ -1,8 +1,8 @@
 // Shared facts + Help centre content for the public website (scripts/build-website.mjs).
 export const APP = 'https://shipyard-orcin.vercel.app';
-export const VERSION = '1.2.0';
+export const VERSION = '1.3.0';
 // Shown in the app's "update available" banner (version.json) and on the download page.
-export const WHATS_NEW = 'Java, C++ and C are here: solve 146 DSA questions in them, or try anything in the playground. Plus 600+ practice questions by topic.';
+export const WHATS_NEW = 'Career Playground: pick a role like Forward Deployed Engineer or Data Analyst and get a roadmap, a skill tree and a coach. Certified Skill Check, @mentions that list everyone in the chat, a Study Buddy tab in Chats, and auto-indent in the code editor.';
 export const SUPPORT = 'shipyardcustomersupport@gmail.com';
 export const SOCIALS = [
   { name: 'Instagram', handle: '@shipyard.app', url: 'https://www.instagram.com/shipyard.app' },
