@@ -123,6 +123,20 @@ export default function Learn() {
           </Text>
         </Pressable>
 
+        {/* AI Interviewer: mock interviews that talk, listen, set code and score you */}
+        <Pressable
+          onPress={() => router.push('/interview')}
+          accessibilityRole="button"
+          accessibilityLabel="Open the AI Interviewer"
+          style={({ pressed }) => ({ borderRadius: 24, padding: 16, gap: 6, backgroundColor: pressed ? c.s2 : c.s1, borderWidth: 0.5, borderColor: c.bd })}
+        >
+          <MonoLabel color={c.ac}>New · AI Interviewer</MonoLabel>
+          <Text style={[type.headline, { color: c.tx }]}>Practise a real interview</Text>
+          <Text style={[type.callout, { color: c.sub }]}>
+            It asks about your projects, follows up, sets a live coding problem, reviews your code and gives you a scorecard. Speak or type.
+          </Text>
+        </Pressable>
+
         {/* Pending mentor-seat offers (top certified scorer in a Pod; expires after 48h). */}
         {offers.map((o) => (
           <Pressable
