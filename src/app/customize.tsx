@@ -181,8 +181,13 @@ export default function Customize() {
   // Grid geometry: two columns on phones (nameplates are full width), more on wide screens.
   const pad = wide ? 28 : 16;
   const gap = 12;
-  const listW = wide ? Math.min(760, winW - 340 - 28 * 3 - 280) : winW - pad * 2;
-  const cols = tab === 'name_banner' ? 1 : wide && listW > 600 ? 3 : 2;
+  // Measured, so the grid fills whatever the right column really has (big monitors got a narrow strip before).
+  const [measW, setMeasW] = useState(0);
+  const listW = measW || (wide ? Math.max(320, winW - 340 - 28 * 3 - 280) : winW - pad * 2);
+  const cols =
+    tab === 'name_banner'
+      ? listW >= 1050 ? 3 : listW >= 640 ? 2 : 1
+      : Math.max(2, Math.min(6, Math.floor((listW + gap) / (wide ? 220 : 160))));
   const tileW = Math.floor((listW - gap * (cols - 1)) / cols);
 
   const preview = (
@@ -286,7 +291,7 @@ export default function Customize() {
             {focusBar ?? <Text style={[type.caption, { color: D.sub, marginTop: 12 }]}>Tap anything to see it on your profile, even locked items.</Text>}
           </View>
 
-          <View style={{ flex: 1, minWidth: 0, marginTop: wide ? 0 : 24 }}>
+          <View style={{ flex: 1, minWidth: 0, marginTop: wide ? 0 : 24 }} onLayout={(e) => { const w = Math.floor(e.nativeEvent.layout.width); if (Math.abs(w - measW) > 2) setMeasW(w); }}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: wide ? 0 : -pad }}>
               <View style={{ width: wide ? 0 : pad - 8 }} />
               {tabs.map((t) => {
@@ -313,7 +318,10 @@ export default function Customize() {
               })}
               <View style={{ width: wide ? 0 : pad - 8 }} />
             </ScrollView>
-            <Text style={[type.footnote, { color: D.sub, marginTop: 12, marginBottom: 14 }]}>{tabInfo.hint}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, marginBottom: 14 }}>
+              <Text style={[type.footnote, { color: D.sub, flex: 1 }]}>{tabInfo.hint}</Text>
+              <NoneChip selected={!equipped(tab)} trying={focus?.type === tab && !focus.item} onPress={() => tryOn(tab, null)} />
+            </View>
 
             {tab === 'profile_cover' ? (
               <View style={{ marginBottom: 18 }}>
@@ -327,18 +335,11 @@ export default function Customize() {
               </View>
             ) : null}
 
-            {/* "None" first: taking something off is the first choice, not something to scroll past the shop for. */}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap, marginBottom: 18 }}>
-              <NoneTile width={tileW} slot={tab} selected={!equipped(tab)} trying={focus?.type === tab && !focus.item} onPress={() => tryOn(tab, null)} wideRow={tab === 'name_banner'} />
-            </View>
-
             {shownBundles.map(([name, xs]) => {
               // Discord shop style: a big collection hero (art, NEW tag, name, pitch, how many you own), then its items in a grid.
               const hero = xs.find((x) => x.art.hero) ?? xs[0];
               const have = xs.filter((x) => x.owned).length;
               const blurb = xs[0].art.bundleBlurb ?? BUNDLE_BLURB[name];
-              const bCols = tab === 'name_banner' && listW > 600 ? 2 : cols;
-              const bW = Math.floor((listW - gap * (bCols - 1)) / bCols);
               return (
                 <View key={name} style={{ marginBottom: 26 }}>
                   <View style={{ width: listW, height: wide ? 168 : 140, borderRadius: 20, overflow: 'hidden', marginBottom: 14, borderWidth: 1, borderColor: D.bd2, backgroundColor: '#0B0B14', justifyContent: 'flex-end' }}>
@@ -356,7 +357,7 @@ export default function Customize() {
                     </View>
                   </View>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
-                    {xs.map((x) => <Tile key={x.id} item={x} width={bW} trying={focus?.item?.id === x.id} onTry={onTry} me={me} />)}
+                    {xs.map((x) => <Tile key={x.id} item={x} width={tileW} trying={focus?.item?.id === x.id} onTry={onTry} me={me} />)}
                   </View>
                 </View>
               );
@@ -622,24 +623,19 @@ function TileImpl({ item, width, trying, onTry, me }: { item: Cosmetic; width: n
   }
 }
 
-function NoneTile({ width, slot, selected, trying, onPress, wideRow }: { width: number; slot: CosmeticType; selected: boolean; trying: boolean; onPress: () => void; wideRow?: boolean }) {
+/** "None" as a compact chip beside the tab hint: always on top, and no full grid row wasted on an empty tile. */
+function NoneChip({ selected, trying, onPress }: { selected: boolean; trying: boolean; onPress: () => void }) {
   return (
-    <TileFrame
-      width={width}
-      height={wideRow ? 84 : slot === 'card_frame' ? cardTileH(width) : slot === 'avatar_frame' ? Math.min(170, width * 0.9) : slot === 'profile_effect' ? Math.min(190, width * 1.05) : slot === 'profile_cover' ? Math.min(150, width * 0.78) : 92}
-      trying={trying}
-      equipped={selected}
+    <Pressable
       onPress={onPress}
-      label={`No ${tabLabel(slot).toLowerCase()}`}
-      footer={
-        <View>
-          <Text style={[type.footnote, weight(600), { color: D.tx }]}>None</Text>
-          <Text style={[type.caption, { color: D.faint, marginTop: 3 }]}>Keep it clean</Text>
-        </View>
-      }
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      accessibilityLabel="Wear nothing in this slot"
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: D.card, borderWidth: 1, borderColor: selected || trying ? D.ac : D.bd2 }}
     >
-      <View style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: D.faint, borderStyle: 'dashed' }} />
-    </TileFrame>
+      <View style={{ width: 14, height: 14, borderRadius: 7, borderWidth: 1.5, borderColor: selected ? D.ac : D.faint, borderStyle: 'dashed', backgroundColor: selected ? D.ac : 'transparent' }} />
+      <Text style={[type.footnote, weight(600), { color: D.tx }]}>{selected ? 'None · on' : 'Wear none'}</Text>
+    </Pressable>
   );
 }
 
