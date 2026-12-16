@@ -21,6 +21,7 @@ import { checkVideo, fitPhoto, LIMITS } from '../data/social';
 import { Icon, MonoLabel, timeAgo } from './ui';
 import { insertMention, MentionSuggestions, MentionText, useChatMemberIds } from './Mentions';
 import { firstUrl, LinkPreview } from './LinkPreview';
+import { isGiphyUrl } from '../data/gifs';
 
 export const TAGS: { key: MessageTag | 'all'; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -117,7 +118,7 @@ function fmtSecs(ms: number) {
 
 function useMediaUrl(media?: MediaInfo) {
   const { actions } = useStore();
-  const [url, setUrl] = useState<string | null>(media?.once ? null : (media?.uri ?? null));
+  const [url, setUrl] = useState<string | null>(media?.once ? null : isGiphyUrl(media?.gif) ? media.gif : (media?.uri ?? null));
   useEffect(() => {
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;

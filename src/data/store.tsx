@@ -625,7 +625,7 @@ function useStoreValue() {
     /** Cloud send: uploads media first (if any), then inserts. Failures stay in the list as "failed" so they can be retried. */
     const deliver = async (message: Message) => {
       let row = message;
-      if (message.media?.uri && !message.media.path) {
+      if (message.media?.uri && !message.media.path && !message.media.gif) {
         try {
           const path = await cloud.uploadMedia(
             message.conversationId,
@@ -743,7 +743,7 @@ function useStoreValue() {
       sendMessage(conversationId: string, m: NewMessage) {
         const message = build(conversationId, meId, {
           ...m,
-          media: m.media ? { ...m.media, uploading: isCloud() && !m.media.path } : undefined,
+          media: m.media ? { ...m.media, uploading: isCloud() && !m.media.path && !m.media.gif } : undefined,
         });
         update((s0) => {
           const s = bumpReplies(s0, m.parentId, 1);
@@ -764,7 +764,7 @@ function useStoreValue() {
       retryMessage(messageId: string) {
         const msg = stateRef.current?.messages.find((x) => x.id === messageId);
         if (!msg || !isCloud()) return;
-        patchMessage(messageId, { failed: false, media: msg.media ? { ...msg.media, uploading: !msg.media.path, failed: false } : undefined });
+        patchMessage(messageId, { failed: false, media: msg.media ? { ...msg.media, uploading: !msg.media.path && !msg.media.gif, failed: false } : undefined });
         deliver(msg);
       },
       discardMessage(messageId: string) {

@@ -101,6 +101,8 @@ export interface MediaInfo {
   kind: 'image' | 'video' | 'voice' | 'file';
   uri?: string; // local preview / demo
   path?: string; // storage path: <conversation>/<user>/<file>
+  /** A GIPHY GIF (https://media*.giphy.com/...): shown straight from GIPHY, never uploaded. */
+  gif?: string;
   name?: string;
   size?: number;
   width?: number;

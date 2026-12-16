@@ -1,6 +1,6 @@
 // Chat screen for The Pool, Pods, groups, squads and DMs (docs/design/screens/Chat.dc.html).
 import { router, useLocalSearchParams } from 'expo-router';
-import { BarChart3, ChevronLeft, Code2, Ellipsis, FileText, Phone, Trophy, Video } from 'lucide-react-native';
+import { BarChart3, ChevronLeft, Clapperboard, Code2, Ellipsis, FileText, Phone, Trophy, Video } from 'lucide-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { KAV } from '../../components/KAV';
@@ -17,6 +17,8 @@ import * as Clipboard from 'expo-clipboard';
 import { editMessage, hideMessage, loadHiddenMessages, unsendMessage } from '../../data/social';
 import { useStore } from '../../data/store';
 import { useTyping } from '../../lib/typing';
+import { GifPicker } from '../../components/GifPicker';
+import { gifsEnabled } from '../../data/gifs';
 import type { Message, MessageTag } from '../../data/types';
 import { haptic } from '../../theme/haptics';
 import { c, sig, type, weight } from '../../theme/tokens';
@@ -49,7 +51,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [selected, setSelected] = useState<Message | null>(null);
   const [thread, setThread] = useState<Message | null>(null);
-  const [sheet, setSheet] = useState<null | 'menu' | 'more' | 'code' | 'poll' | 'win' | 'info' | 'report' | 'reportGroup'>(null);
+  const [sheet, setSheet] = useState<null | 'menu' | 'more' | 'code' | 'poll' | 'win' | 'info' | 'report' | 'reportGroup' | 'gif'>(null);
   const [online, setOnline] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [openedAt] = useState(() => Date.now());
@@ -464,6 +466,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
         onClose={() => setSheet(null)}
         title="Share"
         options={[
+          ...(gifsEnabled() ? [{ label: 'GIF', icon: Clapperboard, onPress: () => setSheet('gif') }] : []),
           { label: 'Code snippet', icon: Code2, onPress: () => setSheet('code') },
           { label: 'Poll', icon: BarChart3, onPress: () => setSheet('poll') },
           {
@@ -481,6 +484,14 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
           },
           { label: 'Share a win', icon: Trophy, onPress: () => setSheet('win') },
         ]}
+      />
+      <GifPicker
+        visible={sheet === 'gif'}
+        onClose={() => setSheet(null)}
+        onPick={(g) => {
+          setSheet(null);
+          actions.sendMessage(conv.id, { type: 'image', body: '', tag: tagForSend, media: { kind: 'image', gif: g.url, width: g.width, height: g.height, name: 'GIF', mime: 'image/gif' } });
+        }}
       />
       <CodeComposer
         visible={sheet === 'code'}
