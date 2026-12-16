@@ -40,7 +40,7 @@ function starClip(x: number, y: number, r: number, rot = -90, fill = P.gold, sha
 function eye(x: number, y: number, side: 1 | -1): Node {
   const sclera = 'M-10 1C-6 -2.6 6 -3.2 10.4 -0.8C10.6 4 7 8.4 0 8.8C-6 8.4 -10 5.4 -10 1Z';
   return {
-    tf: [{ t: [x, y] }, { s: [side * 0.94, 0.94] }],
+    tf: [{ t: [x, y] }, { s: [side * 1.08, 1.14] }],
     g: [
       cel(sclera, P.coat, 0.7, [
         { d: 'M-12 -6H13V2.6C6 -0.4 -6 0 -12 3.4Z', fill: P.coatShade },
@@ -48,7 +48,7 @@ function eye(x: number, y: number, side: 1 | -1): Node {
         { e: [0.8, 3.8, 4.2, 5], stroke: '#200C50', sw: 0.5, fill: 'none', op: 0.7 },
         { e: [0.8, 7.2, 4.4, 2.6], fill: P.irisGlow, op: 0.5 },
         { e: [0.8, 2.8, 2.3, 3.4], fill: '#150838' },
-        { d: 'M-12 -6H13V3.2C6 0.8 -6 1 -12 4.6Z', fill: '#1E0C48', op: 0.6 },
+        { d: 'M-12 -6H13V2.2C6 0 -6 0.2 -12 3.4Z', fill: '#1E0C48', op: 0.28 },
         { d: 'M-3.6 7.4C-2.2 9.6 3.8 9.6 5.2 7.4', stroke: '#FFE0F7', sw: 0.6, op: 0.85 },
       ]),
       // heavy upper lash line with three defined outer lashes and a wing
@@ -69,7 +69,7 @@ function eye(x: number, y: number, side: 1 | -1): Node {
 /** A confident wink: a smooth downturned lash line with a flick. */
 function wink(x: number, y: number, side: 1 | -1): Node {
   return {
-    tf: [{ t: [x, y] }, { s: [side * 0.94, 0.94] }],
+    tf: [{ t: [x, y] }, { s: [side * 1.08, 1.08] }],
     g: [
       { d: 'M-11 2.6Q0 7.4 11.6 1.4', stroke: INK, sw: 2.4 },
       { d: 'M11.6 1.4L15 -1M8.8 4.2L10.6 7M4.6 5.6L5.4 8.4', stroke: INK, sw: 1 },
@@ -177,7 +177,7 @@ export interface IdolOpts {
 export function idol(o: IdolOpts = {}): Node[] {
   const seed = o.seed ?? 0;
   const pose = o.pose ?? 'bust';
-  const face = 'M-27 -14C-29 -40 -16 -50 0 -50C16 -50 29 -40 27 -14C27 6 24 20 17 33C11 43 5 50 0 51C-5 50 -11 43 -17 33C-24 20 -27 6 -27 -14Z';
+  const face = 'M-27 -14C-29 -40 -16 -50 0 -50C16 -50 29 -40 27 -14C27.4 2 26 13 21 22C15 31 7 38 0 39C-7 38 -15 31 -21 22C-26 13 -27.4 2 -27 -14Z';
   const blinkP = 4.4 + rnd(seed) * 1.2;
   // eyes open mid-cycle at t = 7.3 s, the still frame lists and feeds draw (IlloSvg STILL_T)
   const blinkPh = o.blinkAt !== undefined ? 0.975 - o.blinkAt / blinkP : 0.4 - 7.3 / blinkP;
@@ -223,21 +223,19 @@ export function idol(o: IdolOpts = {}): Node[] {
     cel(face, P.skin, 1.6, [
       { d: BANGS, fill: P.skinShade, tf: [{ t: [1.5, 6] }] },
       { d: BANGS, fill: P.skinDeep, op: 0.35, tf: [{ t: [1, 3] }] },
-      { d: 'M27 -14C27 6 24 20 17 33C11 43 5 50 0 51C8 40 17 26 20 4Z', fill: P.skinShade, op: 0.55 },
-      { d: 'M-6 49C-2 52 2 52 6 49', stroke: P.skinDeep, sw: 0.8, op: 0.6 },
+      { d: 'M27 -14C27.4 2 26 13 21 22C15 31 7 38 0 39C8 32 17 22 21 4Z', fill: P.skinShade, op: 0.45 },
+      { d: 'M-4.6 37.4C-1.6 39.4 1.6 39.4 4.6 37.4', stroke: P.skinDeep, sw: 0.7, op: 0.5 },
     ]),
-    { e: [-17, 17, 5.6, 2.4], fill: P.blush, op: 0.2 },
-    { e: [17, 17, 5.6, 2.4], fill: P.blush, op: 0.2 },
+    { e: [-17, 16, 6, 2.8], fill: P.blush, op: 0.38 },
+    { e: [17, 16, 6, 2.8], fill: P.blush, op: 0.38 },
     ...eyes,
     // slim nose, a closed confident smirk with colour on the lips
-    { d: 'M1.4 20L0.2 26.6L2 27', stroke: P.skinDeep, sw: 0.9 },
-    { d: 'M-4.6 36.6Q-0.6 37.8 3 36.8Q5.4 36 7 34.2', stroke: P.lipDeep, sw: 1.2 },
-    { d: 'M-3.4 37.6Q0 40.6 3.6 37.4Q0 38.6 -3.4 37.6Z', fill: P.lip, op: 0.9 },
-    { e: [0.4, 38.7, 1.7, 0.55], fill: '#FFFFFF', op: 0.95 },
-    { d: 'M7 34.2L7.6 33.4', stroke: P.lipDeep, sw: 0.9 },
+    { d: 'M1 19.6L0.2 22.4L1.6 22.8', stroke: P.skinDeep, sw: 0.8 },
+    { d: 'M-4.2 28.6Q0 32.6 4.2 28.6Q0 30.2 -4.2 28.6Z', fill: P.lip, stroke: P.lipDeep, sw: 0.9 },
+    { e: [0, 30.4, 1.4, 0.45], fill: '#FFFFFF', op: 0.8 },
     // slender brows, arched, showing through the bangs
-    { d: 'M-25 -8Q-17 -12.4 -8 -10', stroke: INK, sw: 1.2, op: 0.85 },
-    { d: 'M25 -9Q17 -13 8 -10.6', stroke: INK, sw: 1.2, op: 0.85 },
+    { d: 'M-24 -9.4Q-17 -13 -9 -11.4', stroke: P.hairEnd, sw: 0.9, op: 0.7 },
+    { d: 'M24 -9.8Q17 -13.4 9 -11.8', stroke: P.hairEnd, sw: 0.9, op: 0.7 },
   ];
 
   const hairFront: Node[] = [
@@ -274,9 +272,9 @@ export function idol(o: IdolOpts = {}): Node[] {
       { d: 'M-60 20C-30 36 30 36 60 20V160H-60Z', fill: P.hairDeep, op: 0.6 },
       { d: 'M-44 -10C-50 30 -54 70 -52 110M44 -10C50 30 54 70 52 110', stroke: P.hairTop, sw: 1.4, op: 0.5 },
     ] }] },
-    { tf: [{ t: [0, -6] }], g: torso },
+    { tf: [{ t: [0, -15] }], g: torso },
     { a: [{ k: 'bob', a: 1, p: 4.4, ph: seed }, { k: 'sway', a: 1.6, p: 5.2, o: [0, 40], ph: seed + 0.3 }], g: [...head, ...hairFront] },
-    { tf: [{ t: [0, -6] }], g: arm },
+    { tf: [{ t: [0, -15] }], g: arm },
   ];
 }
 
