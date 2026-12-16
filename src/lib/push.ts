@@ -10,10 +10,30 @@ import { supabase } from './supabase';
 
 const enabled = Platform.OS === 'android';
 
+/** The screen on top right now (e.g. "/chat/pool"), kept by the root layout. */
+let activePath = '';
+const hrefOf = (n: Notifications.Notification) => {
+  const h = n.request.content.data?.href;
+  return typeof h === 'string' ? h : '';
+};
+
 if (enabled) {
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+    // Like WhatsApp: no banner or sound for the chat you're already reading.
+    handleNotification: async (n) => {
+      const here = !!activePath && hrefOf(n) === activePath && AppState.currentState === 'active';
+      return { shouldShowBanner: !here, shouldShowList: !here, shouldPlaySound: !here, shouldSetBadge: false };
+    },
   });
+}
+
+/** Called on every navigation: remembers the open screen and clears its notifications from the tray. */
+export function setActivePath(path: string) {
+  activePath = path;
+  if (!enabled || !path.startsWith('/chat/')) return;
+  Notifications.getPresentedNotificationsAsync()
+    .then((list) => Promise.all(list.filter((n) => hrefOf(n) === path).map((n) => Notifications.dismissNotificationAsync(n.request.identifier))))
+    .catch(() => undefined);
 }
 
 async function register(): Promise<string | null> {

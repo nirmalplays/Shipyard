@@ -1,7 +1,7 @@
 // @mentions: highlighted, tappable @usernames in text, and the "who do you mean?" list shown while typing "@...".
 // The server (migration 0091) turns mentions into notifications; this file is only display + input help.
 import { router } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View, type StyleProp, type TextStyle } from 'react-native';
 import { useStore } from '../data/store';
 import { supabase } from '../lib/supabase';
@@ -60,16 +60,18 @@ export function MentionText({
     if (last < text.length) out.push(text.slice(last));
     return out;
   }, [text]);
-  if (!parts) return <Text style={style} numberOfLines={numberOfLines}>{text}</Text>;
+  // "simple" line breaking: Android's default (highQuality) can measure a line narrower than it renders with custom
+  // fonts on some phones, so the last word wrapped onto a hidden second line ("Yeah boss" showed as "Yeah").
+  if (!parts) return <Text style={style} numberOfLines={numberOfLines} textBreakStrategy="simple">{text}</Text>;
   return (
-    <Text style={style} numberOfLines={numberOfLines}>
+    <Text style={style} numberOfLines={numberOfLines} textBreakStrategy="simple">
       {parts.map((p, i) =>
         typeof p === 'string' ? (
           p
         ) : (
           <Text
             key={i}
-            onPress={() => (p.kind === '@' ? openMention(p.word) : openTag(p.word))}
+            onPress={() => (p.kind === '#' ? openTag(p.word) : /^(all|everyone)$/i.test(p.word) ? undefined : openMention(p.word))}
             accessibilityRole="link"
             accessibilityLabel={p.kind === '@' ? `Open @${p.word}'s profile` : `See posts tagged #${p.word}`}
             style={{ color: mentionColor, ...weight(600) }}
@@ -121,6 +123,31 @@ export function useChatMemberIds(conversationId: string | undefined, known: stri
   return fetched && fetched.length > known.length ? fetched : known;
 }
 
+export type AllMention = { mode: 'leaders' | 'everyone'; canUse: boolean; canEdit: boolean };
+
+/**
+ * The chat's @all setting (WhatsApp-group style): may I use @all here, and may I change who can? Leaders (captains,
+ * mentors, submentors, Pool moderators, admins) can switch it between "leaders only" and "everyone".
+ */
+export function useAllMention(conversationId: string | undefined) {
+  const [info, setInfo] = useState<AllMention | null>(null);
+  const load = useCallback(() => {
+    if (!conversationId) return;
+    supabase.rpc('chat_all_mention', { p_conv: conversationId }).then(({ data }) => {
+      const d = data as { mode?: string; can_use?: boolean; can_edit?: boolean } | null;
+      if (d) setInfo({ mode: d.mode === 'everyone' ? 'everyone' : 'leaders', canUse: !!d.can_use, canEdit: !!d.can_edit });
+    });
+  }, [conversationId]);
+  useEffect(load, [load]);
+  const set = async (mode: AllMention['mode']) => {
+    if (!conversationId) return;
+    const { error } = await supabase.rpc('set_all_mention', { p_conv: conversationId, p_mode: mode });
+    if (error) throw error;
+    load();
+  };
+  return { info, set };
+}
+
 /** Relevance of a person for the typed query: lower is better, -1 = no match. */
 function score(u: User, q: string): number {
   if (!q) return 0;
@@ -144,11 +171,14 @@ export function MentionSuggestions({
   cursor,
   members,
   onPick,
+  allowAll,
 }: {
   text: string;
   cursor: number;
   members?: string[];
   onPick: (username: string) => void;
+  /** Offer "@all" (notify everyone in the chat) at the top. */
+  allowAll?: boolean;
 }) {
   const { state } = useStore();
   const active = activeMention(text, cursor);
@@ -169,6 +199,29 @@ export function MentionSuggestions({
       .map((x) => x.u);
   }, [q, state.users, state.meId, state.blocked, members]);
   if (q === null) return null;
+  const showAll = !!allowAll && ('all'.startsWith(q) || 'everyone'.startsWith(q));
+  const allRow = showAll ? (
+    <Pressable
+      onPress={() => {
+        haptic('tick');
+        onPick('all');
+      }}
+      accessibilityRole="button"
+      accessibilityLabel="Mention everyone in this chat"
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: pressed ? c.s2 : 'transparent' })}
+    >
+      <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: c.ac, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={[type.callout, weight(600), { color: '#FFFFFF' }]}>@</Text>
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={[type.callout, weight(600), { color: c.tx }]}>@all</Text>
+        <Text style={[type.caption, { color: c.sub }]} numberOfLines={1}>Notify everyone in this chat</Text>
+      </View>
+    </Pressable>
+  ) : null;
+  if (!people.length && allRow) {
+    return <View style={{ borderRadius: 16, backgroundColor: c.s1, borderWidth: 1, borderColor: c.bd, marginBottom: 8, overflow: 'hidden' }}>{allRow}</View>;
+  }
   if (!people.length) {
     return members && members.length > 1 ? (
       <View style={{ borderRadius: 16, backgroundColor: c.s1, borderWidth: 1, borderColor: c.bd, marginBottom: 8, padding: 12 }}>
@@ -182,6 +235,7 @@ export function MentionSuggestions({
         <Text style={[type.caption, { color: c.sub, paddingHorizontal: 12, paddingTop: 8 }]}>{q ? 'Best matches' : `Participants · ${people.length}`}</Text>
       ) : null}
       <ScrollView keyboardShouldPersistTaps="always" nestedScrollEnabled style={{ maxHeight: 260 }}>
+        {allRow}
         {people.map((u) => (
           <Pressable
             key={u.id}

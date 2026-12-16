@@ -19,7 +19,7 @@ import { MediaViewer, openFile } from './MediaViewer';
 import { SwipeToReply } from './SwipeToReply';
 import { checkVideo, fitPhoto, LIMITS } from '../data/social';
 import { Icon, MonoLabel, timeAgo } from './ui';
-import { insertMention, MentionSuggestions, MentionText, useChatMemberIds } from './Mentions';
+import { insertMention, MentionSuggestions, MentionText, useAllMention, useChatMemberIds } from './Mentions';
 import { firstUrl, LinkPreview } from './LinkPreview';
 import { isGiphyUrl } from '../data/gifs';
 
@@ -566,6 +566,7 @@ export function Composer({
   // Typing "@" lists this chat's participants (WhatsApp-style); fetched from the server if the local copy is partial.
   const knownIds = React.useMemo(() => state.conversations.find((cv) => cv.id === conversationId)?.memberIds ?? [], [state.conversations, conversationId]);
   const memberIds = useChatMemberIds(conversationId, knownIds);
+  const allMention = useAllMention(conversationId).info;
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [recording, setRecording] = useState(false);
   const canRecord = Platform.OS !== 'web';
@@ -664,6 +665,7 @@ export function Composer({
         text={text}
         cursor={cursor}
         members={memberIds}
+        allowAll={!!allMention?.canUse}
         onPick={(username) => {
           const next = insertMention(text, cursor, username);
           setText(next.text);

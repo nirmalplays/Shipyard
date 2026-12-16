@@ -169,6 +169,9 @@ function useStoreValue() {
   const [error, setError] = useState<string | null>(null);
   /** Signed in from a password-reset link: ask for a new password. */
   const [recovery, setRecovery] = useState(false);
+  // True while the code-based reset runs: its verifyOtp fires PASSWORD_RECOVERY, but that flow already sets the new
+  // password itself, so the "Choose a new password" sheet must not open a second time.
+  const resettingByCode = useRef(false);
   const modeRef = useRef<Mode>('loading');
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const channel = useRef<RealtimeChannel | null>(null);
@@ -417,7 +420,7 @@ function useStoreValue() {
         }, 0);
       }
       if (event === 'MFA_CHALLENGE_VERIFIED' && session && modeRef.current === 'mfa') startCloud(session.user.id);
-      if (event === 'PASSWORD_RECOVERY') setRecovery(true);
+      if (event === 'PASSWORD_RECOVERY' && !resettingByCode.current) setRecovery(true);
       if (event === 'SIGNED_OUT' && (modeRef.current === 'cloud' || modeRef.current === 'mfa')) {
         channel.current?.unsubscribe();
         clearInterval(heartbeatTimer.current);
@@ -543,11 +546,17 @@ function useStoreValue() {
       /** Forgot password, step 2: the code signs the member in, then the new password is saved. */
       async resetPassword(email: string, code: string, password: string) {
         setError(null);
-        const { error: e } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'recovery' });
-        if (e) throw e;
-        await AsyncStorage.setItem(MODE_KEY, 'cloud');
-        const { error: u } = await supabase.auth.updateUser({ password });
-        if (u) throw u;
+        resettingByCode.current = true;
+        try {
+          const { error: e } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'recovery' });
+          if (e) throw e;
+          await AsyncStorage.setItem(MODE_KEY, 'cloud');
+          const { error: u } = await supabase.auth.updateUser({ password });
+          if (u) throw u;
+          setRecovery(false);
+        } finally {
+          resettingByCode.current = false;
+        }
       },
       /** Signed in: change the password. */
       async changePassword(password: string) {

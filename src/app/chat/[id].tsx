@@ -6,6 +6,7 @@ import { FlatList, Platform, Pressable, ScrollView, Text, TextInput, View } from
 import { KAV } from '../../components/KAV';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Composer, dayLabel, MessageItem, pickFile, REACTIONS, TAGS } from '../../components/chat';
+import { useAllMention } from '../../components/Mentions';
 import { RightRail } from '../../components/RightRail';
 import { ReportSheet } from '../../components/ReportSheet';
 import { Sheet } from '../../components/Sheet';
@@ -138,6 +139,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
     };
   }, [actions, conv]);
 
+  const allMention = useAllMention(conv?.id);
   if (!conv) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
@@ -531,6 +533,39 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
             <Text style={[type.footnote, { color: c.sub }]}>
               {conv.streak}-day streak · best {conv.bestStreak}
             </Text>
+          ) : null}
+          {conv.kind !== 'dm' && allMention.info ? (
+            <View style={{ gap: 8, paddingVertical: 6 }}>
+              <MonoLabel>Who can use @all</MonoLabel>
+              {allMention.info.canEdit ? (
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {(['leaders', 'everyone'] as const).map((m) => {
+                    const on = allMention.info?.mode === m;
+                    return (
+                      <Pressable
+                        key={m}
+                        onPress={() => {
+                          haptic('tick');
+                          allMention.set(m).catch((e) => flash(e instanceof Error ? e.message : String(e)));
+                        }}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: on }}
+                        style={{ flex: 1, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.tx : c.s1, borderWidth: 1, borderColor: on ? c.tx : c.bd }}
+                      >
+                        <Text style={[type.footnote, weight(600), { color: on ? c.bg : c.tx }]}>{m === 'leaders' ? (isPool ? 'Moderators only' : 'Leaders only') : 'Everyone'}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+              <Text style={[type.caption, { color: c.sub }]}>
+                {allMention.info.mode === 'everyone'
+                  ? 'Any member can type @all to notify the whole chat.'
+                  : isPool
+                    ? 'Only Pool moderators can type @all to notify everyone.'
+                    : 'Only captains, mentors and submentors can type @all to notify everyone.'}
+              </Text>
+            </View>
           ) : null}
           {!isPool ? (
             <>

@@ -2,7 +2,10 @@
 // Called only by the database (pg_net triggers on notifications and messages) with the shared x-push-secret header.
 //
 // POST { kind: 'notification', id }  -> the notification's owner
-// POST { kind: 'message', id }       -> every other member of the chat (skips muted members and very large groups)
+// POST { kind: 'message', id }       -> every other member of the chat (skips muted members and very large groups).
+//   WhatsApp-style: one notification per chat (same Android tag, so it replaces itself) that sums up what that
+//   person hasn't read yet: "The Pool · 4 new messages" with the last few lines. Someone who has already read up to
+//   this message (they had the chat open) gets nothing.
 //
 // Secrets: PUSH_SECRET (shared with Vault 'push_secret'), FCM_SERVICE_ACCOUNT (the Firebase service-account JSON).
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -90,7 +93,7 @@ async function sendTo(userIds: string[], p: Push) {
         body: JSON.stringify({
           message: {
             token,
-            notification: { title: p.title.slice(0, 80), body: p.body.slice(0, 180) },
+            notification: { title: p.title.slice(0, 80), body: p.body.slice(0, 600) },
             data: { href: p.href ?? '/notifications' },
             android: { priority: 'HIGH', notification: { channel_id: 'default', tag: p.tag, sound: 'default' } },
           },
@@ -152,20 +155,49 @@ Deno.serve(async (req) => {
       const { data: conv } = await db.from('conversations').select('id, kind, title').eq('id', m.conversation_id).maybeSingle();
       if (!conv) return Response.json({ sent: 0 });
       const now = new Date().toISOString();
-      const { data: members } = await db.from('conversation_members').select('user_id, muted_until').eq('conversation_id', m.conversation_id);
-      const all = members ?? [];
+      const { data: members } = await db.from('conversation_members').select('user_id, muted_until, last_read_at').eq('conversation_id', m.conversation_id);
+      const all = (members ?? []) as { user_id: string; muted_until: string | null; last_read_at: string | null }[];
       if (conv.kind !== 'dm' && all.length > MAX_GROUP_PUSH) return Response.json({ sent: 0, skipped: 'large group' });
-      const to = all
-        .filter((x: { user_id: string; muted_until: string | null }) => x.user_id !== m.sender_id && !(x.muted_until && x.muted_until > now))
-        .map((x: { user_id: string }) => x.user_id);
-      const who = await nameOf(m.sender_id);
-      const preview = messagePreview(m);
-      const sent = await sendTo(to, {
-        title: conv.kind === 'dm' ? who : conv.title || 'Group chat',
-        body: conv.kind === 'dm' ? preview : `${who}: ${preview}`,
-        href: `/chat/${m.conversation_id}`,
-        tag: `c-${m.conversation_id}`,
-      });
+      const to = all.filter((x) => x.user_id !== m.sender_id && !(x.muted_until && x.muted_until > now));
+      if (!to.length) return Response.json({ sent: 0 });
+
+      // Recent chat lines (last day, newest 40) to build each person's unread summary from.
+      const { data: cur } = await db.from('messages').select('created_at').eq('id', m.id).maybeSingle();
+      const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+      const { data: recent } = await db
+        .from('messages')
+        .select('id, sender_id, type, body, media, created_at')
+        .eq('conversation_id', m.conversation_id)
+        .is('deleted_at', null)
+        .is('parent_id', null)
+        .gte('created_at', since)
+        .not('sender_id', 'in', '("bot","system")')
+        .not('type', 'in', '("system","welcome")')
+        .order('created_at', { ascending: false })
+        .limit(40);
+      const lines = ((recent ?? []) as { id: string; sender_id: string; type: string; body: string; media: { kind?: string; once?: boolean } | null; created_at: string }[]).reverse();
+      const names = new Map<string, string>();
+      for (const id of new Set(lines.map((l) => l.sender_id))) names.set(id, await nameOf(id));
+      const at = (cur?.created_at as string) ?? now;
+      const title = conv.kind === 'dm' ? names.get(m.sender_id) ?? (await nameOf(m.sender_id)) : conv.title || 'Group chat';
+
+      let sent = 0;
+      await Promise.all(
+        to.map(async (r) => {
+          const read = r.last_read_at ?? '1970-01-01';
+          if (read >= at) return; // already read it (chat open)
+          const unread = lines.filter((l) => l.created_at > read && l.sender_id !== r.user_id);
+          if (!unread.length) unread.push({ ...m, created_at: at } as never);
+          const shown = unread.slice(-5).map((l) => (conv.kind === 'dm' ? messagePreview(l) : `${names.get(l.sender_id) ?? 'Someone'}: ${messagePreview(l)}`));
+          const n = unread.length;
+          sent += await sendTo([r.user_id], {
+            title: n > 1 ? `${title} · ${n >= 40 ? '40+' : n} new messages` : title,
+            body: shown.join('\n'),
+            href: `/chat/${m.conversation_id}`,
+            tag: `c-${m.conversation_id}`,
+          });
+        }),
+      );
       return Response.json({ sent, error: lastError || undefined });
     }
     return Response.json({ error: 'unknown kind' }, { status: 400 });

@@ -73,14 +73,18 @@ export default function Inbox() {
     return undefined;
   };
   const pool = state.conversations.find((cv) => cv.kind === 'pool');
+  /** Unread messages in a chat (WhatsApp-style count): others' top-level messages after you last read it. */
+  const unreadCount = (cv: { id: string; lastReadAt: number }) =>
+    state.messages.filter((x) => x.conversationId === cv.id && x.createdAt > cv.lastReadAt && x.senderId !== me.id && x.senderId !== 'bot' && x.senderId !== 'system' && !x.parentId && !state.blocked.includes(x.senderId)).length;
+  const poolUnread = pool && pool.memberIds.includes(me.id) ? unreadCount(pool) : 0;
 
   const all = mine
     .filter((cv) => cv.accepted !== false)
     .map((cv) => {
       const other = cv.kind === 'dm' ? state.users[cv.memberIds.find((x) => x !== me.id) ?? ''] : undefined;
       const m = last(cv.id);
-      const unread = state.messages.some((x) => x.conversationId === cv.id && x.createdAt > cv.lastReadAt && x.senderId !== me.id && x.senderId !== 'bot' && !x.parentId);
-      return { cv, other, m, unread, title: other?.username ?? cv.title, at: m?.createdAt ?? 0 };
+      const count = unreadCount(cv);
+      return { cv, other, m, unread: count > 0, count, title: other?.username ?? cv.title, at: m?.createdAt ?? 0 };
     })
     .sort((a, b) => b.at - a.at);
   const unreadBy = (t: Tab) => all.filter((r) => r.unread && tabOf(r.cv) === t).length;
@@ -197,11 +201,16 @@ export default function Inbox() {
             {/* Active now: The Pool first, then people. */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 10, gap: 4 }}>
               {pool ? (
-                <PressableScale onPress={() => { haptic('tap'); open('pool'); }} accessibilityRole="link" accessibilityLabel="Open The Pool, everyone in one chat" style={{ width: 76, alignItems: 'center', gap: 6 }}>
+                <PressableScale onPress={() => { haptic('tap'); open('pool'); }} accessibilityRole="link" accessibilityLabel={`Open The Pool, everyone in one chat${poolUnread ? `, ${poolUnread} unread` : ''}`} style={{ width: 76, alignItems: 'center', gap: 6 }}>
                   <View style={{ width: 66, height: 66, borderRadius: 33, padding: 3, backgroundColor: sig.violet }}>
                     <View style={{ flex: 1, borderRadius: 30, borderWidth: 2.5, borderColor: c.bg, backgroundColor: '#3B82F6', alignItems: 'center', justifyContent: 'center' }}>
                       <Icon as={Sparkles} size={24} color="#FFFFFF" />
                     </View>
+                    {poolUnread ? (
+                      <View style={{ position: 'absolute', top: -2, right: -4, minWidth: 22, height: 22, paddingHorizontal: 5, borderRadius: 11, backgroundColor: c.badge, borderWidth: 2, borderColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>
+                        <Text style={[type.badge, { color: '#FFFFFF', fontSize: 11, lineHeight: 13 }]}>{poolUnread > 99 ? '99+' : poolUnread}</Text>
+                      </View>
+                    ) : null}
                     <View style={{ position: 'absolute', bottom: -4, alignSelf: 'center', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, backgroundColor: sig.live, borderWidth: 2, borderColor: c.bg }}>
                       <Text style={{ fontFamily: mono, fontSize: 9, letterSpacing: 0.8, color: '#FFFFFF' }}>{online ? `${online} LIVE` : 'LIVE'}</Text>
                     </View>
@@ -362,7 +371,7 @@ export default function Inbox() {
                 </View>
               ) : (
                 <View>
-                  {rows.map(({ cv, other, m, unread, title }) => {
+                  {rows.map(({ cv, other, m, unread, count, title }) => {
                     const tag = KIND_TAG[cv.kind];
                     const on = !!other?.lastSeenAt && now - other.lastSeenAt < ACTIVE_MS;
                     return (
@@ -389,7 +398,11 @@ export default function Inbox() {
                             {m ? ` · ${timeAgo(m.createdAt)}` : ''}
                           </Text>
                         </View>
-                        {unread ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.ac }} /> : null}
+                        {unread ? (
+                          <View style={{ minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, backgroundColor: c.ac, alignItems: 'center', justifyContent: 'center' }}>
+                            <Text style={[type.badge, { color: '#FFFFFF', fontSize: 11, lineHeight: 13 }]}>{count > 99 ? '99+' : count}</Text>
+                          </View>
+                        ) : null}
                       </Pressable>
                     );
                   })}

@@ -6,3 +6,5 @@ export async function unregisterPush() {}
 export function usePushPermission(_userId: string | null | undefined) {
   return { off: false, turnOn: async () => {} };
 }
+
+export function setActivePath(_path: string) {}
