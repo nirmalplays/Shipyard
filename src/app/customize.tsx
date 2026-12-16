@@ -346,7 +346,7 @@ export default function Customize() {
               return (
                 <View key={name} style={{ marginBottom: 30, padding: inner, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(167,139,250,0.45)', backgroundColor: 'rgba(124,92,255,0.10)' }}>
                   <View style={{ width: listW - inner * 2 - 2, height: wide ? 168 : 140, borderRadius: 20, overflow: 'hidden', marginBottom: 14, borderWidth: 1, borderColor: D.bd2, backgroundColor: '#0B0B14', justifyContent: 'flex-end' }}>
-                    <PlateFill art={hero.art} live={false} />
+                    <PlateFill art={hero.art} live />
                     <View style={{ padding: 18, maxWidth: 420 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                         <View style={{ paddingHorizontal: 8, height: 20, borderRadius: 10, backgroundColor: D.ac, justifyContent: 'center' }}>
@@ -401,8 +401,8 @@ const tabLabel = (t: CosmeticType) => TABS.find((x) => x.type === t)?.label ?? '
 type Me = { id: string; name: string; username: string };
 
 /**
- * Your live profile card (Discord-popout style) plus how your row looks in a member list. Only the slot you're browsing
- * animates (each live layer is a GPU canvas; five at once made the page lag on phones); the rest show still frames.
+ * Your live profile card (Discord-popout style) plus how your row looks in a member list. Everything you wear animates,
+ * whichever tab is open (the clock pauses while scrolling, which is what fixed the old lag).
  */
 const Preview = React.memo(PreviewImpl);
 function PreviewImpl({
@@ -439,14 +439,14 @@ function PreviewImpl({
     <View>
       <View style={{ marginTop: card?.art.illo && w ? cardFrameOverhang(w) : 0 }}>
       <View onLayout={(e) => { setW(e.nativeEvent.layout.width); setH(e.nativeEvent.layout.height); }} style={{ borderRadius: 24, overflow: 'hidden', backgroundColor: D.card, borderWidth: 1, borderColor: D.bd }}>
-        <ProfileCover art={cover?.art} height={128} bannerColor={bannerColor} live={slot === 'profile_cover'} />
+        <ProfileCover art={cover?.art} height={128} bannerColor={bannerColor} live />
         <View style={{ paddingHorizontal: 16, paddingBottom: 18 }}>
           <View style={{ marginTop: -(AV / 2 + 10), alignSelf: 'flex-start', borderRadius: 999, backgroundColor: D.card, padding: 5 }}>
-            <AvatarWithFrame userId={me.id} name={me.name} size={AV} frame={frame?.art ?? null} live={slot === 'avatar_frame'} />
+            <AvatarWithFrame userId={me.id} name={me.name} size={AV} frame={frame?.art ?? null} live />
           </View>
           {banner?.art.illo ? (
             <View style={{ marginTop: 8 }}>
-              <PlateRow art={banner.art} live={slot === 'name_banner'}>
+              <PlateRow art={banner.art} live>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '62%' }}>
                   <View style={{ flexShrink: 1 }}>
                     <DisplayName name={me.name} colour={colour?.art} font={font?.art} textStyle={[{ fontSize: 22, lineHeight: 28, letterSpacing: -0.5, textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } }, weight(600)]} baseColor="#FFFFFF" live />
@@ -465,13 +465,13 @@ function PreviewImpl({
           <Text style={{ fontFamily: mono, fontSize: 12, color: D.sub, marginTop: 2 }}>@{me.username}</Text>
           {title ? <Text style={[type.footnote, weight(500), { color: D.tx, marginTop: 8 }]}>{title.name}</Text> : null}
         </View>
-        <ProfileEffect art={effect?.art} width={w} height={h || 260} live={slot === 'profile_effect'} />
+        <ProfileEffect art={effect?.art} width={w} height={h || 260} live />
       </View>
-      <CardFrame art={card?.art} width={w} height={h} live={slot === 'card_frame'} />
+      <CardFrame art={card?.art} width={w} height={h} live />
       </View>
       {card?.art.illo && w ? <View style={{ height: wrapFrameUnderhang(card.art.illo, w) }} /> : null}
       <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.5, color: D.faint, marginTop: 14, marginBottom: 6 }}>IN MEMBER LISTS AND CHAT</Text>
-      <MemberRow me={me} banner={banner} colour={colour} font={font} frame={frame} live={slot === 'name_banner'} />
+      <MemberRow me={me} banner={banner} colour={colour} font={font} frame={frame} live />
     </View>
   );
 }
@@ -561,14 +561,14 @@ function TileImpl({ item, width, trying, onTry, me }: { item: Cosmetic; width: n
       return (
         <TileFrame {...common} height={Math.min(170, width * 0.9)}>
           <View style={{ position: 'absolute', width: width * 0.8, height: width * 0.8, borderRadius: width, backgroundColor: r.col, opacity: 0.07 }} />
-          <AvatarWithFrame userId={me.id} name={me.name} size={Math.round(Math.min(78, width * 0.42))} frame={item.art} />
+          <AvatarWithFrame userId={me.id} name={me.name} size={Math.round(Math.min(78, width * 0.42))} frame={item.art} live={trying} />
         </TileFrame>
       );
     case 'name_banner':
       return (
         <TileFrame {...common} height={item.art.img ? IMG_PLATE_H + 26 : 84}>
           <View style={{ width: '100%', paddingHorizontal: 14 }}>
-            <MemberRow me={me} banner={item} height={item.art.img ? IMG_PLATE_H : 58} />
+            <MemberRow me={me} banner={item} height={item.art.img ? IMG_PLATE_H : 58} live={trying} />
           </View>
         </TileFrame>
       );
@@ -577,7 +577,7 @@ function TileImpl({ item, width, trying, onTry, me }: { item: Cosmetic; width: n
         <TileFrame {...common} height={Math.min(190, width * 1.05)}>
           <MiniCard width={width - 28} />
           <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} pointerEvents="none">
-            <ProfileEffect art={item.art} width={width} height={Math.min(190, width * 1.05)} live={false} />
+            <ProfileEffect art={item.art} width={width} height={Math.min(190, width * 1.05)} live={trying} />
           </View>
         </TileFrame>
       );
@@ -588,7 +588,7 @@ function TileImpl({ item, width, trying, onTry, me }: { item: Cosmetic; width: n
         <TileFrame {...common} height={cardTileH(width)}>
           <View style={{ width: cw, height: cw * 0.5, marginTop: oh }}>
             <CardSilhouette />
-            <CardFrame art={item.art} width={cw} height={cw * 0.5} live={false} />
+            <CardFrame art={item.art} width={cw} height={cw * 0.5} live={trying} />
           </View>
         </TileFrame>
       );
@@ -597,7 +597,7 @@ function TileImpl({ item, width, trying, onTry, me }: { item: Cosmetic; width: n
       return (
         <TileFrame {...common} height={Math.min(150, width * 0.78)}>
           <View style={{ width: '100%', height: '100%' }}>
-            <ProfileCover art={item.art} height={Math.min(150, width * 0.78) * 0.62} />
+            <ProfileCover art={item.art} height={Math.min(150, width * 0.78) * 0.62} live={trying} />
             <View style={{ position: 'absolute', left: 12, bottom: 10, width: 38, height: 38, borderRadius: 19, backgroundColor: D.well, padding: 3 }}>
               <View style={{ flex: 1, borderRadius: 16, backgroundColor: '#3A3A46' }} />
             </View>

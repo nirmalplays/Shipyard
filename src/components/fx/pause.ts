@@ -4,10 +4,20 @@ import { makeMutable, useFrameCallback, useSharedValue } from 'react-native-rean
 
 export const fxPaused = makeMutable(false);
 
+// Safety net: if an end event never arrives (web, interrupted flings), resume anyway once scrolling has been quiet.
+let resume: ReturnType<typeof setTimeout> | undefined;
+const pause = () => {
+  fxPaused.set(true);
+  clearTimeout(resume);
+  resume = setTimeout(() => fxPaused.set(false), 600);
+};
+
 /** ScrollView props that pause live art during a drag and its momentum. */
 export const pauseWhileScrolling = {
-  onScrollBeginDrag: () => fxPaused.set(true),
-  onMomentumScrollBegin: () => fxPaused.set(true),
+  onScroll: pause,
+  scrollEventThrottle: 100,
+  onScrollBeginDrag: pause,
+  onMomentumScrollBegin: pause,
   onScrollEndDrag: (e: { nativeEvent: { velocity?: { x: number; y: number } } }) => {
     const v = e.nativeEvent.velocity;
     if (!v || (Math.abs(v.y) < 0.05 && Math.abs(v.x) < 0.05)) fxPaused.set(false);

@@ -220,7 +220,7 @@ function Podium({ row, height, unit, me }: { row: BoardRow; height: number; unit
   const col = row.place === 1 ? sig.gold : row.place === 2 ? sig.silver : TIER_COLOUR.bronze;
   return (
     <Pressable onPress={() => router.push(`/profile/${row.userId}`)} style={{ flex: 1, alignItems: 'center' }} accessibilityLabel={`Number ${row.place}: ${row.name}`}>
-      <AvatarWithFrame userId={row.userId} name={row.name} size={row.place === 1 ? 56 : 44} />
+      <AvatarWithFrame userId={row.userId} name={row.name} size={row.place === 1 ? 56 : 44} live />
       <Text style={[type.footnote, weight(500), { color: c.tx, marginTop: 6, maxWidth: '100%' }]} numberOfLines={1}>
         {me ? 'You' : row.username ? `@${row.username}` : row.name}
       </Text>
