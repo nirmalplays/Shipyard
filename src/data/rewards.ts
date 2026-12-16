@@ -102,6 +102,8 @@ export interface CosmeticArt {
   bundleBlurb?: string;
   /** This item's art is the bundle's hero banner in the shop. */
   hero?: boolean;
+  /** Painted key art for the bundle's shop banner (a NAMECARD_IMAGES key); falls back to this item's own art. */
+  bundleImg?: string;
 }
 export interface Cosmetic {
   id: string;

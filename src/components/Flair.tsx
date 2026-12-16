@@ -194,6 +194,71 @@ export function ProfileCover({ art, height = 120, style, children, bannerColor, 
 /** Height of a painted nameplate row (taller than a plain plate so faces show). */
 export const IMG_PLATE_H = 80;
 
+/**
+ * Animated key art for a bundle's shop banner: a slow cinematic pan across the painting, drifting maple petals and
+ * starlight, and a light sweep every few seconds. Returns null if this app build doesn't ship the image.
+ */
+export function BundleBanner({ img, live }: { img: string; live?: boolean }) {
+  const reduced = useReducedMotion();
+  const on = !!live && !reduced;
+  const src = NAMECARD_IMAGES[img];
+  const [w, setW] = useState(0);
+  const t = useSharedValue(0);
+  const sweep = useSharedValue(0);
+  useEffect(() => {
+    if (!on) return;
+    t.set(withRepeat(withTiming(1, { duration: 16000, easing: Easing.inOut(Easing.sin) }), -1, true));
+    sweep.set(withRepeat(withDelay(3500, withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.quad) })), -1, false));
+    return () => {
+      cancelAnimation(t);
+      cancelAnimation(sweep);
+    };
+  }, [on, t, sweep]);
+  const pan = useAnimatedStyle(() => ({ transform: [{ scale: 1.03 + 0.04 * t.value }, { translateX: (0.5 - t.value) * w * 0.03 }, { translateY: 3 * t.value }] }));
+  const shine = useAnimatedStyle(() => ({
+    opacity: sweep.value > 0.01 && sweep.value < 0.99 ? 1 : 0,
+    transform: [{ translateX: -w * 0.3 + sweep.value * w * 1.5 }, { skewX: '-20deg' }],
+  }));
+  if (!src) return null;
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={(e) => setW(e.nativeEvent.layout.width)} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Animated.View style={[StyleSheet.absoluteFill, pan]}>
+        <Image source={src} style={{ width: '100%', height: '100%' }} contentFit="cover" contentPosition={{ left: '60%', top: '8%' }} transition={0} />
+      </Animated.View>
+      <IlloLayer slot="plate" illo="ov_maple_night" live={on} />
+      {on && w > 0 ? (
+        <Animated.View style={[{ position: 'absolute', top: -30, bottom: -30, left: 0, width: w * 0.2 }, shine]}>
+          <Svg width="100%" height="100%">
+            <Defs>
+              <LinearGradient id="bbShine" x1="0" y1="0" x2="1" y2="0">
+                <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0" />
+                <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity="0.22" />
+                <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
+              </LinearGradient>
+            </Defs>
+            <Rect x="0" y="0" width="100%" height="100%" fill="url(#bbShine)" />
+          </Svg>
+        </Animated.View>
+      ) : null}
+      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
+        <Defs>
+          <LinearGradient id="bbShade" x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0" stopColor="#05030C" stopOpacity="0.85" />
+            <Stop offset="0.45" stopColor="#05030C" stopOpacity="0.35" />
+            <Stop offset="1" stopColor="#05030C" stopOpacity="0" />
+          </LinearGradient>
+          <LinearGradient id="bbFoot" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0.55" stopColor="#05030C" stopOpacity="0" />
+            <Stop offset="1" stopColor="#05030C" stopOpacity="0.55" />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#bbShade)" />
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#bbFoot)" />
+      </Svg>
+    </View>
+  );
+}
+
 function ImgPlate({ art, live }: { art: CosmeticArt; live?: boolean }) {
   const reduced = useReducedMotion();
   const on = !!live && !reduced;

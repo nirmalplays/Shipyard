@@ -6,11 +6,12 @@ import { Award, Check, ChevronLeft, Lock, Sparkles } from 'lucide-react-native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AvatarWithFrame, CardFrame, cardFrameOverhang, wrapFrameUnderhang, DisplayName, IMG_PLATE_H, PlateFill, PlateRow, ProfileCover, ProfileEffect, ProTag, RankPill, styledName } from '../components/Flair';
+import { AvatarWithFrame, BundleBanner, CardFrame, cardFrameOverhang, wrapFrameUnderhang, DisplayName, IMG_PLATE_H, PlateFill, PlateRow, ProfileCover, ProfileEffect, ProTag, RankPill, styledName } from '../components/Flair';
 import { Button, Icon, useWide } from '../components/ui';
 import { Cosmetic, CosmeticType, equipCosmetic, invalidateFlair, loadMyCosmetics, loadRewardProfile, Rarity, RewardProfile } from '../data/rewards';
 import { supabase } from '../lib/supabase';
 import { fxPaused, pauseWhileScrolling } from '../components/fx/pause';
+import { NAMECARD_IMAGES } from '../components/fx/namecardImages';
 import { useMe, useStore } from '../data/store';
 import { haptic } from '../theme/haptics';
 import { mono, serifItalic, type, weight } from '../theme/tokens';
@@ -338,6 +339,7 @@ export default function Customize() {
             {shownBundles.map(([name, xs]) => {
               // Discord shop style: a big collection hero (art, NEW tag, name, pitch, how many you own), then its items in a grid.
               const hero = xs.find((x) => x.art.hero) ?? xs[0];
+              const keyArt = hero.art.bundleImg && NAMECARD_IMAGES[hero.art.bundleImg] ? hero.art.bundleImg : null;
               const have = xs.filter((x) => x.owned).length;
               const blurb = xs[0].art.bundleBlurb ?? BUNDLE_BLURB[name];
               // The bundle sits in its own tinted panel so it reads as one set, apart from the loose items below.
@@ -345,8 +347,8 @@ export default function Customize() {
               const bW = Math.floor((listW - inner * 2 - 2 - gap * (cols - 1)) / cols);
               return (
                 <View key={name} style={{ marginBottom: 30, padding: inner, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(167,139,250,0.45)', backgroundColor: 'rgba(124,92,255,0.10)' }}>
-                  <View style={{ width: listW - inner * 2 - 2, height: wide ? 168 : 140, borderRadius: 20, overflow: 'hidden', marginBottom: 14, borderWidth: 1, borderColor: D.bd2, backgroundColor: '#0B0B14', justifyContent: 'flex-end' }}>
-                    <PlateFill art={hero.art} live />
+                  <View style={{ width: listW - inner * 2 - 2, height: keyArt ? (wide ? 280 : 190) : wide ? 168 : 140, borderRadius: 20, overflow: 'hidden', marginBottom: 14, borderWidth: 1, borderColor: D.bd2, backgroundColor: '#0B0B14', justifyContent: 'flex-end' }}>
+                    {keyArt ? <BundleBanner img={keyArt} live /> : <PlateFill art={hero.art} live />}
                     <View style={{ padding: 18, maxWidth: 420 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                         <View style={{ paddingHorizontal: 8, height: 20, borderRadius: 10, backgroundColor: D.ac, justifyContent: 'center' }}>

@@ -61,4 +61,6 @@ export const OVERLAYS: Record<string, Illo> = {
   ov_rain: ov([...rain(26, 15), ...bokeh(['#FFC48A', '#9FB7FF'], 4, 16)]),
   ov_neon: ov([...bokeh(['#FF5FC8', '#4FE6FF', '#B57BFF'], 9, 17), ...sparkles('#9FF7EC', 5, 18)]),
   ov_dust_warm: ov([...embers('#FFF1B8', 10, 19), ...sparkles('#FFF6D0', 6, 20)]),
+  // Moonlit Heroines bundle banner: red maple petals drifting through a moonlit shrine, lantern glows, starlight.
+  ov_maple_night: ov([...petals('#E8394F', 16, 21), ...petals('#FF9AA8', 6, 22), ...bokeh(['#FFB860', '#FFD08A'], 4, 23), ...sparkles('#E6D4FF', 9, 24)]),
 };

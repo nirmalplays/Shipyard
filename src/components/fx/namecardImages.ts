@@ -18,6 +18,7 @@ export const NAMECARD_IMAGES: Record<string, number> = {
   moon_witch: require('../../../assets/namecards/moon_witch.webp'),
   rose_quill: require('../../../assets/namecards/rose_quill.webp'),
   violet_scope: require('../../../assets/namecards/violet_scope.webp'),
+  heroines_banner: require('../../../assets/namecards/heroines_banner.webp'),
   fox_mask_blade: require('../../../assets/namecards/fox_mask_blade.webp'),
   gear_heart: require('../../../assets/namecards/gear_heart.webp'),
 };
