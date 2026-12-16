@@ -530,10 +530,10 @@ function Scanner({ me, picks, goal, pool, onDone }: { me: { id: string; name: st
   return (
     <View style={{ flex: 1 }}>
       <View style={{ alignItems: 'center', paddingHorizontal: 20, marginTop: 4 }}>
-        <Animated.Text key={`l${locked}`} entering={FadeIn.duration(300)} style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.5, color: locked ? c.ac : SUB }}>
+        <Animated.Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.5, color: locked ? c.ac : SUB }}>
           {locked ? 'PICKED FOR WHAT YOU STUDY' : 'LOOKING FOR YOUR PEOPLE'}
         </Animated.Text>
-        <Animated.View key={`t${locked}`} entering={locked ? FadeInDown.duration(380).springify().damping(14) : FadeIn.duration(300)}>
+        <Animated.View>
           <Text style={{ marginTop: 8, fontSize: 34, lineHeight: 40, letterSpacing: -1.3, color: INK, textAlign: 'center', ...weight(400) }}>
             {locked ? (
               <>

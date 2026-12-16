@@ -5,13 +5,13 @@ import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, Share, Text, View } from 'react-native';
 import { loadMyReferral, MyReferral } from '../data/rewards';
 import { useMe, useStore } from '../data/store';
-import { PUBLIC_SITE } from '../lib/site';
+import { DOWNLOAD_SITE, inviteMessage } from '../lib/site';
 import { haptic } from '../theme/haptics';
 import { c, mono, type, weight } from '../theme/tokens';
 import { Icon } from './ui';
 import { MARK_COLOURS, VerifiedMark } from './VerifiedMark';
 
-export const referralUrl = (code: string) => `${PUBLIC_SITE}/welcome?invite=${code}`;
+export const referralUrl = (code: string) => `${DOWNLOAD_SITE}/?invite=${code}`;
 
 export function ReferralCard({ compact }: { compact?: boolean }) {
   const { mode, showToast } = useStore();
@@ -22,19 +22,18 @@ export function ReferralCard({ compact }: { compact?: boolean }) {
     loadMyReferral().then(setR).catch(() => {});
   }, [mode]);
   if (!r) return null;
-  const url = referralUrl(r.code);
   const pct = Math.min(1, r.count / r.goal);
   const [a, b] = MARK_COLOURS.ambassador;
   const share = async () => {
     haptic('tick');
     try {
-      await Share.share({ message: `Join me on Shipyard, where students build, learn and get hired together: ${url}`, url });
+      await Share.share({ message: inviteMessage(r.code) });
     } catch {}
   };
   const copy = async () => {
     // Web: copy to the clipboard. Phone: the share sheet has Copy built in.
     if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
-      await navigator.clipboard.writeText(url).catch(() => {});
+      await navigator.clipboard.writeText(inviteMessage(r.code)).catch(() => {});
       haptic('success');
       showToast('Link copied');
     } else share();
@@ -59,9 +58,9 @@ export function ReferralCard({ compact }: { compact?: boolean }) {
         <View style={{ width: `${Math.max(3, pct * 100)}%`, height: '100%', borderRadius: 4, backgroundColor: pct >= 1 ? b : a }} />
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Pressable onPress={copy} accessibilityRole="button" accessibilityLabel="Copy your link" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, borderRadius: 12, paddingHorizontal: 12, backgroundColor: c.s2 }}>
-          <Text style={{ fontFamily: mono, fontSize: 12, color: c.tx, flex: 1 }} numberOfLines={1}>
-            {url.replace(/^https?:\/\//, '')}
+        <Pressable onPress={copy} accessibilityRole="button" accessibilityLabel={`Your invite code ${r.code}. Copy invite`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, borderRadius: 12, paddingHorizontal: 12, backgroundColor: c.s2 }}>
+          <Text style={{ fontFamily: mono, fontSize: 16, letterSpacing: 1.5, color: c.tx, flex: 1, ...weight(600) }} numberOfLines={1} selectable>
+            {r.code}
           </Text>
           <Icon as={Copy} size={15} color={c.sub} />
         </Pressable>

@@ -2,7 +2,7 @@
 // Cloud-backed: profiles, follows, groups/pods/DMs, messages, posts, comments, wins, reports, blocks,
 // notifications, squads (openings, applications, tasks, links, endorsements) and projects.
 import type { RealtimeChannel } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
+import { routeUrl, supabase } from '../lib/supabase';
 import type { AppState, Comment, Conversation, Friendship, Message, Notification, Post, PostMedia, Project, Squad, User, Win } from './types';
 
 type Row = Record<string, any>;
@@ -519,11 +519,11 @@ export const cloud = {
     const { error } = await supabase.rpc('open_view_once', { p_msg: messageId });
     if (error) throw new Error(error.message);
     const { data } = await supabase.storage.from('chat-media').createSignedUrl(path, 60);
-    return data?.signedUrl ?? null;
+    return routeUrl(data?.signedUrl ?? null);
   },
   async mediaUrl(path: string) {
     const { data } = await supabase.storage.from('chat-media').createSignedUrl(path, 60 * 60);
-    return data?.signedUrl ?? null;
+    return routeUrl(data?.signedUrl ?? null);
   },
 };
 

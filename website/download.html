@@ -39,17 +39,22 @@
     <a class="btn btn-pop" href="download.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Android</a>
   </div>
   <main id="main">
+  <div id="invite-banner" hidden style="margin:12px auto 0;max-width:720px;padding:14px 18px;border-radius:18px;background:#5B3DF5;color:#fff;font:500 15px/1.45 system-ui,sans-serif;text-align:center">
+    You were invited! Install the app, and when you sign up enter this invite code:
+    <div id="invite-code" style="margin-top:6px;font:700 24px/1.2 ui-monospace,Consolas,monospace;letter-spacing:3px;user-select:all"></div>
+  </div>
+  <script>(function(){try{var c=new URLSearchParams(location.search).get('invite');if(c&&/^[A-Za-z0-9-]{5,20}$/.test(c)){c=c.toUpperCase();localStorage.setItem('sy-invite',c);}else{c=localStorage.getItem('sy-invite');}if(c){document.getElementById('invite-code').textContent=c;document.getElementById('invite-banner').hidden=false;document.querySelectorAll('a[href="download.html"]').forEach(function(a){a.href='download.html?invite='+c;});}}catch(e){}})();</script>
 
     <section class="ptop dl-top">
       <div class="sky sky-soft" aria-hidden="true"><div class="cloud c1"></div><div class="cloud c3"></div><div class="cloud c5"></div></div>
       <div class="ptop-in dl-grid">
         <div>
-          <span class="badge"><i></i>Download · v1.2.0</span>
+          <span class="badge"><i></i>Download · v1.3.0</span>
           <h1 class="h-page">Shipyard for <mark class="hl hl-lime">Android.</mark></h1>
           <p class="sub">Free, and no account needed to install. Download the file, open it, allow your browser to install apps once, done. About a minute.</p>
           <div class="cta"><a class="btn btn-pop btn-lg" id="dl-main" href="downloads/Shipyard-64bit.apk" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Android</a><a class="btn btn-white btn-lg" href="#install">How to install</a></div>
-          <p class="sub"><b>New in v1.2.0:</b> Java, C++ and C are here: solve 146 DSA questions in them, or try anything in the playground. Plus 600+ practice questions by topic. Already have Shipyard? Download and install this over it; your account and progress stay.</p>
-          <p class="trust" id="dl-meta" data-32="v1.2.0 · 32-bit · 54 MB · Android 7.0+ · Released 16 December 2026">v1.2.0 · 64-bit · 72 MB · Android 7.0+ · Released 16 December 2026</p>
+          <p class="sub"><b>New in v1.3.0:</b> Career Playground: pick a role like Forward Deployed Engineer or Data Analyst and get a roadmap, a skill tree and a coach. Certified Skill Check, @mentions that list everyone in the chat, a Study Buddy tab in Chats, and auto-indent in the code editor. Already have Shipyard? Download and install this over it; your account and progress stay.</p>
+          <p class="trust" id="dl-meta" data-32="v1.3.0 · 32-bit · 55 MB · Android 7.0+ · Released 16 December 2026">v1.3.0 · 64-bit · 72 MB · Android 7.0+ · Released 16 December 2026</p>
         </div>
         <div class="appc">
           <img class="stk appc-stk" src="stk/debug_duck.webp" alt="" width="420" height="420" loading="lazy" decoding="async" />
@@ -66,8 +71,8 @@
       <h2>Two builds. Same app.</h2>
       <p class="sub">Pick the one that matches your phone's processor. Not sure? Go 64-bit, it fits almost every phone from the last several years.</p>
       <div class="builds">
-        <div class="build rec c-lime" id="b64"><span class="tag">⭐ Recommended</span><h3>64-bit</h3><p>For almost every Android phone made in the last several years.</p><a class="btn btn-pop" href="downloads/Shipyard-64bit.apk" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download 64-bit · 72 MB</a><div class="sha"><small>APK SHA-256</small><div class="sha-row"><code>e63d6842afba06d2c57d76311d27a4d83a6d329c182a306288ed2bdfaaec7c93</code><button class="copy" type="button" data-copy="e63d6842afba06d2c57d76311d27a4d83a6d329c182a306288ed2bdfaaec7c93">Copy</button></div></div></div>
-        <div class="build c-sky" id="b32"><span class="tag">Older phones</span><h3>32-bit</h3><p>For older or budget phones. Use this if the 64-bit file says it will not install.</p><a class="btn btn-white" href="downloads/Shipyard-32bit.apk" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download 32-bit · 54 MB</a><div class="sha"><small>APK SHA-256</small><div class="sha-row"><code>17feafbaf02e037484a8d894e138d1083730fe48b598b3167c15ccbff3d794c7</code><button class="copy" type="button" data-copy="17feafbaf02e037484a8d894e138d1083730fe48b598b3167c15ccbff3d794c7">Copy</button></div></div></div>
+        <div class="build rec c-lime" id="b64"><span class="tag">⭐ Recommended</span><h3>64-bit</h3><p>For almost every Android phone made in the last several years.</p><a class="btn btn-pop" href="downloads/Shipyard-64bit.apk" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download 64-bit · 72 MB</a><div class="sha"><small>APK SHA-256</small><div class="sha-row"><code>0f6d91603d2f4b9bc71e04a8605bf099f83c580bea9ba3add8f29023129eba3c</code><button class="copy" type="button" data-copy="0f6d91603d2f4b9bc71e04a8605bf099f83c580bea9ba3add8f29023129eba3c">Copy</button></div></div></div>
+        <div class="build c-sky" id="b32"><span class="tag">Older phones</span><h3>32-bit</h3><p>For older or budget phones. Use this if the 64-bit file says it will not install.</p><a class="btn btn-white" href="downloads/Shipyard-32bit.apk" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download 32-bit · 55 MB</a><div class="sha"><small>APK SHA-256</small><div class="sha-row"><code>828d3622c3aeff9e2a38b9453dad1bf844bad2f30121b26bf70b167b5829c408</code><button class="copy" type="button" data-copy="828d3622c3aeff9e2a38b9453dad1bf844bad2f30121b26bf70b167b5829c408">Copy</button></div></div></div>
       </div>
     </section>
 
@@ -95,10 +100,11 @@
         </div>
         <div class="specs">
           <table class="spec">
-            <tr><th>Released</th><td>16 December 2026 · v1.2.0</td></tr>
-            <tr><th>64-bit SHA-256</th><td><code>e63d6842afba06d2c57d76311d27a4d83a6d329c182a306288ed2bdfaaec7c93</code></td></tr>
-            <tr><th>32-bit SHA-256</th><td><code>17feafbaf02e037484a8d894e138d1083730fe48b598b3167c15ccbff3d794c7</code></td></tr>
-            <tr><th>Signing certificate SHA-256</th><td><code>fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c</code></td></tr>
+            <tr><th>Released</th><td>16 December 2026 · v1.3.0</td></tr>
+            <tr><th>64-bit SHA-256</th><td><code>0f6d91603d2f4b9bc71e04a8605bf099f83c580bea9ba3add8f29023129eba3c</code></td></tr>
+            <tr><th>32-bit SHA-256</th><td><code>828d3622c3aeff9e2a38b9453dad1bf844bad2f30121b26bf70b167b5829c408</code></td></tr>
+            <tr><th>Signing certificate SHA-256</th><td><code>0331fc65c83ffdc4dd960ce0e86020a7aad67edf5f9c72e900a2e6a5de5004a8</code></td></tr>
+            <tr><th>Previous certificate (Android 8 and older)</th><td><code>fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c</code></td></tr>
           </table>
           <h3 class="perm-h">Permissions the app asks for</h3>
           <table class="spec perms">
@@ -148,7 +154,7 @@
       <span>SHIPYARD</span>
       <img class="stk fw fw1" src="stk/debug_duck.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><img class="stk fw fw2" src="stk/latte_cat.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><img class="stk fw fw3" src="stk/frog_prince.webp" alt="" width="420" height="420" loading="lazy" decoding="async" />
     </div>
-    <div class="foot-bar"><span>© <span id="yr">2026</span> Shipyard</span><span>Android app v1.2.0</span><span>Nobody ships alone ⚓</span></div>
+    <div class="foot-bar"><span>© <span id="yr">2026</span> Shipyard</span><span>Android app v1.3.0</span><span>Nobody ships alone ⚓</span></div>
   </footer>
   <script src="script.js?v=67" defer></script>
 </body>

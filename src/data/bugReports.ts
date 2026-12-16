@@ -6,7 +6,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import * as Updates from 'expo-updates';
 import { Platform } from 'react-native';
-import { supabase } from '../lib/supabase';
+import { routeUrl, supabase } from '../lib/supabase';
 import type { Picked } from './social';
 
 const BUCKET = 'bug-reports';
@@ -131,7 +131,7 @@ export async function shotUrls(paths: string[]): Promise<string[]> {
   if (!paths.length) return [];
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls(paths, 60 * 60);
   if (error) return [];
-  return (data ?? []).map((d) => d.signedUrl).filter(Boolean) as string[];
+  return (data ?? []).map((d) => routeUrl(d.signedUrl)).filter(Boolean) as string[];
 }
 
 /** Picks one screen recording from the gallery (Android saves its built-in screen recordings there). */

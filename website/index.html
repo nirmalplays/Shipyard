@@ -40,6 +40,11 @@
     <a class="btn btn-pop" href="download.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Android</a>
   </div>
   <main id="main">
+  <div id="invite-banner" hidden style="margin:12px auto 0;max-width:720px;padding:14px 18px;border-radius:18px;background:#5B3DF5;color:#fff;font:500 15px/1.45 system-ui,sans-serif;text-align:center">
+    You were invited! Install the app, and when you sign up enter this invite code:
+    <div id="invite-code" style="margin-top:6px;font:700 24px/1.2 ui-monospace,Consolas,monospace;letter-spacing:3px;user-select:all"></div>
+  </div>
+  <script>(function(){try{var c=new URLSearchParams(location.search).get('invite');if(c&&/^[A-Za-z0-9-]{5,20}$/.test(c)){c=c.toUpperCase();localStorage.setItem('sy-invite',c);}else{c=localStorage.getItem('sy-invite');}if(c){document.getElementById('invite-code').textContent=c;document.getElementById('invite-banner').hidden=false;document.querySelectorAll('a[href="download.html"]').forEach(function(a){a.href='download.html?invite='+c;});}}catch(e){}})();</script>
 
     <div class="loader" id="loader" aria-hidden="true"><div class="ld-row"><img class="stk ld ld1" src="stk/debug_duck.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><img class="stk ld ld2" src="stk/latte_cat.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><img class="stk ld ld3" src="stk/frog_prince.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /></div><b>Shipyard</b></div>
 
@@ -58,7 +63,7 @@
           <a class="btn btn-pop btn-lg" id="dl-main" href="downloads/Shipyard-64bit.apk" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Android</a>
           <a class="btn btn-white btn-lg" href="https://shipyard-orcin.vercel.app" rel="noopener">Use on the web <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
         </div>
-        <p class="trust">Free · 72 MB · Android 7.0+ · v1.2.0 · <a href="download.html#safety">checksums published</a></p>
+        <p class="trust">Free · 72 MB · Android 7.0+ · v1.3.0 · <a href="download.html#safety">checksums published</a></p>
         <span class="note n1" aria-hidden="true">no paywall,<br/>no card<svg viewBox="0 0 80 60"><path d="M6 6 C 30 10, 52 22, 66 48 M66 48 l-12 -4 M66 48 l2 -12"/></svg></span>
         <span class="note n2" aria-hidden="true">drag the charms!<svg viewBox="0 0 80 60"><path d="M10 52 C 30 44, 52 30, 66 8 M66 8 l1 13 M66 8 l-12 5"/></svg></span>
       </div>
@@ -206,7 +211,7 @@
         <h2>Nobody ships alone.</h2>
         <p class="sub">Install in about a minute. Free, no card, no catch.</p>
         <div class="cta"><a class="btn btn-pop btn-xl" id="fin-dl" href="downloads/Shipyard-64bit.apk" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Android</a><a class="btn btn-white btn-lg" href="https://shipyard-orcin.vercel.app" rel="noopener">Use on the web <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a></div>
-        <p class="trust">Free · 72 MB · Android 7.0+ · v1.2.0 · <a href="download.html#safety">checksums published</a></p>
+        <p class="trust">Free · 72 MB · Android 7.0+ · v1.3.0 · <a href="download.html#safety">checksums published</a></p>
       </div>
       <div class="boat-at" data-boat="fin" aria-hidden="true"></div>
     </section>
@@ -228,7 +233,7 @@
       <span>SHIPYARD</span>
       <img class="stk fw fw1" src="stk/debug_duck.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><img class="stk fw fw2" src="stk/latte_cat.webp" alt="" width="420" height="420" loading="lazy" decoding="async" /><img class="stk fw fw3" src="stk/frog_prince.webp" alt="" width="420" height="420" loading="lazy" decoding="async" />
     </div>
-    <div class="foot-bar"><span>© <span id="yr">2026</span> Shipyard</span><span>Android app v1.2.0</span><span>Nobody ships alone ⚓</span></div>
+    <div class="foot-bar"><span>© <span id="yr">2026</span> Shipyard</span><span>Android app v1.3.0</span><span>Nobody ships alone ⚓</span></div>
   </footer>
   <script src="script.js?v=67" defer></script>
   <script type="module" src="home.js?v=67"></script>

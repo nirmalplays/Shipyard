@@ -306,6 +306,8 @@ export interface AmbassadorState {
 export const loadMyAmbassador = () => rpc<AmbassadorState>('my_ambassador');
 export const applyAmbassador = (college: string, why: string) => rpc<string>('apply_ambassador', { p_college: college, p_why: why });
 export const redeemInviteCode = (code: string) => rpc<string>('redeem_invite_code', { p_code: code });
+/** Checks a code while it's typed: whose it is, or why it won't work. */
+export const checkInviteCode = (code: string) => rpc<{ ok: boolean; name?: string; error?: string }>('check_invite_code', { p_code: code });
 export const logAmbassadorEvent = (title: string, on: string, attendees: number, link?: string) =>
   rpc<string>('log_ambassador_event', { p_title: title, p_on: on, p_attendees: attendees, p_link: link || null });
 

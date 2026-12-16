@@ -7,8 +7,6 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, {
   Easing,
-  FadeIn,
-  FadeInDown,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -21,6 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Line, Pattern, Rect } from 'react-native-svg';
 import { Avatar, Icon, Input, MonoLabel, PressableScale, useWide } from '../components/ui';
 import { goalLabel } from '../data/placement';
+import { checkInviteCode } from '../data/rewards';
 import { CITIES, STACKS } from '../data/seed';
 import { INVITE_KEY, OnboardingProfile, useStore } from '../data/store';
 import type { Experience, Goal } from '../data/types';
@@ -106,6 +105,22 @@ export default function Onboarding() {
   useEffect(() => {
     AsyncStorage.getItem(INVITE_KEY).then((v) => v && setInvite(v)).catch(() => {});
   }, []);
+  // Invite code checked as it's typed, so a wrong code is caught here and not after sign-up.
+  const [inviteCheck, setInviteCheck] = useState<{ code: string; ok: boolean; text: string } | null>(null);
+  useEffect(() => {
+    if (mode !== 'cloud' || invite.length < 5) return;
+    let live = true;
+    const t = setTimeout(() => {
+      checkInviteCode(invite)
+        .then((r) => live && setInviteCheck({ code: invite, ok: r.ok, text: r.ok ? `Invited by ${r.name}` : r.error ?? 'That code won\'t work.' }))
+        .catch(() => undefined);
+    }, 450);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [invite, mode]);
+  const inviteState = invite.length >= 5 && inviteCheck?.code === invite ? inviteCheck : null;
   const [p, setP] = useState<OnboardingProfile>({ name: '', username: '', role: '', stack: [], experience: 'beginner', goal: 'job', goals: [], gradYear: null, city: 'Chennai', college: '' });
   const set = (patch: Partial<OnboardingProfile>) => setP((x) => ({ ...x, ...patch }));
 
@@ -222,12 +237,19 @@ export default function Onboarding() {
             onChangeText={(t) => {
               const v = t.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20);
               setInvite(v);
+              if (v.length < 5) setInviteCheck(null);
               if (v.length >= 5) AsyncStorage.setItem(INVITE_KEY, v).catch(() => {});
               else AsyncStorage.removeItem(INVITE_KEY).catch(() => {});
             }}
-            placeholder="e.g. SYB3D9E7"
+            placeholder="From the friend who invited you"
             autoCapitalize="characters"
           />
+          {inviteState ? (
+            <Text style={[type.footnote, weight(500), { color: inviteState.ok ? sig.openToWork : c.danger, marginTop: -6 }]}>
+              {inviteState.ok ? '✓ ' : ''}
+              {inviteState.text}
+            </Text>
+          ) : null}
           <MonoLabel style={{ marginTop: 10 }}>House rules</MonoLabel>
           {GUIDELINES.map((g, i) => (
             <View key={g} style={{ flexDirection: 'row', gap: 12 }}>
@@ -293,7 +315,8 @@ export default function Onboarding() {
           <View key={i} style={{ flex: 1, height: 2, backgroundColor: i <= step + 1 ? c.tx : c.bd }} />
         ))}
       </View>
-      <Animated.View key={step} entering={FadeInDown.duration(320)}>
+      {/* No entering animation here: on some Android phones a keyed remount's fade never ran and the step stayed invisible. */}
+      <View key={step}>
         <Text style={{ fontSize: wide ? 52 : 42, lineHeight: wide ? 54 : 44, letterSpacing: -1.8, color: c.tx, ...weight(400) }} accessibilityRole="header">
           {cur.kicker}
           {'\n'}
@@ -301,7 +324,7 @@ export default function Onboarding() {
         </Text>
         <Text style={[{ fontSize: 16, lineHeight: 22, color: c.sub, marginTop: 10, marginBottom: 24 }, weight(400)]}>{cur.sub}</Text>
         {cur.body}
-      </Animated.View>
+      </View>
       <View style={{ flex: 1, minHeight: 28 }} />
       <PressableScale
         onPress={() => {
@@ -417,12 +440,12 @@ function Matching({ p, onDone, onBack, error }: { p: OnboardingProfile; onDone: 
         <Rect width="100%" height="100%" fill="url(#podgrid)" />
       </Svg>
       <Animated.View style={[{ flex: 1, alignItems: 'center', paddingHorizontal: 20, paddingTop: 40, paddingBottom: 34 }, stageStyle]}>
-        <Animated.View key={phase} entering={FadeIn.duration(450)} style={{ alignItems: 'center' }}>
+        <View key={phase} style={{ alignItems: 'center' }}>
           <Text style={{ fontFamily: mono, fontSize: 11, letterSpacing: 1.4, color: pal.sub }}>{kicker}</Text>
           <Text style={{ marginTop: 8, fontSize: 36, lineHeight: 40, letterSpacing: -1.4, color: pal.tx, textAlign: 'center', ...weight(400) }} accessibilityRole="header">
             {title} <Text style={[serifItalic, { fontSize: 42, color: pal.hi }]}>{em}</Text>
           </Text>
-        </Animated.View>
+        </View>
 
         <View style={{ width: 350, height: 400, marginTop: 22 }}>
           <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: 350, height: 350 }, radarStyle]}>

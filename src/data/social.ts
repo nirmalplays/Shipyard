@@ -2,7 +2,7 @@
 // (<user id>/<file>), post edit/delete, unsend, stories and profile photos.
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
-import { supabase } from '../lib/supabase';
+import { routeUrl, supabase } from '../lib/supabase';
 import type { PostMedia } from './types';
 
 const BUCKET = 'social-media';
@@ -17,7 +17,7 @@ async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
 /** Public URL for a stored file (posts, stories and profile photos are public content). */
 export function publicUrl(path?: string | null) {
   if (!path) return null;
-  return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  return routeUrl(supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl);
 }
 
 export interface Picked {

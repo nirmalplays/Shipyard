@@ -94,6 +94,11 @@ const head = (title, desc, page, extraHead = '') => `<!doctype html>
     <a class="btn btn-pop" href="download.html">${I.down}Download for Android</a>
   </div>
   <main id="main">
+  <div id="invite-banner" hidden style="margin:12px auto 0;max-width:720px;padding:14px 18px;border-radius:18px;background:#5B3DF5;color:#fff;font:500 15px/1.45 system-ui,sans-serif;text-align:center">
+    You were invited! Install the app, and when you sign up enter this invite code:
+    <div id="invite-code" style="margin-top:6px;font:700 24px/1.2 ui-monospace,Consolas,monospace;letter-spacing:3px;user-select:all"></div>
+  </div>
+  <script>(function(){try{var c=new URLSearchParams(location.search).get('invite');if(c&&/^[A-Za-z0-9-]{5,20}$/.test(c)){c=c.toUpperCase();localStorage.setItem('sy-invite',c);}else{c=localStorage.getItem('sy-invite');}if(c){document.getElementById('invite-code').textContent=c;document.getElementById('invite-banner').hidden=false;document.querySelectorAll('a[href="download.html"]').forEach(function(a){a.href='download.html?invite='+c;});}}catch(e){}})();</script>
 `;
 
 const foot = (scripts = '') => `  </main>

@@ -1,10 +1,9 @@
 // Campus ambassadors: apply, invite codes (50 a season), referrals (count once active after 14 days), events (verified
 // by the team), benchmark tiers with rewards that unlock only when the benchmark is hit. Admins review everything here.
-import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { ChevronLeft, Share2, Trophy } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ReferralCard } from '../components/ReferralCard';
 import { RightRail } from '../components/RightRail';
@@ -26,6 +25,7 @@ import {
   verifyAmbassadorEvent,
 } from '../data/rewards';
 import { useMe, useStore } from '../data/store';
+import { inviteMessage } from '../lib/site';
 import { haptic, winPattern } from '../theme/haptics';
 import { c, mono, sig, type, weight } from '../theme/tokens';
 import { TIER_COLOUR } from '../components/Flair';
@@ -220,9 +220,8 @@ function Dashboard({ st, busy, run }: { st: AmbassadorState; busy: boolean; run:
   const free = st.codes.filter((x) => !x.used);
   const share = async (code: string) => {
     haptic('tap');
-    const url = Platform.OS === 'web' && typeof window !== 'undefined' ? `${window.location.origin}/welcome?invite=${code}` : Linking.createURL('/welcome', { queryParams: { invite: code } });
     try {
-      await Share.share({ message: `Join me on Shipyard, where devs help each other get hired. Use my invite code ${code} in your first 14 days: ${url}` });
+      await Share.share({ message: inviteMessage(code) });
     } catch {}
   };
   return (
