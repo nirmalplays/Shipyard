@@ -341,7 +341,7 @@ export default function Customize() {
               const bW = Math.floor((listW - gap * (bCols - 1)) / bCols);
               return (
                 <View key={name} style={{ marginBottom: 26 }}>
-                  <View style={{ height: wide ? 168 : 140, borderRadius: 20, overflow: 'hidden', marginBottom: 14, borderWidth: 1, borderColor: D.bd2, backgroundColor: '#0B0B14', justifyContent: 'flex-end' }}>
+                  <View style={{ width: listW, height: wide ? 168 : 140, borderRadius: 20, overflow: 'hidden', marginBottom: 14, borderWidth: 1, borderColor: D.bd2, backgroundColor: '#0B0B14', justifyContent: 'flex-end' }}>
                     <PlateFill art={hero.art} live={false} />
                     <View style={{ padding: 18, maxWidth: 420 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
