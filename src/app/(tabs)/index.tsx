@@ -14,6 +14,7 @@ import { PostCard } from '../../components/PostCard';
 import { RightRail } from '../../components/RightRail';
 import { StoriesRow } from '../../components/Stories';
 import { Avatar, Chip, Empty, Icon, T, useDesktop, useWide, Wordmark } from '../../components/ui';
+import { loadSpotlight } from '../../data/growth';
 import { useMe, useStore } from '../../data/store';
 import { Ranked, Sort, SORTS, sortPosts } from '../../data/feed';
 import { haptic } from '../../theme/haptics';
@@ -77,7 +78,23 @@ export default function Home() {
     const joined = new Set(state.threads.filter((t) => t.joined).map((t) => t.id));
     return sortPosts(visible, sort, now, (p) => me.following.includes(p.authorId) || (!!p.threadId && joined.has(p.threadId)));
   }, [state.posts, state.blocked, state.threads, state.feedFeedback, sort, now, me.following, ranks]);
-  const posts = useMemo(() => [...pinned, ...sorted], [pinned, sorted]);
+  // Project of the Week: the admin's pick (or the week's best project post) sits under the announcements.
+  const [spot, setSpot] = useState<{ post_id: string; note: string; picked: boolean } | null>(null);
+  useEffect(() => {
+    if (mode !== 'cloud') return;
+    let live = true;
+    loadSpotlight()
+      .then((s) => live && setSpot(s))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [mode, round]);
+  const spotPost = useMemo(
+    () => (spot && sort !== 'Following' ? state.posts.find((p) => p.id === spot.post_id && !state.blocked.includes(p.authorId)) : undefined),
+    [spot, sort, state.posts, state.blocked],
+  );
+  const posts = useMemo(() => [...pinned, ...(spotPost ? [spotPost] : []), ...sorted.filter((p) => p.id !== spotPost?.id)], [pinned, sorted, spotPost]);
   // Sponsored / collab ads (admin site) every N items, rotating through active campaigns. Never in Following.
   const ads = useAds(mode === 'cloud');
   const feed = useMemo(() => {
@@ -97,8 +114,9 @@ export default function Home() {
   const reasons = useMemo(() => {
     const m = new Map((ranks ?? []).map((r) => [r.id, r.reason]));
     for (const p of pinned) m.set(p.id, `Pinned by Shipyard · ${p.flair ?? 'Announcement'}`);
+    if (spotPost) m.set(spotPost.id, `🏆 Project of the Week${spot?.note ? ` · ${spot.note}` : ''}`);
     return m;
-  }, [ranks, pinned]);
+  }, [ranks, pinned, spotPost, spot]);
 
   const header = (
     <View>
@@ -167,7 +185,7 @@ export default function Home() {
       numColumns={cols}
       columnWrapperStyle={cols > 1 ? { gap: 16, paddingHorizontal: 24 } : undefined}
       renderItem={({ item: row, index }) => {
-        const inner = row.kind === 'ad' ? <AdCard ad={row.ad} /> : <PostCard post={row.post} reason={sort === 'Hot' || row.post.pinned ? reasons.get(row.post.id) : undefined} />;
+        const inner = row.kind === 'ad' ? <AdCard ad={row.ad} /> : <PostCard post={row.post} reason={sort === 'Hot' || row.post.pinned || row.post.id === spotPost?.id ? reasons.get(row.post.id) : undefined} />;
         const card =
           cols > 1 ? (
             <View style={{ flex: 1, minWidth: 0, marginBottom: 16, borderRadius: 20, borderWidth: 0.5, borderColor: c.bd, backgroundColor: c.s1, overflow: 'hidden' }}>

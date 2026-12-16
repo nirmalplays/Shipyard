@@ -13,14 +13,22 @@ import { Avatar } from './ui';
 // Same rule as the server: "@" at a word start, 3-31 handle characters, not ending in ".".
 const MENTION = /(^|[^A-Za-z0-9_.@])@([A-Za-z0-9_.]{2,30}[A-Za-z0-9_])/g;
 
+// Same rule as the server's trending_hashtags (0095): "#" + a letter, then 1-29 word characters.
+const HASHTAG = /(^|[^A-Za-z0-9_&#])#([A-Za-z][A-Za-z0-9_]{1,29})/g;
+
+export function openTag(tag: string) {
+  haptic('tick');
+  router.push({ pathname: '/tag/[tag]', params: { tag: tag.toLowerCase() } });
+}
+
 export function openMention(username: string) {
   haptic('tick');
   router.push({ pathname: '/profile/[id]', params: { id: `@${username}` } });
 }
 
 /**
- * Text with @mentions highlighted and tappable. Pure (no store access) so it stays cheap inside memoized chat rows.
- * Returns plain text unchanged when there is no "@".
+ * Text with @mentions and #hashtags highlighted and tappable. Pure (no store access) so it stays cheap inside memoized chat rows.
+ * Returns plain text unchanged when there is no "@" or "#".
  */
 export function MentionText({
   text,
@@ -34,16 +42,21 @@ export function MentionText({
   numberOfLines?: number;
 }) {
   const parts = useMemo(() => {
-    if (!text || !text.includes('@')) return null;
-    const out: (string | { handle: string })[] = [];
+    if (!text || (!text.includes('@') && !text.includes('#'))) return null;
+    // @mentions and #hashtags, in order of appearance.
+    const hits: { at: number; len: number; kind: '@' | '#'; word: string }[] = [];
+    for (const m of text.matchAll(MENTION)) hits.push({ at: (m.index ?? 0) + m[1].length, len: m[2].length + 1, kind: '@', word: m[2] });
+    for (const m of text.matchAll(HASHTAG)) hits.push({ at: (m.index ?? 0) + m[1].length, len: m[2].length + 1, kind: '#', word: m[2] });
+    if (!hits.length) return null;
+    hits.sort((x, y) => x.at - y.at);
+    const out: (string | { kind: '@' | '#'; word: string })[] = [];
     let last = 0;
-    for (const m of text.matchAll(MENTION)) {
-      const start = (m.index ?? 0) + m[1].length;
-      if (start > last) out.push(text.slice(last, start));
-      out.push({ handle: m[2] });
-      last = start + 1 + m[2].length;
+    for (const h of hits) {
+      if (h.at < last) continue;
+      if (h.at > last) out.push(text.slice(last, h.at));
+      out.push({ kind: h.kind, word: h.word });
+      last = h.at + h.len;
     }
-    if (!out.length) return null;
     if (last < text.length) out.push(text.slice(last));
     return out;
   }, [text]);
@@ -56,12 +69,13 @@ export function MentionText({
         ) : (
           <Text
             key={i}
-            onPress={() => openMention(p.handle)}
+            onPress={() => (p.kind === '@' ? openMention(p.word) : openTag(p.word))}
             accessibilityRole="link"
-            accessibilityLabel={`Open @${p.handle}'s profile`}
+            accessibilityLabel={p.kind === '@' ? `Open @${p.word}'s profile` : `See posts tagged #${p.word}`}
             style={{ color: mentionColor, ...weight(600) }}
           >
-            @{p.handle}
+            {p.kind}
+            {p.word}
           </Text>
         ),
       )}

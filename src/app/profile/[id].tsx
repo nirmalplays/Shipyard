@@ -11,6 +11,7 @@ import { BadgeChip, BadgeGrid } from '../../components/Badges';
 import { VerifiedLine, VerifiedMark } from '../../components/VerifiedMark';
 import { AvatarWithFrame, CardFrame, cardFrameOverhang, wrapFrameUnderhang, DisplayName, PlateRow, ProfileCover, ProfileEffect, ProTag, RANK_COLOUR, RankPill } from '../../components/Flair';
 import { PostCard } from '../../components/PostCard';
+import { CodingCards, MentorCard, VerifiedSkills } from '../../components/ProfileExtras';
 import { RightRail } from '../../components/RightRail';
 import { ReportSheet } from '../../components/ReportSheet';
 import { Sheet } from '../../components/Sheet';
@@ -233,8 +234,8 @@ export default function Profile() {
         {Object.values(u.links).some(Boolean) ? (
           <View style={{ flexDirection: 'row', gap: 14, marginTop: 12, flexWrap: 'wrap' }}>
             {(Object.entries(u.links) as [string, string | undefined][]).filter(([, v]) => v).map(([k, v]) => (
-              <Pressable key={k} onPress={() => Linking.openURL(/^https?:/.test(v!) ? v! : `https://${v}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <Icon as={k === 'github' ? Code2 : k === 'linkedin' ? BriefcaseBusiness : Globe} size={15} color={c.sub} />
+              <Pressable key={k} onPress={() => Linking.openURL(linkUrl(k, v!))} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <Icon as={k === 'github' || k === 'leetcode' ? Code2 : k === 'linkedin' ? BriefcaseBusiness : Globe} size={15} color={c.sub} />
                 <Text style={[type.caption, { color: c.sub }]} numberOfLines={1}>
                   {v!.replace(/^https?:\/\//, '')}
                 </Text>
@@ -370,6 +371,13 @@ export default function Profile() {
             )}
           </View>
           {links}
+          {cloud ? (
+            <>
+              <VerifiedSkills userId={u.id} />
+              <MentorCard userId={u.id} name={u.name} isMe={isMe} />
+              <CodingCards github={u.links.github} leetcode={u.links.leetcode} />
+            </>
+          ) : null}
           {error ? <Text style={[type.footnote, { color: c.danger, marginHorizontal: 16, marginTop: 8 }]}>{error}</Text> : null}
           {blocked ? <Text style={[type.footnote, { color: c.danger, marginHorizontal: 16, marginTop: 8 }]}>You blocked {u.username}. Their messages and posts are hidden.</Text> : null}
         </View>
@@ -505,6 +513,16 @@ export default function Profile() {
       )}
     </SafeAreaView>
   );
+}
+
+/** Profile links may be full URLs, bare domains or just a handle ("you" for GitHub / LeetCode). */
+function linkUrl(kind: string, v: string) {
+  if (/^https?:/i.test(v)) return v;
+  if (v.includes('.')) return `https://${v}`;
+  const h = v.replace(/^@/, '');
+  if (kind === 'github') return `https://github.com/${h}`;
+  if (kind === 'leetcode') return `https://leetcode.com/u/${h}/`;
+  return `https://${v}`;
 }
 
 function ProjectRow({ id, userId }: { id: string; userId: string }) {

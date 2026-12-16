@@ -20,6 +20,7 @@ import { SwipeToReply } from './SwipeToReply';
 import { checkVideo, fitPhoto, LIMITS } from '../data/social';
 import { Icon, MonoLabel, timeAgo } from './ui';
 import { insertMention, MentionSuggestions, MentionText, useChatMemberIds } from './Mentions';
+import { firstUrl, LinkPreview } from './LinkPreview';
 
 export const TAGS: { key: MessageTag | 'all'; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -325,6 +326,7 @@ export function MessageItem({ m, prev, showReplies = true, onLongPress, onOpenTh
       replied={replied}
       repliedName={replied ? nameOf(state, replied.senderId) : ''}
       bubbleMax={Math.min(winW * 0.78, 560)}
+      trusted={m.senderId === meId || !!state.users[meId]?.following.includes(m.senderId)}
       actions={actions}
     />
   );
@@ -344,6 +346,7 @@ const MessageRow = React.memo(function MessageRow({
   replied,
   repliedName,
   bubbleMax,
+  trusted,
   actions,
 }: ItemProps & {
   meId: string;
@@ -353,6 +356,8 @@ const MessageRow = React.memo(function MessageRow({
   replied?: Message;
   repliedName: string;
   bubbleMax: number;
+  /** Sender is me or someone I follow: their links get a full preview. */
+  trusted: boolean;
   actions: Actions;
 }) {
   const mine = m.senderId === meId;
@@ -378,6 +383,7 @@ const MessageRow = React.memo(function MessageRow({
   const reactions = Object.entries(m.reactions).filter(([k, v]) => v.length && k !== 'cheer' && k !== '');
   const edited = !!m.editedAt && !m.deletedAt;
   const isCard = m.type === 'code' || !!m.media;
+  const linkUrl = !m.media && !m.deletedAt && m.type !== 'poll' && m.type !== 'voice' && m.type !== 'code' ? firstUrl(m.body) : null;
   const bubble = {
     backgroundColor: mine ? c.tx : c.s2,
     borderTopLeftRadius: 20,
@@ -442,6 +448,7 @@ const MessageRow = React.memo(function MessageRow({
             </View>
           ) : null}
         </Pressable>
+        {linkUrl ? <LinkPreview url={linkUrl} trusted={trusted} maxWidth={Math.min(bubbleMax, 300)} /> : null}
         {reactions.length ? (
           <View style={{ flexDirection: 'row', gap: 4, marginTop: isCard ? -10 : 4, marginRight: isCard ? -6 : 0, flexWrap: 'wrap', justifyContent: mine ? 'flex-end' : 'flex-start' }}>
             {reactions.map(([k, users]) => (
@@ -538,6 +545,7 @@ export function Composer({
   onClearReply,
   onMore,
   disabledReason,
+  onTyping,
 }: {
   conversationId: string;
   placeholder: string;
@@ -547,6 +555,8 @@ export function Composer({
   onClearReply?: () => void;
   onMore?: () => void;
   disabledReason?: string | null;
+  /** Called on each keystroke (for the typing indicator). */
+  onTyping?: () => void;
 }) {
   const { state, actions, showToast } = useStore();
   const [text, setText] = useState('');
@@ -716,6 +726,7 @@ export function Composer({
               value={text}
               onChangeText={(t) => {
                 setText(t);
+                if (t) onTyping?.();
                 // Typing normally keeps the cursor at the end; onSelectionChange corrects it when editing mid-text.
                 setCursor(t.length);
               }}

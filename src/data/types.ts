@@ -28,7 +28,7 @@ export interface User {
   statusTag: StatusTag;
   rep: number;
   streak: number;
-  links: { github?: string; linkedin?: string; site?: string };
+  links: { github?: string; linkedin?: string; site?: string; leetcode?: string };
   badges: string[];
   following: string[];
   isCaptain?: boolean;

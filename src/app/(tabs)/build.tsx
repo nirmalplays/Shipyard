@@ -281,7 +281,8 @@ export default function Build() {
             {(
               [
                 ['Internships', 'Stipends up front, filter by city and stack', '/internships'],
-                ['Featured', 'Hackathons, fests and closing soon', '/featured'],
+                ['Hackathons', 'Every hackathon, live and upcoming', '/hackathons'],
+                ['Featured', 'Fests, closing soon, top picks', '/featured'],
               ] as const
             ).map(([title, sub, href]) => (
               <PressableScale

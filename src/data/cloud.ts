@@ -170,7 +170,22 @@ export type CloudSlices = Pick<
 
 /** One member's posts (newest first) with comments and my votes / saves: profile Posts tab. */
 export async function fetchUserPosts(authorId: string, me: string): Promise<Post[]> {
-  const posts = check<Row[]>(await supabase.from('posts').select('*').eq('author_id', authorId).order('created_at', { ascending: false }).limit(100));
+  return withExtras(check<Row[]>(await supabase.from('posts').select('*').eq('author_id', authorId).order('created_at', { ascending: false }).limit(100)), me);
+}
+
+/** Posts that use #tag (title or body), newest first: the /tag/[tag] screen. */
+export async function fetchTagPosts(tag: string, me: string): Promise<Post[]> {
+  const t = tag.replace(/[^A-Za-z0-9_]/g, '').toLowerCase();
+  if (!t) return [];
+  const rows = check<Row[]>(
+    await supabase.from('posts').select('*').or(`body.ilike.%#${t}%,title.ilike.%#${t}%`).order('created_at', { ascending: false }).limit(100),
+  );
+  // ilike is a loose match ("#react" also hits "#reactnative"); keep exact tags only.
+  const exact = new RegExp(`(^|[^A-Za-z0-9_&#])#${t}(?![A-Za-z0-9_])`, 'i');
+  return withExtras(rows.filter((p) => exact.test(`${p.title ?? ''} ${p.body ?? ''}`)), me);
+}
+
+async function withExtras(posts: Row[], me: string): Promise<Post[]> {
   const ids = posts.map((p) => p.id);
   if (!ids.length) return [];
   const [comments, votes, saves] = await Promise.all([

@@ -51,10 +51,10 @@ const num = (s: string) => {
 };
 
 export default function NewOpportunity() {
-  const { edit } = useLocalSearchParams<{ edit?: string }>();
+  const { edit, type: preType } = useLocalSearchParams<{ edit?: string; type?: string }>();
   const { mode } = useStore();
   const wide = useWide();
-  const [kind, setKind] = useState<OppType>('internship');
+  const [kind, setKind] = useState<OppType>(preType === 'hackathon' || preType === 'hiring_hackathon' ? preType : 'internship');
   const [title, setTitle] = useState('');
   const [org, setOrg] = useState('');
   const [site, setSite] = useState('');

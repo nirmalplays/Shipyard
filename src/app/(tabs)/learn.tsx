@@ -120,6 +120,20 @@ export default function Learn() {
           </Text>
         </Pressable>
 
+        {/* Mentors: ranking by students' ratings, book a 1:1, rate your classes */}
+        <Pressable
+          onPress={() => router.push('/mentors')}
+          accessibilityRole="button"
+          accessibilityLabel="Open Mentors"
+          style={({ pressed }) => ({ borderRadius: 24, padding: 16, gap: 6, backgroundColor: pressed ? c.s2 : c.s1, borderWidth: 0.5, borderColor: c.bd })}
+        >
+          <MonoLabel color={c.ac}>Mentors · 1:1s</MonoLabel>
+          <Text style={[type.headline, { color: c.tx }]}>Book a 1:1 with a top mentor</Text>
+          <Text style={[type.callout, { color: c.sub }]}>
+            Mentors and sub-mentors ranked by students&apos; ratings. Rate your classes, book open times, or offer your own.
+          </Text>
+        </Pressable>
+
         {/* Practice: coding questions, SQL, HTML/CSS and quizzes by topic */}
         <Pressable
           onPress={() => router.push('/code')}

@@ -16,6 +16,7 @@ import { CallKind, placeCall } from '../../data/calls';
 import * as Clipboard from 'expo-clipboard';
 import { editMessage, hideMessage, loadHiddenMessages, unsendMessage } from '../../data/social';
 import { useStore } from '../../data/store';
+import { useTyping } from '../../lib/typing';
 import type { Message, MessageTag } from '../../data/types';
 import { haptic } from '../../theme/haptics';
 import { c, sig, type, weight } from '../../theme/tokens';
@@ -58,6 +59,9 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
   const list = useRef<FlatList<Row>>(null);
   const isMember = conv?.memberIds.includes(meId) ?? false;
   const isPool = conv?.kind === 'pool';
+  // Typing indicator for members (off in The Pool: too many people to be useful).
+  const { typers, ping } = useTyping(conv?.id, meId, mode === 'cloud' && isMember && !isPool);
+  const typingNames = typers.map((u) => state.users[u]?.name.split(' ')[0] ?? 'Someone');
   const hasTags = isPool || (conv && conv.kind !== 'dm' && conv.kind !== 'squad');
 
   // Delete for me (server list) and unsent messages are left out of the thread.
@@ -320,7 +324,14 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
             </View>
           </View>
         ) : isMember ? (
+          <>
+          {typingNames.length ? (
+            <Text style={[type.caption, { color: c.sub, paddingHorizontal: 18, paddingBottom: 4 }]} accessibilityLiveRegion="polite">
+              {typingNames.length === 1 ? `${typingNames[0]} is typing…` : typingNames.length === 2 ? `${typingNames[0]} and ${typingNames[1]} are typing…` : `${typingNames[0]} and ${typingNames.length - 1} others are typing…`}
+            </Text>
+          ) : null}
           <Composer
+            onTyping={ping}
             conversationId={conv.id}
             placeholder={isPool ? 'Message...' : `Message ${title}`}
             tag={tagForSend}
@@ -328,6 +339,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
             onClearReply={() => setReplyTo(null)}
             onMore={() => setSheet('more')}
           />
+          </>
         ) : (
           <View style={{ padding: 14, borderTopWidth: 0.5, borderTopColor: c.bd, gap: 8 }}>
             <Text style={[type.footnote, { color: c.sub, textAlign: 'center' }]}>You&apos;re previewing {conv.title}.</Text>

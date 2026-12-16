@@ -49,6 +49,16 @@ try {
   const n = (await one(`select _publish_due_posts() n`)).n;
   const pd = await one(`select status, post_id from post_drafts where id = $1`, [d]);
   ok('due scheduled post is published', n >= 1 && pd.status === 'published' && !!(await one(`select 1 x from posts where id = $1 and body like 'scheduled hello%'`, [pd.post_id])));
+  const th = await one(`select id from threads limit 1`);
+  if (th) {
+    await asUser(a);
+    const d2 = (await one(`select save_post_draft(jsonb_build_object('type','text','body','harbor scheduled','thread_id',$1::text), now() + interval '10 minutes') id`, [th.id])).id;
+    await asOwner();
+    await c.query(`update post_drafts set publish_at = now() - interval '1 minute' where id = $1`, [d2]);
+    await c.query(`select _publish_due_posts()`);
+    const p2 = await one(`select p.thread_id from post_drafts d join posts p on p.id = d.post_id where d.id = $1`, [d2]);
+    ok('scheduled post keeps its Harbor', p2?.thread_id === th.id);
+  }
   ok('clients cannot run the publisher', !!(await (async () => { await asUser(a); return err(`select _publish_due_posts()`); })()));
   // spotlight
   await asUser(a);
@@ -79,6 +89,28 @@ try {
   await c.query(`select cancel_mentor_slot($1)`, [slot]);
   await asOwner();
   ok('learner cancel reopens the slot', (await one(`select status from mentor_slots where id = $1`, [slot])).status === 'open');
+  // ratings (0097)
+  const cls = (await one(`insert into classes (topic, title, host_id, starts_at, minutes) values ('sql', 'Joins deep dive', $1, now() - interval '2 hours', 60) returning id`, [a])).id;
+  await c.query(`insert into class_rsvps (class_id, user_id) values ($1, $2)`, [cls, b]);
+  await asUser(b);
+  const pending = (await one(`select my_pending_ratings() p`)).p;
+  ok('ended class shows up to rate', pending.some((x) => x.kind === 'class' && x.ref_id === cls));
+  await c.query(`select rate_mentor('class', $1, 5, 'Clear and patient')`, [cls]);
+  ok('cannot rate a class you did not sign up for', !!(await (async () => { await asOwner(); const z = await newUser('Zed'); await asUser(z); return err(`select rate_mentor('class', $1, 1)`, [cls]); })()));
+  await asUser(a);
+  ok('host cannot rate own class', !!(await err(`select rate_mentor('class', $1, 5)`, [cls])));
+  await asOwner();
+  const s2 = (await one(`insert into mentor_slots (mentor_id, starts_at, minutes, booked_by, status) values ($1, now() - interval '3 hours', 30, $2, 'booked') returning id`, [a, b])).id;
+  await asUser(b);
+  await c.query(`select rate_mentor('session', $1, 4)`, [s2]);
+  ok('invalid stars rejected', !!(await err(`select rate_mentor('session', $1, 7)`, [s2])));
+  const sum = (await one(`select mentor_rating_summary($1) s`, [a])).s;
+  ok('summary: 2 ratings, avg 4.5, comment visible', sum.count === 2 && Number(sum.avg) === 4.5 && sum.recent[0]?.comment === 'Clear and patient');
+  const board = (await one(`select mentor_leaderboard() b`)).b;
+  ok('mentor appears in the ranking with rating', board.some((x) => x.id === a && x.count === 2));
+  await asOwner();
+  const nudged = (await one(`select _rating_nudges() n`)).n;
+  ok('rate-it nudges go out for ended class/session', nudged >= 1 && !!(await one(`select 1 x from notifications where user_id = $1 and icon = 'star'`, [b])));
 } catch (e) {
   failed++;
   console.error(e);

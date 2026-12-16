@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import { Linking, Platform, Pressable, Share, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { rankFor } from '../data/rep';
+import { setSpotlight } from '../data/growth';
 import { useStore } from '../data/store';
 import type { Post } from '../data/types';
 import { haptic } from '../theme/haptics';
@@ -115,9 +116,10 @@ function ActionPill({ icon, label, onPress }: { icon: typeof Send; label: string
 }
 
 export function PostCard({ post, full, column, reason }: { post: Post; full?: boolean; column?: boolean; reason?: string }) {
-  const { state, actions } = useStore();
+  const { state, actions, showToast } = useStore();
   const meId = state.meId!;
   const author = state.users[post.authorId];
+  const isAdmin = !!state.users[meId]?.isAdmin;
   const thread = post.threadId ? state.threads.find((t) => t.id === post.threadId) : undefined;
   const squad = post.squadId ? state.squads.find((s) => s.id === post.squadId) : undefined;
   const project = post.projectId ? state.projects.find((p) => p.id === post.projectId) : undefined;
@@ -181,6 +183,9 @@ export function PostCard({ post, full, column, reason }: { post: Post; full?: bo
           ...(author.id !== meId ? [{ label: 'Not interested', onPress: () => actions.feedFeedback('hide_post', post.id) }] : []),
           ...(thread ? [{ label: `Show less from t/${thread.name}`, onPress: () => actions.feedFeedback('less_thread', thread.id) }] : []),
           ...(author.id !== meId ? [{ label: `Show less from ${author.username}`, onPress: () => actions.feedFeedback('less_author', author.id) }] : []),
+          ...(isAdmin && !post.id.startsWith('ann_')
+            ? [{ label: 'Make Project of the Week', onPress: () => setSpotlight(post.id).then(() => showToast('Project of the Week set. The author was told.'), (e) => showToast(e instanceof Error ? e.message : String(e))) }]
+            : []),
           { label: `View ${author.username}`, onPress: () => router.push(`/profile/${author.id}`) },
           ...(thread ? [{ label: `Open t/${thread.name}`, onPress: () => router.push(`/thread/${thread.id}`) }] : []),
           ...(author.id !== meId

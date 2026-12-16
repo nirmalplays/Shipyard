@@ -12,11 +12,13 @@ import { VERSION, WHATS_NEW } from './site/content.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://shipyardapp.vercel.app';
 
-const live = await (await fetch(`${SITE}/version.json`, { cache: 'no-store' })).json();
-if (live.version !== VERSION) throw new Error(`The site still says ${live.version}, not ${VERSION}. Deploy the website first.`);
-
 const ni = process.argv.indexOf('--notice');
 const notice = ni > 0 ? process.argv[ni + 1] : null;
+// A new APK needs the site to be live first; an OTA notice (--notice) doesn't.
+if (!notice) {
+  const live = await (await fetch(`${SITE}/version.json`, { cache: 'no-store' })).json();
+  if (live.version !== VERSION) throw new Error(`The site still says ${live.version}, not ${VERSION}. Deploy the website first.`);
+}
 const text =
   notice ?? `Shipyard ${VERSION} is out. ${WHATS_NEW} Update the app: open ${SITE.replace('https://', '')} on your phone and install the new version.`;
 const tag = notice ?? `Shipyard ${VERSION} is out.`;

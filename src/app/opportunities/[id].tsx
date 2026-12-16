@@ -35,6 +35,7 @@ import {
   type OppComment,
   type Opportunity,
 } from '../../data/opportunities';
+import { loadFit, type Fit } from '../../data/growth';
 import { useMe, useStore } from '../../data/store';
 import { haptic } from '../../theme/haptics';
 import { c, mono, sig, type, weight } from '../../theme/tokens';
@@ -62,6 +63,7 @@ export default function OpportunityPage() {
   const [teamSize, setTeamSize] = useState('4');
   const [joinMsg, setJoinMsg] = useState('');
   const [sheetErr, setSheetErr] = useState<string | null>(null);
+  const [fit, setFit] = useState<Fit | null>(null);
 
   const load = useCallback(() => {
     if (mode !== 'cloud' || !id) return;
@@ -71,6 +73,7 @@ export default function OpportunityPage() {
         setErr(null);
         setNow(Date.now());
         if (x) {
+          if (x.skills.length) loadFit(x.id).then(setFit).catch(() => {});
           const [cs, ts] = await Promise.all([loadComments(x.id), x.type === 'hackathon' || x.type === 'hiring_hackathon' ? loadTeams(x.id) : Promise.resolve([])]);
           setComments(cs);
           setTeams(ts);
@@ -242,7 +245,41 @@ export default function OpportunityPage() {
       <Text style={[type.body, { color: c.tx }]} selectable>
         {o.description}
       </Text>
-      {o.skills.length ? (
+      {fit && fit.skills.length ? (
+        <View style={{ gap: 10, padding: 14, borderRadius: 18, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd }}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+            <MonoLabel style={{ flex: 1 }}>Your fit</MonoLabel>
+            <Text style={{ fontFamily: mono, fontSize: 22, color: fit.score >= 70 ? sig.openToWork : fit.score >= 40 ? sig.gold : c.tx, ...weight(600) }}>{fit.score}%</Text>
+          </View>
+          {fit.skills.map((k) => (
+            <View key={k.skill} style={{ gap: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text style={[type.footnote, weight(500), { color: c.tx, flex: 1 }]} numberOfLines={1}>
+                  {k.skill}
+                  <Text style={{ color: c.sub, ...weight(400) }}>
+                    {k.source === 'cert' ? '  · certified' : k.source === 'practice' ? '  · from practice' : k.source === 'stack' ? '  · in your stack' : ''}
+                  </Text>
+                </Text>
+                {k.score < 70 && k.topic ? (
+                  <Pressable
+                    onPress={() => router.push({ pathname: '/skill-check', params: { mode: 'practice', topics: k.topic!, auto: '1' } })}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Practise ${k.skill}`}
+                    hitSlop={6}
+                  >
+                    <Text style={[type.caption, weight(600), { color: c.ac }]}>Practise</Text>
+                  </Pressable>
+                ) : null}
+                <Text style={{ fontFamily: mono, fontSize: 12, color: c.sub, width: 36, textAlign: 'right' }}>{k.score}%</Text>
+              </View>
+              <View style={{ height: 4, borderRadius: 2, backgroundColor: c.s2, overflow: 'hidden' }}>
+                <View style={{ width: `${Math.max(2, Math.min(100, k.score))}%`, height: 4, backgroundColor: k.score >= 70 ? sig.openToWork : k.score >= 40 ? sig.gold : c.faint }} />
+              </View>
+            </View>
+          ))}
+          <Text style={[type.caption, { color: c.sub }]}>From your certified Skill Check scores, practice and stack. Practise a skill to raise it.</Text>
+        </View>
+      ) : o.skills.length ? (
         <View style={{ gap: 6 }}>
           <MonoLabel>Skills</MonoLabel>
           <Wrap gap={6}>

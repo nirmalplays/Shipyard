@@ -4,7 +4,7 @@
 import { router } from 'expo-router';
 import { Bell, Compass, PartyPopper, Plus, Search, TrendingUp, Users } from 'lucide-react-native';
 import { ClipsIcon } from '../../components/ClipsIcon';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -23,6 +23,8 @@ import {
 import { fmtCount } from '../../components/PostCard';
 import { AccentTitle, Chip, Icon, MonoLabel, PressableScale, Tile, useWide } from '../../components/ui';
 import { CATEGORIES, loadExploreHub, type ExploreData, type ThreadCategory, useFocusLoad } from '../../data/explore';
+import { trendingHashtags } from '../../data/growth';
+import { openTag } from '../../components/Mentions';
 import { useMe, useStore } from '../../data/store';
 import { haptic } from '../../theme/haptics';
 import { c, sig, type, weight } from '../../theme/tokens';
@@ -81,6 +83,42 @@ function Pulse({ data }: { data: ExploreData | null }) {
             <Icon as={icon} size={15} color={i ? '#FFFFFF' : sig.violet} />
             <Text style={[type.buttonSmall, { color: i ? '#FFFFFF' : sig.violet }]}>{label}</Text>
           </PressableScale>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** The most used #tags this week. Hidden until there are some. */
+function TrendingTags() {
+  const { mode } = useStore();
+  const [tags, setTags] = useState<{ tag: string; posts: number }[]>([]);
+  useEffect(() => {
+    if (mode !== 'cloud') return;
+    let live = true;
+    trendingHashtags(7, 12)
+      .then((t) => live && setTags(t ?? []))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [mode]);
+  if (!tags.length) return null;
+  return (
+    <View>
+      <SectionHead label="Trending tags" title="What people are posting about" />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {tags.map((t) => (
+          <Pressable
+            key={t.tag}
+            onPress={() => openTag(t.tag)}
+            accessibilityRole="link"
+            accessibilityLabel={`#${t.tag}, ${t.posts} posts`}
+            style={({ pressed }) => ({ height: 34, paddingHorizontal: 14, borderRadius: 17, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: pressed ? c.s2 : c.s1, borderWidth: 0.5, borderColor: c.bd })}
+          >
+            <Text style={[type.footnote, weight(600), { color: c.ac }]}>#{t.tag}</Text>
+            <Text style={[type.caption, { color: c.sub }]}>{t.posts}</Text>
+          </Pressable>
         ))}
       </View>
     </View>
@@ -262,6 +300,7 @@ export default function Explore() {
 
         <LiveClassesRow items={data ? data.classes : null} cols={cols} />
         {pair(<TrendingPostsRow items={data ? data.posts : null} limit={6} />, <RisingBuildersRow items={data ? data.risers : null} limit={6} />)}
+        <TrendingTags />
         <TrendingThreadsRow items={data ? data.threads.slice(0, cols > 2 ? 6 : 4) : null} limit={6} cols={cols} />
         {wide ? (
           <View style={{ flexDirection: 'row', gap: 24, alignItems: 'flex-start' }}>

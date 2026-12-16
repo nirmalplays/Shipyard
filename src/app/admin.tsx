@@ -869,7 +869,8 @@ function OverviewTab({ onOpen, stats }: { onOpen: (t: Tab) => void; stats: Admin
   const actions: { label: string; onPress: () => void }[] = [
     { label: 'Post an announcement', onPress: () => onOpen('announce') },
     { label: 'Run a sponsored or collab ad', onPress: () => onOpen('ads') },
-    { label: 'Post a job, internship or hackathon listing', onPress: () => router.push('/opportunities/new') },
+    { label: 'Post a hackathon (shows in the Hackathons hub)', onPress: () => router.push({ pathname: '/opportunities/new', params: { type: 'hackathon' } }) },
+    { label: 'Post a job or internship listing', onPress: () => router.push('/opportunities/new') },
     { label: 'Review listings', onPress: () => onOpen('opps') },
     { label: 'Platform switches and banner', onPress: () => onOpen('controls') },
     { label: 'Send a notification', onPress: () => onOpen('notify') },

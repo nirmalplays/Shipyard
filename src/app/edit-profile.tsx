@@ -50,6 +50,7 @@ export default function EditProfile() {
   const [github, setGithub] = useState(me.links.github ?? '');
   const [linkedin, setLinkedin] = useState(me.links.linkedin ?? '');
   const [site, setSite] = useState(me.links.site ?? '');
+  const [leetcode, setLeetcode] = useState(me.links.leetcode ?? '');
 
   const save = () => {
     actions.updateMe({
@@ -59,7 +60,7 @@ export default function EditProfile() {
       stack,
       city: (otherCity.trim() || city).slice(0, 40),
       college: college.trim(),
-      links: { github: github.trim() || undefined, linkedin: linkedin.trim() || undefined, site: site.trim() || undefined },
+      links: { github: github.trim() || undefined, linkedin: linkedin.trim() || undefined, site: site.trim() || undefined, leetcode: leetcode.trim() || undefined },
     });
     router.back();
   };
@@ -97,6 +98,7 @@ export default function EditProfile() {
       <Input label="Not listed? Type your city" value={otherCity} onChangeText={setOtherCity} placeholder="e.g. Madurai" maxLength={40} autoCapitalize="words" />
       <Input label="College" value={college} onChangeText={setCollege} />
       <Input label="GitHub" value={github} onChangeText={setGithub} autoCapitalize="none" placeholder="github.com/you" />
+      <Input label="LeetCode" value={leetcode} onChangeText={setLeetcode} autoCapitalize="none" placeholder="leetcode.com/u/you" />
       <Input label="LinkedIn" value={linkedin} onChangeText={setLinkedin} autoCapitalize="none" placeholder="linkedin.com/in/you" />
       <Input label="Website" value={site} onChangeText={setSite} autoCapitalize="none" placeholder="you.dev" />
       <Button title="Save" onPress={save} disabled={stack.length === 0} />

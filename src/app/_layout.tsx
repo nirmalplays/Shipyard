@@ -44,6 +44,10 @@ const APP_SCREENS = [
   'game/[type]',
   'skill-check',
   'playground', // Career Playground (roles, roadmap, skill tree)
+  'mentors', // ranking + 1:1 booking + rating classes
+  'mentor-sessions',
+  'hackathons',
+  'tag/[tag]',
   'code/index',
   'code/[sheet]',
   'code/problem/[id]',
