@@ -152,6 +152,8 @@ async function nextTurn(row: Row, brief: string, turns: Turn[]) {
 }
 
 async function start(admin: Admin, uid: string, body: Record<string, unknown>) {
+  // Parked (not a shipped feature): new interviews only when INTERVIEW_ENABLED=1 is set as a function secret.
+  if (Deno.env.get('INTERVIEW_ENABLED') !== '1') return fail('The AI interviewer is not available yet.', 403);
   if (!aiConfigured()) return fail('The AI interviewer is not set up yet.', 503);
   const since = new Date(Date.now() - 86_400_000).toISOString();
   const { count } = await admin.from('interviews').select('id', { count: 'exact', head: true }).eq('user_id', uid).gte('created_at', since);
