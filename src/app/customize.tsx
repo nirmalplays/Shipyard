@@ -6,7 +6,7 @@ import { Award, Check, ChevronLeft, Lock, Sparkles } from 'lucide-react-native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AvatarWithFrame, CardFrame, cardFrameOverhang, wrapFrameUnderhang, DisplayName, PlateFill, PlateRow, ProfileCover, ProfileEffect, ProTag, RankPill, styledName } from '../components/Flair';
+import { AvatarWithFrame, CardFrame, cardFrameOverhang, wrapFrameUnderhang, DisplayName, IMG_PLATE_H, PlateFill, PlateRow, ProfileCover, ProfileEffect, ProTag, RankPill, styledName } from '../components/Flair';
 import { Button, Icon, useWide } from '../components/ui';
 import { Cosmetic, CosmeticType, equipCosmetic, invalidateFlair, loadMyCosmetics, loadRewardProfile, Rarity, RewardProfile } from '../data/rewards';
 import { supabase } from '../lib/supabase';
@@ -50,6 +50,9 @@ const TABS: { type: CosmeticType; label: string; hint: string }[] = [
 const BANNER_COLOURS = ['#5B3DF5', '#0B0A12', '#1E3A8A', '#0F766E', '#B45309', '#BE185D', '#E11D48', '#16A34A', '#0EA5E9', '#7C3AED', '#334155', '#A16207'];
 
 /** Showcase items first: illustrated, then shader art, then animated, then the classic flat ones. */
+/** One-line pitch shown on a bundle's header in Customize. */
+const BUNDLE_BLURB: Record<string, string> = { 'Anime Muses': 'Ten painted heroines that move: petals, neon, moonlight and sparks drift across your name.' };
+
 const artScore = (x: Cosmetic) => (x.art.illo ? 3 : x.art.fx ? 2 : x.art.animated ? 1 : 0);
 const isClassic = (x: Cosmetic) => x.type !== 'name_font' && x.type !== 'title' && x.type !== 'name_colour' && artScore(x) === 0;
 
@@ -159,6 +162,18 @@ export default function Customize() {
     .sort((a, b) => Number(b.equipped) - Number(a.equipped) || Number(b.owned) - Number(a.owned) || artScore(b) - artScore(a) || RARITY[b.rarity].rank - RARITY[a.rarity].rank);
   const showcase = list.filter((x) => !isClassic(x));
   const classic = list.filter(isClassic);
+  // Discord-style shop bundles: a named set of 3+ items in this tab gets its own section above the rest.
+  const bundles: [string, Cosmetic[]][] = [];
+  for (const x of showcase) {
+    const b = x.art.bundle;
+    if (!b) continue;
+    const hit = bundles.find(([n]) => n === b);
+    if (hit) hit[1].push(x);
+    else bundles.push([b, [x]]);
+  }
+  const shownBundles = bundles.filter(([, xs]) => xs.length >= 3);
+  const inBundle = new Set(shownBundles.flatMap(([, xs]) => xs.map((x) => x.id)));
+  const rest = showcase.filter((x) => !inBundle.has(x.id));
   const owned = items?.filter((x) => x.owned && x.unlockKind !== 'default').length ?? 0;
   const total = items?.filter((x) => x.unlockKind !== 'default').length ?? 0;
   const tabInfo = TABS.find((x) => x.type === tab)!;
@@ -234,10 +249,10 @@ export default function Customize() {
   const [reveal, setReveal] = useState({ tab, n: 6 });
   const revealN = reveal.tab === tab ? reveal.n : 6;
   useEffect(() => {
-    if (revealN >= showcase.length) return;
+    if (revealN >= rest.length) return;
     const id = requestAnimationFrame(() => setReveal({ tab, n: revealN + 4 }));
     return () => cancelAnimationFrame(id);
-  }, [tab, revealN, showcase.length]);
+  }, [tab, revealN, rest.length]);
   const tile = (x: Cosmetic) => <Tile key={x.id} item={x} width={tileW} trying={focus?.item?.id === x.id} onTry={onTry} me={me} />;
 
   const body = (
@@ -312,9 +327,23 @@ export default function Customize() {
               </View>
             ) : null}
 
+            {shownBundles.map(([name, xs]) => (
+              <View key={name} style={{ marginBottom: 22 }}>
+                <View style={{ borderRadius: 18, overflow: 'hidden', marginBottom: 12, borderWidth: 1, borderColor: D.bd2, backgroundColor: '#0B0B14', minHeight: 96, justifyContent: 'flex-end' }}>
+                  <PlateFill art={xs[0].art} live={false} />
+                  <View style={{ padding: 16 }}>
+                    <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.5, color: 'rgba(255,255,255,0.8)' }}>BUNDLE · {xs.length} {tabLabel(tab).toUpperCase()}</Text>
+                    <Text style={[{ fontSize: 26, lineHeight: 32, color: '#FFFFFF', marginTop: 4, textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 6 }, serifItalic]}>{name}</Text>
+                    {BUNDLE_BLURB[name] ? <Text style={[type.footnote, { color: 'rgba(255,255,255,0.85)', marginTop: 2, textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 4 }]}>{BUNDLE_BLURB[name]}</Text> : null}
+                  </View>
+                </View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>{xs.map(tile)}</View>
+              </View>
+            ))}
+            {shownBundles.length && rest.length ? <Text style={{ fontFamily: mono, fontSize: 10, letterSpacing: 1.5, color: D.faint, marginBottom: 10 }}>MORE</Text> : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
               <NoneTile width={tileW} slot={tab} selected={!equipped(tab)} trying={focus?.type === tab && !focus.item} onPress={() => tryOn(tab, null)} wideRow={tab === 'name_banner'} />
-              {showcase.slice(0, revealN).map(tile)}
+              {rest.slice(0, revealN).map(tile)}
             </View>
 
             {classic.length ? (
@@ -509,9 +538,9 @@ function TileImpl({ item, width, trying, onTry, me }: { item: Cosmetic; width: n
       );
     case 'name_banner':
       return (
-        <TileFrame {...common} height={84}>
+        <TileFrame {...common} height={item.art.img ? IMG_PLATE_H + 26 : 84}>
           <View style={{ width: '100%', paddingHorizontal: 14 }}>
-            <MemberRow me={me} banner={item} height={58} />
+            <MemberRow me={me} banner={item} height={item.art.img ? IMG_PLATE_H : 58} />
           </View>
         </TileFrame>
       );

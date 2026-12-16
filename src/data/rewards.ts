@@ -94,6 +94,10 @@ export interface CosmeticArt {
   illo?: string;
   /** Painted namecards: a picture key from fx/namecardImages (illo is then its animated overlay). */
   img?: string;
+  /** Painted namecards: where the face sits, as a % from the top (keeps it in frame on wide, short plates). */
+  fy?: number;
+  /** Shop bundle this item belongs to (shown as a section in Customize). */
+  bundle?: string;
 }
 export interface Cosmetic {
   id: string;

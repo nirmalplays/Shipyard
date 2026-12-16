@@ -2,3 +2,7 @@
 // also removes its "push token listeners are not supported on web" console warning.
 export function usePushNotifications(_userId: string | null | undefined) {}
 export async function unregisterPush() {}
+/** Web never asks for phone notification permission: the "turn on notifications" card stays hidden. */
+export function usePushPermission(_userId: string | null | undefined) {
+  return { off: false, turnOn: async () => {} };
+}

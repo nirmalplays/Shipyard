@@ -191,6 +191,9 @@ export function ProfileCover({ art, height = 120, style, children, bannerColor, 
  * pan, a light sweep crosses it every few seconds, particles float over it, and the left side is shaded so the name
  * reads. Still (no animation) when not live or when the user prefers reduced motion.
  */
+/** Height of a painted nameplate row (taller than a plain plate so faces show). */
+export const IMG_PLATE_H = 80;
+
 function ImgPlate({ art, live }: { art: CosmeticArt; live?: boolean }) {
   const reduced = useReducedMotion();
   const on = !!live && !reduced;
@@ -207,7 +210,7 @@ function ImgPlate({ art, live }: { art: CosmeticArt; live?: boolean }) {
       cancelAnimation(sweep);
     };
   }, [on, t, sweep]);
-  const pan = useAnimatedStyle(() => ({ transform: [{ scale: 1.06 + 0.06 * t.value }, { translateX: -8 * t.value }, { translateY: 1.5 * t.value }] }));
+  const pan = useAnimatedStyle(() => ({ transform: [{ scale: 1.02 + 0.04 * t.value }, { translateX: -5 * t.value }] }));
   const shine = useAnimatedStyle(() => ({
     opacity: sweep.value > 0.01 && sweep.value < 0.99 ? 1 : 0,
     transform: [{ translateX: -w * 0.4 + sweep.value * w * 1.6 }, { skewX: '-20deg' }],
@@ -216,7 +219,7 @@ function ImgPlate({ art, live }: { art: CosmeticArt; live?: boolean }) {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={(e) => setW(e.nativeEvent.layout.width)} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Animated.View style={[StyleSheet.absoluteFill, pan]}>
-        <Image source={src} style={{ width: '100%', height: '100%' }} contentFit="cover" contentPosition="right" transition={0} />
+        <Image source={src} style={{ width: '100%', height: '100%' }} contentFit="cover" contentPosition={{ right: 0, top: `${art.fy ?? 35}%` }} transition={0} />
       </Animated.View>
       {art.illo ? <IlloLayer slot="plate" illo={art.illo} colors={art.colors} live={on} /> : null}
       {on && w > 0 ? (
@@ -307,8 +310,10 @@ export function PlateFill({ art, live }: { art: CosmeticArt; live?: boolean }) {
 
 /** A full-width nameplate behind a profile's name row, the same look as member-list rows. */
 export function PlateRow({ art, live, children, height = 58 }: { art: CosmeticArt; live?: boolean; children: React.ReactNode; height?: number }) {
+  // Painted namecards get a taller plate so the character's face reads.
+  const h = art.img ? Math.max(height, IMG_PLATE_H) : height;
   return (
-    <View style={{ alignSelf: 'stretch', minHeight: height, borderRadius: 14, overflow: 'hidden', justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 6, backgroundColor: '#0B0B14', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)' }}>
+    <View style={{ alignSelf: 'stretch', minHeight: h, borderRadius: 14, overflow: 'hidden', justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 6, backgroundColor: '#0B0B14', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)' }}>
       <PlateFill art={art} live={live} />
       {children}
     </View>
