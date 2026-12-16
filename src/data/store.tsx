@@ -47,6 +47,7 @@ async function needsSecondFactor() {
 
 const DEMO_KEY = 'shipyard-state';
 const MODE_KEY = 'shipyard-mode';
+const AUTH_LINKS_KEY = 'shipyard-auth-links-done';
 /** Ambassador invite code from a /welcome?invite= link, redeemed right after the new profile is created. */
 export const INVITE_KEY = 'shipyard-invite';
 const cloudKey = (id: string) => `shipyard-cloud-${id}`;
@@ -435,19 +436,28 @@ function useStoreValue() {
       const access = params.get('access_token');
       const refresh = params.get('refresh_token');
       const code = params.get('code');
-      if (params.get('type') === 'recovery') setRecovery(true);
+      const isRecovery = params.get('type') === 'recovery';
+      // Android hands the launch link back on every restart (update reload, reopening from Recents). Handle each link
+      // once, or an old reset link signs you in again and asks for a new password a second time.
+      const fp = (access ?? code ?? url).slice(-48);
+      const done: string[] = JSON.parse((await AsyncStorage.getItem(AUTH_LINKS_KEY).catch(() => null)) ?? '[]');
+      if (done.includes(fp)) return;
+      await AsyncStorage.setItem(AUTH_LINKS_KEY, JSON.stringify([...done, fp].slice(-10))).catch(() => undefined);
       try {
         if (access && refresh) {
           const { error: e } = await supabase.auth.setSession({ access_token: access, refresh_token: refresh });
           if (e) throw e;
+          if (isRecovery) setRecovery(true);
         } else if (code) {
           const { error: e } = await supabase.auth.exchangeCodeForSession(code);
           if (e) throw e;
+          if (isRecovery) setRecovery(true);
         } else if (params.get('error_description') || params.get('error')) {
           setError(`Google sign-in failed: ${params.get('error_description') || params.get('error')}`);
         }
       } catch (e) {
-        setError(`Google sign-in failed: ${e instanceof Error ? e.message : String(e)}`);
+        const why = e instanceof Error ? e.message : String(e);
+        setError(isRecovery ? 'That reset link has expired or was already used. Send a new one from "Forgot password?".' : `Google sign-in failed: ${why}`);
       }
     };
     const linkSub = Linking.addEventListener('url', (e) => handleAuthUrl(e.url));

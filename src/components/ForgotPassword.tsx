@@ -1,4 +1,4 @@
-// Forgot password: we email a reset link (and a 6-digit code once a custom mail template is set up).
+// Forgot password: we email a reset link and an 8-digit code.
 // The link signs the member in and the app asks for a new password (NewPasswordSheet); the code works in place.
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -65,13 +65,13 @@ export function ForgotPassword({ initialEmail, onDone, onBack }: { initialEmail:
     <View style={{ gap: 14 }}>
       <Text style={[type.title, { color: c.tx }]}>{step === 'email' ? 'Reset your password' : 'Check your email'}</Text>
       <Text style={[type.callout, { color: c.sub }]}>
-        {step === 'email' ? 'We will email you a reset link.' : 'Open the reset link on this device. It brings you back here to choose a new password. Got a 6-digit code instead? Enter it below.'}
+        {step === 'email' ? 'We will email you a reset link.' : 'Open the reset link on this device. It brings you back here to choose a new password. Or type the 8-digit code from the same email below.'}
       </Text>
       {step === 'email' ? (
         <Input label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" autoCapitalize="none" keyboardType="email-address" autoComplete="email" onSubmitEditing={send} />
       ) : (
         <>
-          <Input label="Code" value={code} onChangeText={(t: string) => setCode(t.replace(/\D/g, '').slice(0, 10))} placeholder="123456" keyboardType="number-pad" autoComplete="one-time-code" />
+          <Input label="Code" value={code} onChangeText={(t: string) => setCode(t.replace(/\D/g, '').slice(0, 10))} placeholder="12345678" keyboardType="number-pad" autoComplete="one-time-code" />
           <Input label="New password" value={pw} onChangeText={setPw} placeholder="At least 8 characters" secureTextEntry autoComplete="new-password" />
           <Input label="Confirm new password" value={pw2} onChangeText={setPw2} placeholder="Same again" secureTextEntry autoComplete="new-password" onSubmitEditing={reset} />
         </>
