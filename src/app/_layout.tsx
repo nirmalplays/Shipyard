@@ -21,7 +21,7 @@ import { Toast } from '../components/Toast';
 import { UpdateBanner } from '../components/UpdateBanner';
 import { useWide } from '../components/ui';
 import { StoreProvider, useStore } from '../data/store';
-import { setActivePath, usePushNotifications } from '../lib/push';
+import { setActivePath, setPushReady, takePendingHref, usePushNotifications } from '../lib/push';
 import { useAutoUpdate } from '../lib/autoUpdate';
 import { loadHapticLevel } from '../theme/haptics';
 import { c, scheme } from '../theme/tokens';
@@ -119,8 +119,20 @@ function Gate() {
     const target = status === 'out' ? '/welcome' : status === 'onboarding' ? '/onboarding' : ADMIN_SITE ? '/admin' : '/';
     const openedLegalPage = prev === 'loading' && PUBLIC_PATHS.includes(bootPath.current) && bootPath.current !== '/welcome';
     const deepLinkIntoApp = prev === 'loading' && status === 'in' && !PUBLIC_PATHS.includes(bootPath.current) && bootPath.current !== '/onboarding';
-    if (openedLegalPage || deepLinkIntoApp) return;
+    if (status !== 'in') setPushReady(false);
+    if (openedLegalPage || deepLinkIntoApp) {
+      if (status === 'in') {
+        const tapped = takePendingHref();
+        if (tapped) setTimeout(() => router.push(tapped as never), 0);
+      }
+      return;
+    }
     router.replace(target);
+    // A notification tapped while the app was starting: open it on top of Home (so Back returns to Home).
+    if (status === 'in') {
+      const tapped = takePendingHref();
+      if (tapped) setTimeout(() => router.push(tapped as never), 50);
+    }
   }, [status]);
   // The admin website is only the console: any member-app page (feed, profiles, chats...) bounces back to /admin.
   const pathname = usePathname();

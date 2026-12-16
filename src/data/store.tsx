@@ -463,12 +463,12 @@ function useStoreValue() {
     };
   }, [go, startCloud]);
 
-  // Safety net for dropped live updates: a light catch-up every 20 seconds while the app is open.
+  // Safety net for dropped live updates: a light catch-up every 10 seconds while the app is open.
   useEffect(() => {
     if (mode !== 'cloud') return;
     const id = setInterval(() => {
       if (RNAppState.currentState === 'active') catchUpRef.current();
-    }, 20_000);
+    }, 10_000);
     return () => clearInterval(id);
   }, [mode]);
 
@@ -797,6 +797,23 @@ function useStoreValue() {
       /** Pulls in any messages the live connection missed (opening a chat, a notification tap). */
       syncMessages() {
         catchUpRef.current();
+      },
+      /** Fast catch-up for the chat that's open: new messages in this one conversation since its latest. */
+      syncChat(conversationId: string) {
+        const s = stateRef.current;
+        if (!s || !isCloud()) return;
+        let latest = 0;
+        for (const m of s.messages) if (m.conversationId === conversationId && !m.failed && m.createdAt > latest) latest = m.createdAt;
+        fetchMessagesSince([conversationId], Math.max(latest - 30_000, Date.now() - 3 * 86_400_000))
+          .then((fresh) =>
+            update((st) => {
+              const have = new Map(st.messages.map((m) => [m.id, m]));
+              const add = fresh.filter((m) => !st.blocked.includes(m.senderId) && (!have.has(m.id) || mediaArrived(have.get(m.id)!, m)));
+              if (!add.length) return st;
+              return { ...st, messages: add.reduce((acc, m) => upsertById(acc, m), st.messages) };
+            }),
+          )
+          .catch(() => {});
       },
       async mediaUrl(media: MediaInfo): Promise<string | null> {
         if (media.uri) return media.uri;

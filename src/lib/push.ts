@@ -12,10 +12,40 @@ const enabled = Platform.OS === 'android';
 
 /** The screen on top right now (e.g. "/chat/pool"), kept by the root layout. */
 let activePath = '';
+/**
+ * Where a notification should open. Android hands FCM data over in different places depending on whether the app
+ * was open, in the background or closed, so look in all of them.
+ */
 const hrefOf = (n: Notifications.Notification) => {
-  const h = n.request.content.data?.href;
-  return typeof h === 'string' ? h : '';
+  const content = n.request.content as { data?: Record<string, unknown>; dataString?: string };
+  const trigger = n.request.trigger as { remoteMessage?: { data?: Record<string, unknown> }; payload?: Record<string, unknown> } | null;
+  let fromString: unknown;
+  try {
+    fromString = content.dataString ? (JSON.parse(content.dataString) as Record<string, unknown>).href : undefined;
+  } catch {
+    fromString = undefined;
+  }
+  for (const h of [content.data?.href, trigger?.remoteMessage?.data?.href, trigger?.payload?.href, fromString]) {
+    if (typeof h === 'string' && h.startsWith('/')) return h;
+  }
+  return '';
 };
+
+// A tap that arrives before the app has finished signing in (cold start) waits here; the root layout opens it once
+// the member is in, after its own "go to Home" redirect, so the tap isn't overridden.
+let pendingHref: string | null = null;
+let ready = false;
+const handled = new Set<string>();
+/** The root layout calls this once the signed-in app is showing; returns a tapped notification's screen, if any. */
+export function takePendingHref(): string | null {
+  ready = true;
+  const h = pendingHref;
+  pendingHref = null;
+  return h;
+}
+export function setPushReady(r: boolean) {
+  ready = r;
+}
 
 if (enabled) {
   Notifications.setNotificationHandler({
@@ -56,8 +86,28 @@ async function register(): Promise<string | null> {
 }
 
 function openFrom(response: Notifications.NotificationResponse | null) {
-  const href = response?.notification.request.content.data?.href;
-  if (typeof href === 'string' && href.startsWith('/')) router.push(href as never);
+  if (!response) return;
+  // getLastNotificationResponseAsync returns the same tap on every launch: open it only once.
+  const key = response.notification.request.identifier + ':' + response.notification.date;
+  if (handled.has(key)) return;
+  handled.add(key);
+  try {
+    Notifications.clearLastNotificationResponse();
+  } catch {
+    // older native builds
+  }
+  const href = hrefOf(response.notification) || '/notifications';
+  if (!ready) {
+    pendingHref = href;
+    return;
+  }
+  router.push(href as never);
+}
+
+// Registered at load (not after sign-in) so a tap that launched the app is never missed.
+if (enabled) {
+  Notifications.addNotificationResponseReceivedListener(openFrom);
+  Notifications.getLastNotificationResponseAsync().then(openFrom).catch(() => undefined);
 }
 
 /** Registers this phone for notifications while someone is signed in, and routes notification taps. */
@@ -65,14 +115,10 @@ export function usePushNotifications(userId: string | null | undefined) {
   useEffect(() => {
     if (!enabled || !userId) return;
     register().catch(() => undefined);
-    // Tapped while the app was closed.
-    Notifications.getLastNotificationResponseAsync().then(openFrom).catch(() => undefined);
-    const tap = Notifications.addNotificationResponseReceivedListener(openFrom);
     const refresh = Notifications.addPushTokenListener(({ data }) => {
       if (typeof data === 'string') supabase.rpc('register_push_token', { p_token: data, p_platform: 'android' });
     });
     return () => {
-      tap.remove();
       refresh.remove();
     };
   }, [userId]);

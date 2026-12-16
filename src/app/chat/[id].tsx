@@ -2,11 +2,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { BarChart3, ChevronLeft, Clapperboard, Code2, Ellipsis, FileText, Phone, Trophy, Video } from 'lucide-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { AppState, FlatList, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { KAV } from '../../components/KAV';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Composer, dayLabel, MessageItem, pickFile, REACTIONS, TAGS } from '../../components/chat';
 import { useAllMention } from '../../components/Mentions';
+import { TypingBubble } from '../../components/TypingBubble';
 import { seenByMessage, useReadStates } from '../../lib/readReceipts';
 import { mentionsMe } from '../../lib/mentionsMe';
 import { RightRail } from '../../components/RightRail';
@@ -65,9 +66,8 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
   const list = useRef<FlatList<Row>>(null);
   const isMember = conv?.memberIds.includes(meId) ?? false;
   const isPool = conv?.kind === 'pool';
-  // Typing indicator for members (off in The Pool: too many people to be useful).
-  const { typers, ping } = useTyping(conv?.id, meId, mode === 'cloud' && isMember && !isPool);
-  const typingNames = typers.map((u) => state.users[u]?.name.split(' ')[0] ?? 'Someone');
+  // Typing indicator for members (Pool included: the bubble shows up to three faces).
+  const { typers, ping } = useTyping(conv?.id, meId, mode === 'cloud' && isMember);
   const hasTags = isPool || (conv && conv.kind !== 'dm' && conv.kind !== 'squad');
   // Classes in Pod and group chats (rights: schedule directly, or propose for a vote).
   const chatCls = useChatClasses(conv?.id, mode === 'cloud' && isMember && !!conv && conv.kind !== 'dm' && !isPool);
@@ -76,6 +76,15 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
   // Opening a chat (often from a notification) fetches anything the live connection missed.
   useEffect(() => {
     if (mode === 'cloud') actions.syncMessages();
+  }, [mode, id, actions]);
+  // While this chat is on screen, check it every 3 seconds too: if the live connection lags or drops (common on
+  // mobile data), new messages still show up within a few seconds instead of waiting for the app-wide catch-up.
+  useEffect(() => {
+    if (mode !== 'cloud' || !id) return;
+    const tick = setInterval(() => {
+      if (AppState.currentState === 'active') actions.syncChat(id);
+    }, 3000);
+    return () => clearInterval(tick);
   }, [mode, id, actions]);
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   useEffect(() => {
@@ -378,11 +387,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
           </View>
         ) : isMember ? (
           <>
-          {typingNames.length ? (
-            <Text style={[type.caption, { color: c.sub, paddingHorizontal: 18, paddingBottom: 4 }]} accessibilityLiveRegion="polite">
-              {typingNames.length === 1 ? `${typingNames[0]} is typing…` : typingNames.length === 2 ? `${typingNames[0]} and ${typingNames[1]} are typing…` : `${typingNames[0]} and ${typingNames.length - 1} others are typing…`}
-            </Text>
-          ) : null}
+          <TypingBubble userIds={typers} />
           <Composer
             onTyping={ping}
             conversationId={conv.id}

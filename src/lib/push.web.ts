@@ -8,3 +8,7 @@ export function usePushPermission(_userId: string | null | undefined) {
 }
 
 export function setActivePath(_path: string) {}
+export function takePendingHref(): string | null {
+  return null;
+}
+export function setPushReady(_r: boolean) {}
