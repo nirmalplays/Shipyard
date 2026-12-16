@@ -175,7 +175,7 @@ export default function Profile() {
             <PlateRow art={banner.art} live>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '62%' }}>
                 <View style={{ flexShrink: 1 }}>
-                  <DisplayName name={u.name} colour={null} font={flair?.font?.art} textStyle={{ fontSize: 22, letterSpacing: -0.6, ...weight(500), textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } }} baseColor="#FFFFFF" live />
+                  <DisplayName name={u.name} colour={flair?.colour?.art} font={flair?.font?.art} textStyle={{ fontSize: 22, letterSpacing: -0.6, ...weight(500), textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } }} baseColor="#FFFFFF" live />
                 </View>
                 <VerifiedMark kind={flair?.verifiedKind} size={20} />
               </View>

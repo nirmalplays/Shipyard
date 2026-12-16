@@ -453,12 +453,13 @@ export function DisplayName({
 }) {
   // A name colour can carry its own type style (Terminal is mono); an equipped name font wins.
   const styled = styledName(name, font ?? (colour?.style || colour?.wrap ? colour : null));
-  const solid = banner && !colour?.fx ? plateInk(banner) : colour?.hex ?? (colour ? nameColour(colour.color) : (baseColor ?? nameColour(undefined)));
+  // The member's name colour always wins; a nameplate alone sets readable ink (white on illustrated plates).
+  const solid = colour ? (colour.hex ?? nameColour(colour.color)) : banner ? plateInk(banner) : (baseColor ?? nameColour(undefined));
   const baseStyle = [type.bodyMedium, textStyle, styled.style, { color: solid }, banner?.illo ? { textShadowColor: 'rgba(0,0,0,0.65)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } } : null];
   const fontSize = StyleSheet.flatten(baseStyle)?.fontSize ?? 15;
   const label = colour?.fx ? (
     <FxName text={styled.text} fx={colour.fx} colors={colour.colors} stillColor={colour.hex} glow={colour.glow} live={live} fontSize={fontSize} fallbackStyle={baseStyle} numberOfLines={numberOfLines} />
-  ) : !banner && colour?.animated && colour.cycle?.length ? (
+  ) : colour?.animated && colour.cycle?.length ? (
     <CycleText colors={colour.cycle} style={baseStyle} numberOfLines={numberOfLines}>
       {styled.text}
     </CycleText>

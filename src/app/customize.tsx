@@ -380,7 +380,7 @@ function PreviewImpl({
               <PlateRow art={banner.art} live={slot === 'name_banner'}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '62%' }}>
                   <View style={{ flexShrink: 1 }}>
-                    <DisplayName name={me.name} font={font?.art} textStyle={[{ fontSize: 22, lineHeight: 28, letterSpacing: -0.5, textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } }, weight(600)]} baseColor="#FFFFFF" live />
+                    <DisplayName name={me.name} colour={colour?.art} font={font?.art} textStyle={[{ fontSize: 22, lineHeight: 28, letterSpacing: -0.5, textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } }, weight(600)]} baseColor="#FFFFFF" live />
                   </View>
                   {rp ? <RankPill rank={rp.rank} /> : null}
                 </View>
@@ -416,7 +416,7 @@ function MemberRow({ me, banner, colour, font, frame, live, height = 56 }: { me:
       <View style={{ flex: 1, minWidth: 0 }}>
         <DisplayName
           name={me.name}
-          colour={banner ? null : colour?.art}
+          colour={colour?.art}
           font={font?.art}
           textStyle={[type.callout, weight(600), { textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } }]}
           baseColor="#FFFFFF"
