@@ -1,6 +1,7 @@
 // Inbox: who's active now (The Pool first), then Chats (DMs) / Study Buddy / Groups / Pods / Suggestions.
 // Study Buddy shows your buddy (one tap to message) and anyone who chose you, so you can choose them back here.
 // Message and friend requests sit behind a small "Requests" link at the top of Chats, the way most messengers do it.
+import { mentionsMe } from '../lib/mentionsMe';
 import { router } from 'expo-router';
 import { ChevronLeft, ChevronRight, Compass, PenSquare, Search, Sparkles, UserPlus } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -77,6 +78,11 @@ export default function Inbox() {
   const unreadCount = (cv: { id: string; lastReadAt: number }) =>
     state.messages.filter((x) => x.conversationId === cv.id && x.createdAt > cv.lastReadAt && x.senderId !== me.id && x.senderId !== 'bot' && x.senderId !== 'system' && !x.parentId && !state.blocked.includes(x.senderId)).length;
   const poolUnread = pool && pool.memberIds.includes(me.id) ? unreadCount(pool) : 0;
+  // WhatsApp's "@" marker: an unread message in the chat mentions me, uses @all, or replies to me.
+  const msgById = useMemo(() => new Map(state.messages.map((m) => [m.id, m])), [state.messages]);
+  const mentionedIn = (cv: { id: string; lastReadAt: number }) =>
+    state.messages.some((x) => x.conversationId === cv.id && x.createdAt > cv.lastReadAt && !x.parentId && mentionsMe(x, me, (id) => msgById.get(id)));
+  const poolMention = !!poolUnread && !!pool && mentionedIn(pool);
 
   const all = mine
     .filter((cv) => cv.accepted !== false)
@@ -84,7 +90,7 @@ export default function Inbox() {
       const other = cv.kind === 'dm' ? state.users[cv.memberIds.find((x) => x !== me.id) ?? ''] : undefined;
       const m = last(cv.id);
       const count = unreadCount(cv);
-      return { cv, other, m, unread: count > 0, count, title: other?.username ?? cv.title, at: m?.createdAt ?? 0 };
+      return { cv, other, m, unread: count > 0, count, at_me: count > 0 && cv.kind !== 'dm' && mentionedIn(cv), title: other?.username ?? cv.title, at: m?.createdAt ?? 0 };
     })
     .sort((a, b) => b.at - a.at);
   const unreadBy = (t: Tab) => all.filter((r) => r.unread && tabOf(r.cv) === t).length;
@@ -208,7 +214,7 @@ export default function Inbox() {
                     </View>
                     {poolUnread ? (
                       <View style={{ position: 'absolute', top: -2, right: -4, minWidth: 22, height: 22, paddingHorizontal: 5, borderRadius: 11, backgroundColor: c.badge, borderWidth: 2, borderColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>
-                        <Text style={[type.badge, { color: '#FFFFFF', fontSize: 11, lineHeight: 13 }]}>{poolUnread > 99 ? '99+' : poolUnread}</Text>
+                        <Text style={[type.badge, { color: '#FFFFFF', fontSize: 11, lineHeight: 13 }]}>{poolMention ? '@ ' : ''}{poolUnread > 99 ? '99+' : poolUnread}</Text>
                       </View>
                     ) : null}
                     <View style={{ position: 'absolute', bottom: -4, alignSelf: 'center', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, backgroundColor: sig.live, borderWidth: 2, borderColor: c.bg }}>
@@ -371,7 +377,7 @@ export default function Inbox() {
                 </View>
               ) : (
                 <View>
-                  {rows.map(({ cv, other, m, unread, count, title }) => {
+                  {rows.map(({ cv, other, m, unread, count, at_me, title }) => {
                     const tag = KIND_TAG[cv.kind];
                     const on = !!other?.lastSeenAt && now - other.lastSeenAt < ACTIVE_MS;
                     return (
@@ -398,6 +404,11 @@ export default function Inbox() {
                             {m ? ` · ${timeAgo(m.createdAt)}` : ''}
                           </Text>
                         </View>
+                        {at_me ? (
+                          <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: c.ac, alignItems: 'center', justifyContent: 'center', marginRight: 4 }}>
+                            <Text style={[type.badge, { color: '#FFFFFF', fontSize: 12, lineHeight: 14 }]}>@</Text>
+                          </View>
+                        ) : null}
                         {unread ? (
                           <View style={{ minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, backgroundColor: c.ac, alignItems: 'center', justifyContent: 'center' }}>
                             <Text style={[type.badge, { color: '#FFFFFF', fontSize: 11, lineHeight: 13 }]}>{count > 99 ? '99+' : count}</Text>

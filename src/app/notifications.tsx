@@ -29,7 +29,7 @@ import {
   UserCheck,
   UserPlus,
   Users,
-  Video,
+  Video, Reply
 } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -48,6 +48,7 @@ import { c, sig, type, weight } from '../theme/tokens';
 const ICONS: Record<string, LucideIcon> = {
   'user-plus': UserPlus,
   'at-sign': AtSign,
+  reply: Reply,
   heart: Heart,
   'phone-missed': PhoneMissed,
   'user-check': UserCheck,

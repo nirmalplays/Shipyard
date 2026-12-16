@@ -150,7 +150,7 @@ Deno.serve(async (req) => {
       return Response.json({ sent, error: lastError || undefined });
     }
     if (kind === 'message') {
-      const { data: m } = await db.from('messages').select('id, conversation_id, sender_id, type, body, media, parent_id, deleted_at').eq('id', id).maybeSingle();
+      const { data: m } = await db.from('messages').select('id, conversation_id, sender_id, type, body, media, parent_id, reply_to_id, deleted_at').eq('id', id).maybeSingle();
       if (!m || m.deleted_at) return Response.json({ sent: 0 });
       const { data: conv } = await db.from('conversations').select('id, kind, title').eq('id', m.conversation_id).maybeSingle();
       if (!conv) return Response.json({ sent: 0 });
@@ -158,7 +158,21 @@ Deno.serve(async (req) => {
       const { data: members } = await db.from('conversation_members').select('user_id, muted_until, last_read_at').eq('conversation_id', m.conversation_id);
       const all = (members ?? []) as { user_id: string; muted_until: string | null; last_read_at: string | null }[];
       if (conv.kind !== 'dm' && all.length > MAX_GROUP_PUSH) return Response.json({ sent: 0, skipped: 'large group' });
-      const to = all.filter((x) => x.user_id !== m.sender_id && !(x.muted_until && x.muted_until > now));
+      // People this message replies to or @mentions get their own "replied to you" / "mentioned you" notification
+      // (database triggers), so they're left out of the chat summary push: one banner per message, like WhatsApp.
+      const own = new Set<string>();
+      if (conv.kind !== 'dm') {
+        if (m.reply_to_id) {
+          const { data: target } = await db.from('messages').select('sender_id').eq('id', m.reply_to_id).maybeSingle();
+          if (target?.sender_id) own.add(target.sender_id as string);
+        }
+        const handles = [...(m.body ?? '').matchAll(/(?:^|[^A-Za-z0-9_.@])@([A-Za-z0-9_.]{2,30}[A-Za-z0-9_])/g)].map((x) => x[1].toLowerCase()).slice(0, 10);
+        if (handles.length) {
+          const { data: ps } = await db.from('profiles').select('id, username').in('username', handles);
+          for (const p of ps ?? []) own.add(p.id as string);
+        }
+      }
+      const to = all.filter((x) => x.user_id !== m.sender_id && !own.has(x.user_id) && !(x.muted_until && x.muted_until > now));
       if (!to.length) return Response.json({ sent: 0 });
 
       // Recent chat lines (last day, newest 40) to build each person's unread summary from.

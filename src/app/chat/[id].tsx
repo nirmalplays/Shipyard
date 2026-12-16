@@ -7,10 +7,12 @@ import { KAV } from '../../components/KAV';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Composer, dayLabel, MessageItem, pickFile, REACTIONS, TAGS } from '../../components/chat';
 import { useAllMention } from '../../components/Mentions';
+import { seenByMessage, useReadStates } from '../../lib/readReceipts';
+import { mentionsMe } from '../../lib/mentionsMe';
 import { RightRail } from '../../components/RightRail';
 import { ReportSheet } from '../../components/ReportSheet';
 import { Sheet } from '../../components/Sheet';
-import { Avatar, Button, Chip, Empty, Icon, Input, MonoLabel, Tile, useWide, Wrap } from '../../components/ui';
+import { Avatar, Button, Chip, Empty, Icon, Input, MonoLabel, Tile, timeAgo, useWide, Wrap } from '../../components/ui';
 import { WinComposer } from '../../components/WinComposer';
 import { cloud } from '../../data/cloud';
 import { CallKind, placeCall } from '../../data/calls';
@@ -114,6 +116,30 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
     // Newest first: the list is inverted, so it opens at the latest message like every messenger.
     return out.reverse();
   }, [messages, readAt, meId]);
+
+  // Seen: each member's avatar under the newest message they've read (Instagram). DMs say "Seen" under yours.
+  const reads = useReadStates(conv?.id, mode === 'cloud' && isMember);
+  const seen = useMemo(() => seenByMessage(messages, reads, meId), [messages, reads, meId]);
+  const [seenSheet, setSeenSheet] = useState<string[] | null>(null);
+  // Messages that @mention me, @all, or reply to me (WhatsApp's "@" marker); unread ones get a jump button.
+  const meUser = state.users[meId];
+  const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
+  const pointsAtMe = useMemo(() => {
+    const out = new Set<string>();
+    if (!meUser) return out;
+    for (const m of messages) if (mentionsMe(m, meUser, (x) => byId.get(x))) out.add(m.id);
+    return out;
+  }, [messages, meUser, byId]);
+  const [jumpedTo, setJumpedTo] = useState<Set<string>>(() => new Set());
+  const pendingMentions = messages.filter((m) => pointsAtMe.has(m.id) && m.createdAt > readAt && !jumpedTo.has(m.id));
+  const jumpToMention = () => {
+    const m = pendingMentions[0];
+    if (!m) return;
+    haptic('tap');
+    const index = rows.findIndex((r) => r.id === m.id);
+    if (index >= 0) list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
+    setJumpedTo((s) => new Set(s).add(m.id));
+  };
   const unreadIndex = rows.findIndex((r) => r.kind === 'unread');
   useEffect(() => {
     // Jump once to where the member left off, if that is above the first screen.
@@ -201,7 +227,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
   ];
 
   const header = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingRight: 10, paddingLeft: 4, borderBottomWidth: 0.5, borderBottomColor: c.bd }}>
+    <View style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingRight: 10, paddingLeft: 4, borderBottomWidth: 0.5, borderBottomColor: c.bd }}>
       {!wide && !embedded ? (
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/inbox'))} style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Back">
           <Icon as={ChevronLeft} size={24} color={c.tx} />
@@ -254,7 +280,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
         {header}
         <ChatClassBanner classes={chatCls.classes} />
         {hasTags ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 14, paddingVertical: 10 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 14, paddingVertical: 10 }}>
             {TAGS.map((t) => (
               <Chip key={t.key} label={t.label} selected={filter === t.key} onPress={() => setFilter(t.key)} />
             ))}
@@ -295,10 +321,28 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
                 <View style={{ flex: 1, height: 0.5, backgroundColor: c.ac }} />
               </View>
             ) : (
-              <MessageItem m={item.m} prev={item.prev} onLongPress={onLongPressMsg} onOpenThread={setThread} onReply={onReplyMsg} />
+              <View style={pointsAtMe.has(item.m.id) ? { borderRadius: 18, backgroundColor: c.acSoft, marginHorizontal: -6, paddingHorizontal: 6, paddingBottom: 4 } : undefined}>
+                <MessageItem m={item.m} prev={item.prev} onLongPress={onLongPressMsg} onOpenThread={setThread} onReply={onReplyMsg} />
+                {seen.get(item.m.id) ? (
+                  <SeenRow ids={seen.get(item.m.id)!} dm={conv.kind === 'dm'} mine={item.m.senderId === meId} onPress={() => setSeenSheet(seen.get(item.m.id)!)} />
+                ) : null}
+              </View>
             )
           }
         />
+        {pendingMentions.length ? (
+          <Pressable
+            onPress={jumpToMention}
+            accessibilityRole="button"
+            accessibilityLabel={`Jump to ${pendingMentions.length} message${pendingMentions.length > 1 ? 's' : ''} that mention or reply to you`}
+            style={{ position: 'absolute', right: 16, bottom: 92, width: 46, height: 46, borderRadius: 23, backgroundColor: c.ac, alignItems: 'center', justifyContent: 'center', zIndex: 5, elevation: 6 }}
+          >
+            <Text style={[type.callout, weight(600), { color: '#FFFFFF', fontSize: 20 }]}>@</Text>
+            <View style={{ position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: c.badge, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: c.bg }}>
+              <Text style={{ color: '#FFFFFF', fontSize: 10, ...weight(600) }}>{pendingMentions.length}</Text>
+            </View>
+          </Pressable>
+        ) : null}
 
         {conv.kind === 'pod' && isMember && !state.messages.some((m) => m.conversationId === conv.id && m.senderId === meId) ? (
           <Pressable
@@ -524,6 +568,21 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
       />
       <WinComposer visible={sheet === 'win'} onClose={() => setSheet(null)} onSend={(t, b) => actions.postWin(t, b, isMember ? conv.id : undefined)} />
 
+      <Sheet visible={!!seenSheet} onClose={() => setSeenSheet(null)} title="Seen by">
+        <View style={{ gap: 6, paddingBottom: 8 }}>
+          {(seenSheet ?? []).map((uid) => {
+            const u = state.users[uid];
+            if (!u) return null;
+            return (
+              <View key={uid} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 }}>
+                <Avatar name={u.name} userId={u.id} size={32} />
+                <Text style={[type.body, { color: c.tx, flex: 1 }]} numberOfLines={1}>{u.username}</Text>
+                {reads[uid] ? <Text style={[type.caption, { color: c.sub }]}>{timeAgo(reads[uid])}</Text> : null}
+              </View>
+            );
+          })}
+        </View>
+      </Sheet>
       <Sheet visible={sheet === 'info'} onClose={() => setSheet(null)} title={title}>
         <View style={{ gap: 10, paddingBottom: 8 }}>
           <Text style={[type.callout, { color: c.sub }]}>
@@ -715,5 +774,28 @@ function PollComposer({ visible, onClose, onSend }: { visible: boolean; onClose:
         />
       </View>
     </Sheet>
+  );
+}
+
+/** Instagram-style read receipts under a message: tiny avatars of who has read up to here, or "Seen" in a DM. */
+function SeenRow({ ids, dm, mine, onPress }: { ids: string[]; dm: boolean; mine: boolean; onPress: () => void }) {
+  const { state } = useStore();
+  if (dm) {
+    if (!mine) return null;
+    return <Text style={[type.caption, { color: c.sub, alignSelf: 'flex-end', marginTop: 3, marginRight: 4 }]}>Seen</Text>;
+  }
+  const shown = ids.slice(0, 6);
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Seen by ${ids.length}`} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', marginTop: 4, marginRight: 2 }}>
+      {shown.map((uid, i) => {
+        const u = state.users[uid];
+        return (
+          <View key={uid} style={{ marginLeft: i ? -5 : 0, borderRadius: 9, borderWidth: 1.5, borderColor: c.bg }}>
+            <Avatar name={u?.name ?? '?'} userId={uid} size={15} />
+          </View>
+        );
+      })}
+      {ids.length > shown.length ? <Text style={[type.caption, { color: c.sub, marginLeft: 4, fontSize: 11 }]}>+{ids.length - shown.length}</Text> : null}
+    </Pressable>
   );
 }
