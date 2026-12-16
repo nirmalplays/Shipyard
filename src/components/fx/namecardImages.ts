@@ -21,4 +21,18 @@ export const NAMECARD_IMAGES: Record<string, number> = {
   heroines_banner: require('../../../assets/namecards/heroines_banner.webp'),
   fox_mask_blade: require('../../../assets/namecards/fox_mask_blade.webp'),
   gear_heart: require('../../../assets/namecards/gear_heart.webp'),
+  // Painted profile covers (assets/covers): a profile_cover's art.img; art.illo is its cover overlay (coverOverlays.ts).
+  cov_bamboo_path: require('../../../assets/covers/bamboo_path.webp'),
+  cov_fisheye_city: require('../../../assets/covers/fisheye_city.webp'),
+  cov_fox_shrine: require('../../../assets/covers/fox_shrine.webp'),
+  cov_moon_library: require('../../../assets/covers/moon_library.webp'),
+  cov_moon_tide: require('../../../assets/covers/moon_tide.webp'),
+  cov_neon_heights: require('../../../assets/covers/neon_heights.webp'),
+  cov_painters_balcony: require('../../../assets/covers/painters_balcony.webp'),
+  cov_rooftop_noon: require('../../../assets/covers/rooftop_noon.webp'),
+  cov_sakura_dusk: require('../../../assets/covers/sakura_dusk.webp'),
+  cov_sakura_rooftop: require('../../../assets/covers/sakura_rooftop.webp'),
+  cov_shrine_steps: require('../../../assets/covers/shrine_steps.webp'),
+  cov_snow_shrine: require('../../../assets/covers/snow_shrine.webp'),
+  cov_wisteria_bridge: require('../../../assets/covers/wisteria_bridge.webp'),
 };

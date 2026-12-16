@@ -157,7 +157,61 @@ function Drift({ on, distance, children }: { on: boolean; distance: number; chil
   return <Animated.View style={[{ position: 'absolute', left: 0, top: 0, right: -distance, bottom: 0 }, st]} pointerEvents="none">{children}</Animated.View>;
 }
 
+/**
+ * A painted cover: the picture with its scene overlay (coverOverlays.ts) laid exactly on top, both cropped around the
+ * art's focus point. Live, the camera drifts in a slow push-and-pan while the overlay's moon, lanterns, water and
+ * particles move; still (one frame) when not live or with reduced motion.
+ */
+function ImgCover({ art, live }: { art: CosmeticArt; live?: boolean }) {
+  const reduced = useReducedMotion();
+  const on = !!live && !reduced;
+  const src = art.img ? NAMECARD_IMAGES[art.img] : undefined;
+  const scene = art.illo ? illoFor('cover', art.illo) : null;
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  const clock = usePausableClock(on);
+  const pan = useAnimatedStyle(() => {
+    const t = 0.5 - 0.5 * Math.cos((clock.value / 18000) * Math.PI);
+    return { transform: [{ scale: 1.05 + 0.05 * t }, { translateX: (0.5 - t) * box.w * 0.02 }, { translateY: (t - 0.5) * box.h * 0.04 }] };
+  });
+  if (!src) return null;
+  // Size the picture to cover the frame, then slide it so the focus point stays in view.
+  const [vw, vh] = scene?.vb ?? [3, 1];
+  const k = box.w && box.h ? Math.max(box.w / vw, box.h / vh) : 0;
+  const iw = vw * k;
+  const ih = vh * k;
+  const [fx, fy] = art.focus ?? [50, 50];
+  const left = Math.min(0, Math.max(box.w - iw, box.w / 2 - (iw * fx) / 100));
+  const top = Math.min(0, Math.max(box.h - ih, box.h / 2 - (ih * fy) / 100));
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      {k ? (
+        <Animated.View style={[{ position: 'absolute', left, top, width: iw, height: ih }, pan]}>
+          <Image source={src} style={{ width: '100%', height: '100%' }} contentFit="fill" transition={0} />
+          {art.illo ? <IlloLayer slot="cover" illo={art.illo} colors={art.colors} live={on} /> : null}
+        </Animated.View>
+      ) : null}
+      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
+        <Defs>
+          <LinearGradient id="icFoot" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0.6" stopColor="#05030C" stopOpacity="0" />
+            <Stop offset="1" stopColor="#05030C" stopOpacity="0.35" />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#icFoot)" />
+      </Svg>
+    </View>
+  );
+}
+
 export function ProfileCover({ art, height = 120, style, children, bannerColor, live }: { art?: CosmeticArt | null; height?: number; style?: StyleProp<ViewStyle>; children?: React.ReactNode; bannerColor?: string | null; live?: boolean }) {
+  if (art?.img && NAMECARD_IMAGES[art.img]) {
+    return (
+      <View style={[{ height, backgroundColor: '#0B0B14', overflow: 'hidden' }, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <ImgCover art={art} live={live} />
+        {children}
+      </View>
+    );
+  }
   if (art?.illo) {
     return (
       <View style={[{ height, backgroundColor: '#0B0B14', overflow: 'hidden' }, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

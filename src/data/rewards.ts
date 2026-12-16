@@ -96,6 +96,8 @@ export interface CosmeticArt {
   img?: string;
   /** Painted namecards: where the face sits, as a % from the top (keeps it in frame on wide, short plates). */
   fy?: number;
+  /** Painted covers: the point kept in view when the picture is cropped, as [x %, y %]. */
+  focus?: [number, number];
   /** Shop bundle this item belongs to (shown as a section in Customize). */
   bundle?: string;
   /** One-line pitch for the bundle's header (from the data, so bundles can be renamed without an app update). */
