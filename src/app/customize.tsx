@@ -10,6 +10,7 @@ import { AvatarWithFrame, CardFrame, cardFrameOverhang, wrapFrameUnderhang, Disp
 import { Button, Icon, useWide } from '../components/ui';
 import { Cosmetic, CosmeticType, equipCosmetic, invalidateFlair, loadMyCosmetics, loadRewardProfile, Rarity, RewardProfile } from '../data/rewards';
 import { supabase } from '../lib/supabase';
+import { fxPaused, pauseWhileScrolling } from '../components/fx/pause';
 import { useMe, useStore } from '../data/store';
 import { haptic } from '../theme/haptics';
 import { mono, serifItalic, type, weight } from '../theme/tokens';
@@ -73,6 +74,8 @@ export default function Customize() {
       })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [me.id]);
+  // Never leave live art frozen if the screen closes mid-scroll.
+  useEffect(() => () => fxPaused.set(false), []);
   useEffect(() => {
     if (mode === 'cloud') load();
   }, [mode, load]);
@@ -226,10 +229,19 @@ export default function Customize() {
     tryRef.current = tryOn;
   });
   const onTry = useCallback((x: Cosmetic) => tryRef.current(x.type, x), []);
+  // Mount tiles a few per frame: each illustrated tile is a large vector drawing, and building a whole tab of them in
+  // one frame froze the screen on tab switches.
+  const [reveal, setReveal] = useState({ tab, n: 6 });
+  const revealN = reveal.tab === tab ? reveal.n : 6;
+  useEffect(() => {
+    if (revealN >= showcase.length) return;
+    const id = requestAnimationFrame(() => setReveal({ tab, n: revealN + 4 }));
+    return () => cancelAnimationFrame(id);
+  }, [tab, revealN, showcase.length]);
   const tile = (x: Cosmetic) => <Tile key={x.id} item={x} width={tileW} trying={focus?.item?.id === x.id} onTry={onTry} me={me} />;
 
   const body = (
-    <ScrollView ref={scrollRef} style={{ backgroundColor: D.bg }} contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: 80 }} showsVerticalScrollIndicator={!wide}>
+    <ScrollView ref={scrollRef} {...pauseWhileScrolling} style={{ backgroundColor: D.bg }} contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: 80 }} showsVerticalScrollIndicator={!wide}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8 }}>
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={{ width: 44, height: 44, justifyContent: 'center' }} accessibilityLabel="Back">
           <Icon as={ChevronLeft} size={24} color={D.tx} />
@@ -302,7 +314,7 @@ export default function Customize() {
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
               <NoneTile width={tileW} slot={tab} selected={!equipped(tab)} trying={focus?.type === tab && !focus.item} onPress={() => tryOn(tab, null)} wideRow={tab === 'name_banner'} />
-              {showcase.map(tile)}
+              {showcase.slice(0, revealN).map(tile)}
             </View>
 
             {classic.length ? (

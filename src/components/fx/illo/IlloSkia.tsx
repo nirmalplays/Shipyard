@@ -1,9 +1,10 @@
 // Live, animated illustration drawn by Skia. Loaded with the rest of the GPU renderer (FxImpl), never at module scope.
-import { BlurMask, Canvas, Circle, Group, LinearGradient, Oval, Path, RadialGradient, Rect, RoundedRect, Skia, useClock, vec } from '@shopify/react-native-skia';
+import { BlurMask, Canvas, Circle, Group, LinearGradient, Oval, Path, RadialGradient, Rect, RoundedRect, Skia, vec } from '@shopify/react-native-skia';
 import type { SkPath, Transforms3d } from '@shopify/react-native-skia';
 import React, { useMemo } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
 import { useDerivedValue } from 'react-native-reanimated';
+import { usePausableClock } from '../pause';
 import { animAt, Fill, fitBox, Illo, Node, Op, staticOps, tint } from './kit';
 import { STILL_T } from './IlloSvg';
 
@@ -120,8 +121,12 @@ function Animated({ n, colors, clock }: { n: Node; colors: string[]; clock: Shar
   const fixed = useMemo(() => staticOps(n.tf), [n.tf]);
   const anims = n.a;
   const base = n.op ?? 1;
-  const transform = useDerivedValue(() => toSkia([...fixed, ...animAt(anims, clock.value / 1000).ops]));
-  const opacity = useDerivedValue(() => base * animAt(anims, clock.value / 1000).op);
+  // Most parts only move or only fade: skip the half of the per-frame work that can't change.
+  const moves = useMemo(() => !!anims?.some((a) => a.k !== 'twinkle' && a.k !== 'blink'), [anims]);
+  const fades = useMemo(() => !!anims?.some((a) => a.k === 'twinkle' || a.k === 'blink' || a.k === 'drift' || a.k === 'burst'), [anims]);
+  const fixedSk = useMemo(() => toSkia(fixed), [fixed]);
+  const transform = useDerivedValue(() => (moves ? toSkia([...fixed, ...animAt(anims, clock.value / 1000).ops]) : fixedSk));
+  const opacity = useDerivedValue(() => (fades ? base * animAt(anims, clock.value / 1000).op : base));
   return (
     <Group transform={transform} opacity={opacity}>
       <Body n={n} colors={colors} clock={clock} />
@@ -161,7 +166,7 @@ function Scene({ illo, width, height, colors, clock }: { illo: Illo; width: numb
 }
 
 function LiveScene(p: { illo: Illo; width: number; height: number; colors: string[] }) {
-  const clock = useClock();
+  const clock = usePausableClock();
   return <Scene {...p} clock={clock} />;
 }
 

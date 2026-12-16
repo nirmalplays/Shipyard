@@ -1,10 +1,11 @@
 // Skia renderer for cosmetic shaders. Default export so the web build can lazy-load it after CanvasKit is ready
 // (FxView.web.tsx); native imports it directly (FxView.tsx). Never touch Skia at module scope here.
-import { BlurMask, Canvas, Fill, Group, Shader, Skia, Text as SkText, useClock, useFont } from '@shopify/react-native-skia';
+import { BlurMask, Canvas, Fill, Group, Shader, Skia, Text as SkText, useFont } from '@shopify/react-native-skia';
 import type { SkRuntimeEffect } from '@shopify/react-native-skia';
 import React, { useMemo } from 'react';
 import { useDerivedValue } from 'react-native-reanimated';
 import { IlloSkia } from './illo/IlloSkia';
+import { usePausableClock } from './pause';
 import type { Illo } from './illo/kit';
 import { FxKind, shaderSource } from './shaders';
 
@@ -74,7 +75,7 @@ function useBase(p: FxImplProps, w: number, h: number): Base {
 const STILL_T = 7.3;
 
 function LiveShader({ effect, base }: { effect: SkRuntimeEffect; base: Base }) {
-  const clock = useClock();
+  const clock = usePausableClock();
   const uniforms = useDerivedValue(() => ({ ...base, t: clock.value / 1000 }));
   return <Shader source={effect} uniforms={uniforms} />;
 }
