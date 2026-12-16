@@ -73,48 +73,43 @@ try {
   ok('first learner opens a public Pod for the topic', j.status === 'joined' && !!pod);
   await asOwner();
   let lp = await one('select * from learning_pods where id = $1', [pod]);
-  ok('no eligible mentor yet: seat is empty', lp.mentor_id === null && lp.visibility === 'public');
+  // Since 0099 a Pod is never without a mentor: with nobody certified, a member is the acting mentor.
+  ok('nobody certified yet: the first learner is the acting mentor', lp.mentor_id === learner && lp.mentor_acting === true && lp.visibility === 'public');
   ok('Pod chat says the Shipyard team moderates until a mentor joins',
     (await one(`select count(*)::int n from messages where conversation_id = $1 and body like 'This Pod is looking for a mentor.%'`, [lp.conversation_id])).n === 1);
 
-  // ---------------------------------------------------------------- eligibility: Rep + Skill Check level + strength
-  await asUser(strongNewbie);
-  const sub = (await one(`select offer_mentor($1) as r`, [[T]])).r;
-  ok('strong but under 300 Rep becomes a sub-mentor, not the mentor', sub[0].role === 'submentor');
+  // ---------------------------------------------------------------- certified members: top score is offered the seat
   await asUser(mentor);
-  const m1 = (await one(`select offer_mentor($1) as r`, [[T]])).r;
+  await c.query(`select join_learning(null, $1)`, [pod]);
+  await asUser(backup);
+  await c.query(`select join_learning(null, $1)`, [pod]);
+  await asOwner();
+  ok('a certified member who joins is offered the seat', !!(await one(`select 1 x from pod_mentor_offers where pod_id = $1 and status = 'pending'`, [pod])));
+  const offered = (await one(`select user_id from pod_mentor_offers where pod_id = $1 and status = 'pending'`, [pod])).user_id;
+  await asUser(offered);
+  await c.query(`select respond_mentor_offer($1, true)`, [pod]);
   await asOwner();
   lp = await one('select * from learning_pods where id = $1', [pod]);
-  ok('eligible member who offers becomes the mentor of the open seat', m1[0].role === 'mentor' && lp.mentor_id === mentor);
-  await asUser(backup);
-  await c.query(`select offer_mentor($1)`, [[T]]);
-  await asOwner();
-  ok('a second eligible offer does not replace a working mentor', (await one('select mentor_id from learning_pods where id = $1', [pod])).mentor_id === mentor);
+  ok('accepting makes them the certified mentor', lp.mentor_id === offered && lp.mentor_acting === false);
+  ok('a second certified member with the same score does not replace a working mentor',
+    !(await one(`select 1 x from pod_mentor_offers where pod_id = $1 and status = 'pending'`, [pod])));
 
   // ---------------------------------------------------------------- nobody can appoint themselves
   await asUser(outsider);
   ok('members cannot set mentor_id directly', !!(await rejects(`update learning_pods set mentor_id = $1 where id = $2`, [outsider, pod]))
-    || (await (async () => { await asOwner(); return (await one('select mentor_id from learning_pods where id = $1', [pod])).mentor_id === mentor; })()));
+    || (await (async () => { await asOwner(); return (await one('select mentor_id from learning_pods where id = $1', [pod])).mentor_id === offered; })()));
   await asUser(outsider);
-  ok('internal hand-over functions are not callable by members', /permission denied/.test((await rejects(`select _fill_mentor($1)`, [pod])) ?? ''));
+  ok('internal hand-over functions are not callable by members', /permission denied/.test((await rejects(`select _ensure_pod_mentor($1)`, [pod])) ?? ''));
 
-  // ---------------------------------------------------------------- mentor leaves: hand-over
-  await asUser(mentor);
+  // ---------------------------------------------------------------- mentor leaves: the seat is never empty
+  await asUser(offered);
   await c.query(`select leave_learning($1)`, [pod]);
   await asOwner();
   lp = await one('select * from learning_pods where id = $1', [pod]);
-  if (process.env.DEBUG_PODS) console.log(lp, await q(`select o.user_id, _mentor_eligible(o.user_id, o.topic) el, (select last_seen_at from presence where user_id=o.user_id) seen from mentor_offers o where topic=$1`, [T]), await q('select user_id, role from learning_members where pod_id=$1', [pod]));
-  ok('when the mentor leaves, the next eligible person takes over', lp.mentor_id === backup);
-
-  // ---------------------------------------------------------------- inactive 14 days: nightly job hands over
-  await c.query(`update presence set last_seen_at = now() - interval '20 days' where user_id = $1`, [backup]);
-  await c.query(`update profiles set rep = 600 where id = $1`, [strongNewbie]);
-  await c.query(`update profiles set skill_level = 'Shipper' where id = $1`, [strongNewbie]);
+  ok('when the mentor leaves, someone else holds the seat right away', !!lp.mentor_id && lp.mentor_id !== offered);
   await c.query('select learning_governance_job()');
-  lp = await one('select * from learning_pods where id = $1', [pod]);
-  ok('inactive mentor steps down and an eligible sub-mentor is promoted', lp.mentor_id === strongNewbie);
-  ok('the inactive mentor is told why',
-    (await one(`select count(*)::int n from notifications where user_id = $1 and text like 'You were away for 14 days%'`, [backup])).n === 1);
+  await c.query('select public._pod_mentor_sweep()');
+  ok('nightly jobs keep the Pod staffed', !!(await one('select mentor_id from learning_pods where id = $1', [pod])).mentor_id);
 
   // ---------------------------------------------------------------- private Pods
   const owner = await newUser('Priya Private');

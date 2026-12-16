@@ -6,8 +6,10 @@ import { ChevronLeft, MessageCircle } from 'lucide-react-native';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PodMentorCard } from '../../components/PodMentorCard';
 import { Avatar, Button, Chip, Empty, Icon, MonoLabel, Tag } from '../../components/ui';
 import { isLive, joinCall, joinLearning, leaveLearning, loadLearning, managePrivatePod, podName, rsvpClass, scheduleClass, whenLabel } from '../../data/learning';
+import { classRights, proposeClass, type ClassRights } from '../../data/growth';
 import { supabase } from '../../lib/supabase';
 import { useMe, useStore } from '../../data/store';
 import { haptic } from '../../theme/haptics';
@@ -41,12 +43,15 @@ export default function LearningPodPage() {
   const [custom, setCustom] = useState('');
   const [minutes, setMinutes] = useState(60);
   const [now, setNow] = useState(() => Date.now());
+  const [rights, setRights] = useState<ClassRights>(null);
 
   const load = useCallback(() => {
     if (mode !== 'cloud') return;
     loadLearning(me.id).then((d) => {
       setData(d);
       setNow(Date.now());
+      const conv = d.pods.find((p) => p.id === id)?.conversationId;
+      if (conv) classRights(conv).then(setRights).catch(() => setRights(null));
     });
     supabase
       .from('learning_members')
@@ -109,7 +114,7 @@ export default function LearningPodPage() {
             {pod.learners} learner{pod.learners === 1 ? '' : 's'} ·{' '}
             {isPrivate
               ? `run by @${(pod.ownerId && user(pod.ownerId)?.username) || 'its owner'}`
-              : `${pod.submentors.length} sub-mentor${pod.submentors.length === 1 ? '' : 's'} · mentor ${pod.mentorId ? '@' + (user(pod.mentorId)?.username ?? 'assigned') : 'wanted: the Shipyard team moderates until one joins'}`}
+              : `${pod.submentors.length} sub-mentor${pod.submentors.length === 1 ? '' : 's'} · mentor ${pod.mentorId ? '@' + (user(pod.mentorId)?.username ?? 'assigned') : 'being assigned'}`}
           </Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
             {pod.myRole ? (
@@ -134,6 +139,21 @@ export default function LearningPodPage() {
 
         <View style={{ paddingHorizontal: 16, gap: 10, marginTop: 20, width: '100%', maxWidth: 900, alignSelf: 'center' }}>
           {isPrivate && pod.myRole === 'owner' ? <OwnerPanel podId={pod.id} code={pod.inviteCode} onChanged={load} /> : null}
+          {!isPrivate ? (
+            <PodMentorCard
+              key={pod.id + (pod.mentorId ?? '')}
+              podId={pod.id}
+              topic={pod.topic}
+              topicName={pod.topicName}
+              meId={me.id}
+              isMember={!!pod.myRole}
+              mentorName={pod.mentorId ? (user(pod.mentorId)?.username ?? null) : null}
+              onChanged={() => {
+                load();
+                actions.reloadCloud();
+              }}
+            />
+          ) : null}
           <MonoLabel>Classes</MonoLabel>
           {classes.length ? (
             classes.map((cl) => {
@@ -159,10 +179,10 @@ export default function LearningPodPage() {
             <Text style={[type.callout, { color: c.sub }]}>No class scheduled yet.</Text>
           )}
 
-          {staff ? (
+          {staff || rights ? (
             <View style={{ marginTop: 8, padding: 16, borderRadius: 20, borderWidth: 0.5, borderColor: c.bd, gap: 10 }}>
-              <MonoLabel>Schedule a class</MonoLabel>
-              <Text style={[type.caption, { color: c.sub }]}>{isPrivate ? 'Only this Pod is notified. Private classes are not announced to the community.' : `The whole community hears about it: this Pod, everyone with ${pod.topicName} in their stack, your followers, and The Pool.`}</Text>
+              <MonoLabel>{staff || rights === 'direct' ? 'Schedule a class' : 'Propose a class'}</MonoLabel>
+              <Text style={[type.caption, { color: c.sub }]}>{!staff && rights === 'propose' ? 'Active members can propose a class. The Pod votes in a 24-hour poll: it goes ahead with 3+ yes votes and more yes than no. Pick a time at least 25 hours away.' : isPrivate ? 'Only this Pod is notified. Private classes are not announced to the community.' : `The whole community hears about it: this Pod, everyone with ${pod.topicName} in their stack, your followers, and The Pool.`}</Text>
               <TextInput
                 value={title}
                 onChangeText={setTitle}
@@ -207,16 +227,21 @@ export default function LearningPodPage() {
                 ))}
               </View>
               <Button
-                title={startAt ? `Schedule for ${whenLabel(startAt.getTime())}` : 'Pick a time'}
+                title={startAt ? `${!staff && rights === 'propose' ? 'Propose for' : 'Schedule for'} ${whenLabel(startAt.getTime())}` : 'Pick a time'}
                 disabled={!startAt || title.trim().length < 4}
                 loading={busy === 'schedule'}
                 onPress={() =>
-                  act('schedule', () => scheduleClass(pod.id, title.trim(), startAt!, minutes), () => {
-                    setTitle('');
-                    setWhen(null);
-                    setCustom('');
-                    showToast('Class scheduled. The community has been told.');
-                  })
+                  act(
+                    'schedule',
+                    () => (!staff && rights === 'propose' ? proposeClass(pod.conversationId, title.trim(), startAt!, minutes) : scheduleClass(pod.id, title.trim(), startAt!, minutes)),
+                    () => {
+                      const proposed = !staff && rights === 'propose';
+                      setTitle('');
+                      setWhen(null);
+                      setCustom('');
+                      showToast(proposed ? 'Proposal posted in the Pod chat. Members vote for 24 hours.' : 'Class scheduled. The community has been told.');
+                    },
+                  )
                 }
               />
             </View>

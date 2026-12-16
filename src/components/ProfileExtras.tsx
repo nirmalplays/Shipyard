@@ -3,26 +3,41 @@ import { router } from 'expo-router';
 import { BadgeCheck, Code2, ExternalLink, Star } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
-import { handleFrom, loadCerts, loadGitHub, loadLeetCode, mentorRanking, ratingSummary, type GitHubCard, type LeetCodeCard, type RatingSummary } from '../data/growth';
+import { handleFrom, verifiedSkills, loadGitHub, loadLeetCode, mentorRanking, ratingSummary, type GitHubCard, type LeetCodeCard, type RatingSummary } from '../data/growth';
+import { useStore } from '../data/store';
 import { c, mono, sig, type, weight } from '../theme/tokens';
 import { BookSheet, Stars } from './MentorSheets';
 import { Button, Icon, MonoLabel } from './ui';
 
 const box = { marginTop: 10, marginHorizontal: 16, borderRadius: 16, borderWidth: 0.5, borderColor: c.bd, padding: 14, gap: 10 } as const;
 
-/** Certified topics, 70%+ only. Hidden when there are none. */
-export function VerifiedSkills({ userId }: { userId: string }) {
-  const [certs, setCerts] = useState<{ topic: string; name: string; pct: number }[]>([]);
+/** Verified skills (certified Skill Check, 70%+). The % shows only if the member chooses to show scores. */
+export function VerifiedSkills({ userId, isMe }: { userId: string; isMe: boolean }) {
+  const [certs, setCerts] = useState<{ topic: string; name: string; pct: number | null }[] | null>(null);
+  const showing = !!useStore().state.users[userId]?.showCertScores;
   useEffect(() => {
     let live = true;
-    loadCerts(userId)
-      .then((x) => live && setCerts(x.filter((k) => k.pct >= 70)))
-      .catch(() => {});
+    verifiedSkills(userId)
+      .then((x) => live && setCerts(x))
+      .catch(() => live && setCerts([]));
     return () => {
       live = false;
     };
   }, [userId]);
-  if (!certs.length) return null;
+  if (!certs) return null;
+  if (!certs.length) {
+    // Only you see the nudge; nobody else sees "not verified".
+    return isMe ? (
+      <Pressable onPress={() => router.push('/skill-check')} accessibilityRole="button" style={({ pressed }) => [box, { backgroundColor: pressed ? c.s2 : 'transparent' }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Icon as={BadgeCheck} size={16} color={c.faint} />
+          <Text style={[type.callout, weight(600), { color: c.tx, flex: 1 }]}>Not verified yet</Text>
+          <Text style={[type.caption, weight(600), { color: c.ac }]}>Take the Skill Check</Text>
+        </View>
+        <Text style={[type.caption, { color: c.sub }]}>About 20 minutes for one topic. 70%+ puts a Verified badge here, unlocks your real fit score on jobs and a shot at your Pod&apos;s mentor seat.</Text>
+      </Pressable>
+    ) : null;
+  }
   return (
     <View style={box}>
       <MonoLabel>Verified skills</MonoLabel>
@@ -30,16 +45,22 @@ export function VerifiedSkills({ userId }: { userId: string }) {
         {certs.map((k) => (
           <View
             key={k.topic}
-            accessibilityLabel={`${k.name}: certified ${k.pct}%`}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 28, paddingHorizontal: 10, borderRadius: 14, backgroundColor: k.pct >= 85 ? sig.openToWork + '22' : c.s2 }}
+            accessibilityLabel={`${k.name}: verified${k.pct != null ? ` ${k.pct}%` : ''}`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 28, paddingHorizontal: 10, borderRadius: 14, backgroundColor: sig.openToWork + '22' }}
           >
-            <Icon as={BadgeCheck} size={14} color={k.pct >= 85 ? sig.openToWork : c.ac} />
+            <Icon as={BadgeCheck} size={14} color={sig.openToWork} />
             <Text style={[type.caption, weight(500), { color: c.tx }]}>{k.name}</Text>
-            <Text style={{ fontFamily: mono, fontSize: 11, color: c.sub }}>{k.pct}%</Text>
+            {k.pct != null ? <Text style={{ fontFamily: mono, fontSize: 11, color: c.sub }}>{k.pct}%</Text> : null}
           </View>
         ))}
       </View>
-      <Text style={[type.caption, { color: c.sub }]}>From the certified Skill Check: the same fixed question sets for everyone.</Text>
+      <Text style={[type.caption, { color: c.sub }]}>
+        {isMe
+          ? showing
+            ? 'Others see your scores. Hide them in Settings → Privacy.'
+            : 'Only you see your %. Others see the badge. Show scores in Settings → Privacy.'
+          : 'From the certified Skill Check: the same fair question sets for everyone.'}
+      </Text>
     </View>
   );
 }

@@ -26,7 +26,7 @@ const PLAN = {
 };
 type Mode = keyof typeof PLAN;
 // Certified tests (migration 0093): drawn from the verified bank, graded exactly. Harder questions are worth more.
-const CERT_TOTAL = { skill: 20, role: 3 } as const; // skill: 20 in total; role: 3 per topic
+const CERT_TOTAL = { role: 3 } as const; // role checks: 3 MCQs per topic (Skill Check: see CERT_MCQ)
 const DIFF_POINTS: Record<string, number> = { easy: 1, medium: 2, hard: 3 };
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
@@ -42,11 +42,33 @@ function levelFor(pct: number) {
  * unseen questions first, shuffled questions and options. Returns null when a topic's bank is too small (then the
  * test is generated the old way).
  */
-async function certifiedTest(admin: Admin, uid: string, mode: 'skill' | 'role', names: { id: string }[], share: (t: number, i: number) => number) {
-  const per = names.map((_, i) => (mode === 'skill' ? share(CERT_TOTAL.skill, i) : CERT_TOTAL.role));
+// Topics where "write code" makes no sense: they get 2 short written answers instead of 2 coding questions.
+const WRITTEN_TOPICS = new Set(['ui_ux', 'statistics', 'data_analytics', 'sre', 'mlops', 'product_sense', 'customer_eng', 'system_design', 'networking', 'os', 'web3']);
+const CERT_MCQ = 10; // Skill Check (one topic): 10 bank MCQs (3 easy / 4 medium / 3 hard) + 2 coding or written
+
+/** 2 AI-written coding (or short written) questions for a certified Skill Check. Empty on any AI failure. */
+async function practicalQuestions(topic: { id: string; name: string }, avoid: string[], level: string | null): Promise<Q[]> {
+  const written = WRITTEN_TOPICS.has(topic.id);
+  const n = { mcq: 0, short: written ? 2 : 0, code: written ? 0 : 2 };
+  try {
+    const qs = clean(await grok(GEN_SYSTEM, genUser(topic.name, n, avoid, level, crypto.randomUUID()), 0.9), topic.id);
+    const pick = qs.filter((q) => q.type === (written ? 'short' : 'code')).slice(0, 2);
+    return pick.length === 2 ? pick.map((q) => ({ ...q, points: POINTS[q.type] })) : [];
+  } catch (e) {
+    console.warn('assess: practical questions failed', e);
+    return [];
+  }
+}
+
+async function certifiedTest(admin: Admin, uid: string, mode: 'skill' | 'role', names: { id: string; name: string }[], begin?: { avoid?: string[]; level?: string | null }) {
+  // Skill: one topic, 10 MCQs + 2 practical (12 MCQs if the AI is unavailable). Role checks keep 3 MCQs per topic.
   const ids = names.map((n) => n.id);
   const { data: sizes } = await admin.rpc('skill_bank_sizes', { p_topics: ids });
-  if (!ids.every((t, i) => Number(sizes?.[t] ?? 0) >= Math.max(per[i] * 2, 12))) return null;
+  const most = mode === 'skill' ? CERT_MCQ + 2 : CERT_TOTAL.role;
+  if (!ids.every((t) => Number(sizes?.[t] ?? 0) >= Math.max(most * 2, 12))) return null;
+  // Only ask the AI once the bank can cover the test.
+  const practical = mode === 'skill' ? await practicalQuestions(names[0], begin?.avoid ?? [], begin?.level ?? null) : [];
+  const per = names.map(() => (mode === 'skill' ? (practical.length ? CERT_MCQ : CERT_MCQ + 2) : CERT_TOTAL.role));
   const { data: drawn, error } = await admin.rpc('skill_bank_draw', { p_user: uid, p_topics: ids, p_per_topic: per });
   if (error || !Array.isArray(drawn) || drawn.length < per.reduce((a, b) => a + b, 0)) return null;
   const questions = (drawn as Record<string, unknown>[])
@@ -64,8 +86,10 @@ async function certifiedTest(admin: Admin, uid: string, mode: 'skill' | 'role', 
       ...shuffleOptions(b.options as string[], Number(b.answer)),
     }))
     .sort(() => Math.random() - 0.5);
+  const all = [...questions, ...practical];
+  const seconds = questions.length * 75 + practical.reduce((t, q) => t + (q.type === 'code' ? 360 : 180), 0);
   const { data: test, error: e2 } = await admin.rpc('assess_store', {
-    p_user: uid, p_mode: mode, p_topics: ids, p_questions: questions, p_source: 'cert', p_seconds: questions.length * 75,
+    p_user: uid, p_mode: mode, p_topics: ids, p_questions: all, p_source: 'cert', p_seconds: seconds,
   });
   if (e2) return fail(e2.message);
   return json({ ...test, resumed: false, ai: false, certified: true });
@@ -80,7 +104,7 @@ async function start(admin: Admin, uid: string, mode: Mode, topics: string[]) {
   // Split the plan across topics (first topics get the remainder).
   const share = (total: number, i: number) => Math.floor(total / names.length) + (i < total % names.length ? 1 : 0);
   if (mode === 'skill' || mode === 'role') {
-    const certified = await certifiedTest(admin, uid, mode, names, share);
+    const certified = await certifiedTest(admin, uid, mode, names, begin);
     if (certified) return certified;
   }
   let note: string | null = null;
@@ -206,7 +230,7 @@ Deno.serve(async (req) => {
   try {
     if (body.action === 'start') {
       const mode: Mode = body.mode === 'skill' ? 'skill' : body.mode === 'role' ? 'role' : 'practice';
-      const topics = Array.isArray(body.topics) ? [...new Set((body.topics as unknown[]).map(String))].slice(0, mode === 'role' ? 8 : 3) : [];
+      const topics = Array.isArray(body.topics) ? [...new Set((body.topics as unknown[]).map(String))].slice(0, mode === 'role' ? 8 : mode === 'skill' ? 1 : 3) : [];
       return await start(admin, uid, mode, topics);
     }
     if (body.action === 'submit') {

@@ -43,6 +43,8 @@ export interface User {
   whoCanFriend?: 'everyone' | 'nobody';
   searchable?: boolean;
   showCollege?: boolean;
+  /** Others see my Skill Check % next to my Verified badges (0100). Off by default. */
+  showCertScores?: boolean;
   isPoolMod?: boolean;
   createdAt?: number;
   /** Skill Check (0006): level, strong topics, areas to strengthen, mentor ladder. */

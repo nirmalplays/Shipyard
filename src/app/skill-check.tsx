@@ -18,6 +18,7 @@ import {
   submitAssessment,
   TopicFull,
 } from '../data/learning';
+import { certifiedTopics } from '../data/growth';
 import { useMe, useStore } from '../data/store';
 import { haptic, winPattern } from '../theme/haptics';
 import { c, mono, sig, type, weight } from '../theme/tokens';
@@ -51,27 +52,35 @@ export default function SkillCheck() {
   const [err, setErr] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<string[]>([]);
   const [filter, setFilter] = useState('');
+  // Topics with a certified question bank: the only ones a Skill Check (certificate) can be taken in.
+  const [certified, setCertified] = useState<string[] | null>(null);
+  const single = kind === 'skill';
 
   useEffect(() => {
     if (storeMode !== 'cloud') return;
-    loadTopicCatalogue()
-      .then((ts) => {
+    Promise.all([loadTopicCatalogue(), certifiedTopics().catch(() => [] as string[])])
+      .then(([ts, cert]) => {
         setCatalogue(ts);
+        setCertified(cert);
         const mine = me.stack.map((s) => s.toLowerCase());
-        setPicked((p) => (p.length ? p : ts.filter((t) => t.stacks.some((s) => mine.includes(s.toLowerCase()))).slice(0, 2).map((t) => t.id)));
+        const asked = (params.topics ?? '').split(',').filter((t) => ts.some((x) => x.id === t) && (kind !== 'skill' || cert.includes(t)));
+        setPicked((p) =>
+          p.length ? p : asked.length ? asked.slice(0, kind === 'skill' ? 1 : 3) : ts.filter((t) => t.stacks.some((s) => mine.includes(s.toLowerCase())) && (kind !== 'skill' || cert.includes(t.id))).slice(0, kind === 'skill' ? 1 : 2).map((t) => t.id),
+        );
       })
       .catch((e) => setErr(e instanceof Error ? e.message : String(e)));
-  }, [storeMode, me.stack]);
+  }, [storeMode, me.stack, params.topics, kind]);
 
   const groups = useMemo(() => {
     const f = filter.trim().toLowerCase();
     const m = new Map<string, TopicFull[]>();
     for (const t of catalogue ?? []) {
       if (f && !t.name.toLowerCase().includes(f) && !t.category.toLowerCase().includes(f)) continue;
+      if (single && certified && !certified.includes(t.id)) continue;
       m.set(t.category, [...(m.get(t.category) ?? []), t]);
     }
     return [...m.entries()];
-  }, [catalogue, filter]);
+  }, [catalogue, filter, single, certified]);
   const topicName = (id: string) => test?.topic_names?.[id] ?? catalogue?.find((t) => t.id === id)?.name ?? id;
 
   // ---------------------------------------------------------------- timer
@@ -199,15 +208,15 @@ export default function SkillCheck() {
           <View style={{ flex: 1, gap: 14, paddingTop: 14 }}>
             <AccentTitle text={kind === 'skill' ? 'Find your' : 'Sharpen your'} accent={kind === 'skill' ? 'level.' : 'skills.'} />
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Chip label="Skill Check" selected={kind === 'skill'} onPress={() => setKind('skill')} />
+              <Chip label="Skill Check" selected={kind === 'skill'} onPress={() => { setKind('skill'); setPicked((p) => p.filter((x) => !certified || certified.includes(x)).slice(0, 1)); }} />
               <Chip label="Practice test" selected={kind === 'practice'} onPress={() => setKind('practice')} />
             </View>
             <Text style={[type.body, { color: c.sub, lineHeight: 22 }]}>
               {kind === 'skill'
-                ? '20 questions from the certified question bank, 25 minutes. Everyone gets the same mix of easy, medium and hard (hard ones count more), graded exactly. Your score per topic is your certificate: 70%+ can become a sub-mentor, 85%+ a mentor. Every 14 days.'
+                ? 'One topic: 10 multiple-choice questions from the certified bank (the same easy / medium / hard mix for everyone, graded exactly) and 2 coding questions, about 20 minutes. 70%+ earns a Verified badge and puts you in line for your Pod\'s mentor seat (top score leads). Your % stays private unless you choose to show it. Every 14 days per topic.'
                 : '12 new questions, 25 minutes, any time. Doesn’t change your level. Every answer comes back with an explanation.'}
             </Text>
-            <MonoLabel style={{ marginTop: 6 }}>Pick up to 3 topics · {picked.length}/3</MonoLabel>
+            <MonoLabel style={{ marginTop: 6 }}>{single ? 'Pick one topic' : `Pick up to 3 topics · ${picked.length}/3`}</MonoLabel>
             <TextInput
               value={filter}
               onChangeText={setFilter}
@@ -227,7 +236,7 @@ export default function SkillCheck() {
                         key={t.id}
                         label={t.name}
                         selected={on}
-                        onPress={() => setPicked((p) => (on ? p.filter((x) => x !== t.id) : p.length >= 3 ? [...p.slice(1), t.id] : [...p, t.id]))}
+                        onPress={() => setPicked((p) => (on ? p.filter((x) => x !== t.id) : single ? [t.id] : p.length >= 3 ? [...p.slice(1), t.id] : [...p, t.id]))}
                       />
                     );
                   })}
@@ -364,6 +373,13 @@ export default function SkillCheck() {
                 </View>
               ))}
             </View>
+            {result.mode === 'skill' ? (
+              <Text style={[type.footnote, { color: c.sub }]}>
+                {result.topics.some((t) => t.pct >= 70)
+                  ? 'Verified! The badge is on your profile. Your % stays private unless you turn on "Show my Skill Check scores" in Edit profile.'
+                  : 'Not verified yet (70% needed). Your score is private. You can retake this topic in 14 days.'}
+              </Text>
+            ) : null}
             {result.pods?.length ? (
               <Text style={[type.footnote, { color: c.sub }]}>
                 You have a seat in the {result.pods.map((p) => topicName(p.topic)).join(', ')} Pod{result.pods.length === 1 ? '' : 's'}: a class of up to 50 active learners each.

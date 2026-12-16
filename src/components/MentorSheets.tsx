@@ -6,6 +6,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 import { addSlot, bookSlot, PendingRating, rateMentor, Slot, slotsFor } from '../data/growth';
 import { useStore } from '../data/store';
+import { useMyVerifiedCount } from '../lib/useVerified';
 import { haptic } from '../theme/haptics';
 import { c, mono, sig, type, weight } from '../theme/tokens';
 import { Sheet } from './Sheet';
@@ -123,10 +124,25 @@ export function BookSheet({ mentor, onClose }: { mentor: { id: string; name: str
     };
   }, [mentor]);
   const open = (slots ?? []).filter((s) => s.status === 'open' && !s.mine);
+  const verified = useMyVerifiedCount();
   return (
     <Sheet visible={!!mentor} onClose={onClose} title={mentor ? `Book a 1:1 with ${mentor.name}` : ''}>
       {mentor ? (
         <View style={{ paddingHorizontal: 20, paddingBottom: 20, gap: 10 }}>
+          {verified === 0 ? (
+            <Pressable
+              onPress={() => {
+                onClose();
+                router.push('/skill-check');
+              }}
+              accessibilityRole="link"
+              style={{ padding: 10, borderRadius: 12, backgroundColor: c.s2 }}
+            >
+              <Text style={[type.caption, { color: c.sub }]}>
+                Know your level first? A quick Skill Check helps your mentor skip the basics. <Text style={{ color: c.ac, ...weight(600) }}>Take it</Text>
+              </Text>
+            </Pressable>
+          ) : null}
           {!slots ? <ActivityIndicator color={c.sub} /> : null}
           {slots && !open.length ? <Text style={[type.callout, { color: c.sub }]}>No open times right now. Check back soon, or message them.</Text> : null}
           {open.map((s) => {

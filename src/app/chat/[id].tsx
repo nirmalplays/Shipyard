@@ -18,6 +18,7 @@ import { editMessage, hideMessage, loadHiddenMessages, unsendMessage } from '../
 import { useStore } from '../../data/store';
 import { useTyping } from '../../lib/typing';
 import { GifPicker } from '../../components/GifPicker';
+import { ChatClassBanner, ClassSheet, useChatClasses } from '../../components/ChatClasses';
 import { gifsEnabled } from '../../data/gifs';
 import type { Message, MessageTag } from '../../data/types';
 import { haptic } from '../../theme/haptics';
@@ -51,7 +52,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [selected, setSelected] = useState<Message | null>(null);
   const [thread, setThread] = useState<Message | null>(null);
-  const [sheet, setSheet] = useState<null | 'menu' | 'more' | 'code' | 'poll' | 'win' | 'info' | 'report' | 'reportGroup' | 'gif'>(null);
+  const [sheet, setSheet] = useState<null | 'menu' | 'more' | 'code' | 'poll' | 'win' | 'info' | 'report' | 'reportGroup' | 'gif' | 'class'>(null);
   const [online, setOnline] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [openedAt] = useState(() => Date.now());
@@ -65,6 +66,8 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
   const { typers, ping } = useTyping(conv?.id, meId, mode === 'cloud' && isMember && !isPool);
   const typingNames = typers.map((u) => state.users[u]?.name.split(' ')[0] ?? 'Someone');
   const hasTags = isPool || (conv && conv.kind !== 'dm' && conv.kind !== 'squad');
+  // Classes in Pod and group chats (rights: schedule directly, or propose for a vote).
+  const chatCls = useChatClasses(conv?.id, mode === 'cloud' && isMember && !!conv && conv.kind !== 'dm' && !isPool);
 
   // Delete for me (server list) and unsent messages are left out of the thread.
   // Opening a chat (often from a notification) fetches anything the live connection missed.
@@ -177,6 +180,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
       ? [{ label: 'Turn this chat into a squad', onPress: () => router.push({ pathname: '/squad/new', params: { from: conv.id } }) }]
       : []),
     ...(conv.squadId ? [{ label: 'Open squad workspace', onPress: () => router.push(`/squad/${conv.squadId}`) }] : []),
+    ...(chatCls.rights ? [{ label: chatCls.rights === 'direct' ? 'Schedule a class' : 'Propose a class', onPress: () => setSheet('class') }] : []),
     { label: 'Share a win', onPress: () => setSheet('win') },
     ...(other ? [{ label: `View ${other.username}`, onPress: () => router.push(`/profile/${other.id}`) }] : []),
     ...(conv.kind !== 'dm' && conv.kind !== 'pod' && conv.kind !== 'pool' && isMember
@@ -246,6 +250,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
       <KAV style={{ flex: 1 }}>
         {header}
+        <ChatClassBanner classes={chatCls.classes} />
         {hasTags ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 14, paddingVertical: 10 }}>
             {TAGS.map((t) => (
@@ -504,6 +509,16 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
         onSend={(question, options) =>
           actions.sendMessage(conv.id, { type: 'poll', body: question, tag: tagForSend, poll: { question, options: options.map((o) => ({ text: o, votes: [] })) } })
         }
+      />
+      <ClassSheet
+        visible={sheet === 'class'}
+        onClose={() => setSheet(null)}
+        convId={conv.id}
+        rights={chatCls.rights}
+        onDone={(m) => {
+          flash(m);
+          chatCls.reload();
+        }}
       />
       <WinComposer visible={sheet === 'win'} onClose={() => setSheet(null)} onSend={(t, b) => actions.postWin(t, b, isMember ? conv.id : undefined)} />
 

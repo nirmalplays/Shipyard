@@ -5,10 +5,9 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Sheet } from '../components/Sheet';
 import { AccentTitle, Button, Icon, Input, MonoLabel, Tile } from '../components/ui';
-import { canCreateGroup, LEVELS } from '../data/rep';
 import { useMe, useStore } from '../data/store';
 import { haptic } from '../theme/haptics';
-import { c, type } from '../theme/tokens';
+import { c, type, weight } from '../theme/tokens';
 
 export default function DiscoverGroups() {
   const { state, actions } = useStore();
@@ -24,7 +23,10 @@ export default function DiscoverGroups() {
     .filter((cv) => ['open', 'batch', 'stack', 'college'].includes(cv.kind))
     .filter((cv) => !q || `${cv.title} ${cv.description}`.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => b.memberIds.length - a.memberIds.length);
-  const allowed = canCreateGroup(me.rep);
+  // Server rule (0099 create_group): 3+ days on Shipyard, a confirmed email, at most 2 new groups a week.
+  const [now] = useState(() => Date.now());
+  const daysIn = me.createdAt ? (now - me.createdAt) / 86_400_000 : 99;
+  const allowed = daysIn >= 3;
 
   const create = async () => {
     setBusy(true);
@@ -52,8 +54,19 @@ export default function DiscoverGroups() {
           <Button title="Create" icon={Plus} small variant="secondary" disabled={!allowed} onPress={() => setCreating(true)} />
         </View>
         <Text style={[type.footnote, { color: c.sub, marginTop: 8 }]}>
-          {allowed ? 'Start a public group around a topic, city or vibe. You’ll be its Captain.' : `Reach ${LEVELS[1].name} level (${LEVELS[1].min} Rep) to create a group. You have ${me.rep}.`}
+          {allowed
+            ? 'Start a public group around a topic, city or vibe. You’ll be its Captain. (Up to 2 new groups a week, with a confirmed email.)'
+            : `You can create groups after 3 days on Shipyard (${Math.max(1, Math.ceil(3 - daysIn))} to go). Join a few meanwhile.`}
         </Text>
+        <View style={{ marginTop: 14, padding: 14, borderRadius: 16, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd, gap: 6 }}>
+          <MonoLabel>Group or Pod?</MonoLabel>
+          <Text style={[type.footnote, { color: c.tx }]}>
+            <Text style={weight(600)}>Groups</Text> are open communities around an interest: anyone can join, a Captain runs them, and they’re good for discussion, events and AMAs.
+          </Text>
+          <Text style={[type.footnote, { color: c.tx }]}>
+            <Text style={weight(600)}>Pods</Text> are small learning teams with a mentor: classes, streaks, tasks and Skill Check rankings. Find them in Learn.
+          </Text>
+        </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 38, borderRadius: 12, backgroundColor: c.s2, paddingHorizontal: 12, marginTop: 16 }}>
           <Icon as={Search} size={16} color={c.sub} />
           <TextInput value={q} onChangeText={setQ} placeholder="Search groups" placeholderTextColor={c.sub} style={[type.body, { flex: 1, color: c.tx, paddingVertical: 0 }]} accessibilityLabel="Search groups" />

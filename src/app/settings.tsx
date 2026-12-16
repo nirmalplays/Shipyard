@@ -145,6 +145,13 @@ export default function Settings() {
           { kind: 'nav', label: 'Who can message me', value: DM_LABEL[me.whoCanDm ?? 'everyone'], onPress: () => setSheet('dm') },
           { kind: 'nav', label: 'Who can send friend requests', value: me.whoCanFriend === 'nobody' ? 'Nobody' : 'Everyone', onPress: () => setSheet('friend') },
           { kind: 'toggle', label: "Show when I'm online", on: me.showOnline !== false, onPress: () => actions.updateMe({ showOnline: me.showOnline === false }) },
+          {
+            kind: 'toggle',
+            label: 'Show my Skill Check scores',
+            sub: 'Your Verified badges always show. This adds your % for others to see.',
+            on: !!me.showCertScores,
+            onPress: () => actions.updateMe({ showCertScores: !me.showCertScores }),
+          },
           { kind: 'toggle', label: 'Appear in search', on: me.searchable !== false, onPress: () => actions.updateMe({ searchable: me.searchable === false }) },
           { kind: 'nav', label: 'Blocked users', value: String(blocked.length), onPress: () => setSheet('blocked') },
           { kind: 'nav', label: 'Your strikes and appeals', value: '', onPress: () => router.push('/appeals') },

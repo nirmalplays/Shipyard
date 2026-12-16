@@ -325,7 +325,7 @@ try {
   await newUser('{React}', 'beginner', 'job', 'Pune');
   await c.query(`select join_learning(null, $1)`, [lpId]);
   const learnerErr = await rejects(`select schedule_class($1, 'x class', now() + interval '1 day', 60)`, [lpId]);
-  ok(`learners cannot schedule classes (${learnerErr ?? 'it was allowed'})`, /Only this Pod/.test(learnerErr ?? ''));
+  ok(`learners cannot schedule classes (${learnerErr ?? 'it was allowed'})`, /Only the mentor|Propose a class/.test(learnerErr ?? ''));
   ok('clients cannot read Skill Check answers', !(await c.query(`select * from skill_answers limit 1`).catch(() => ({ rows: [] }))).rows.length);
 
   // ---- LiveKit tokens signed in the database (0007/0008)

@@ -42,6 +42,7 @@ export function mapProfile(r: Row): User {
     whoCanFriend: r.who_can_friend ?? 'everyone',
     searchable: r.searchable ?? true,
     showCollege: r.show_college ?? true,
+    showCertScores: !!r.show_cert_scores,
     isPoolMod: r.is_pool_mod ?? false,
     createdAt: t(r.created_at),
     skillLevel: r.skill_level ?? null,
@@ -80,6 +81,7 @@ export function profileRow(u: User) {
     show_online: u.showOnline ?? true,
     searchable: u.searchable ?? true,
     show_college: u.showCollege ?? true,
+    show_cert_scores: !!u.showCertScores,
   };
 }
 

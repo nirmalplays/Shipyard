@@ -16,8 +16,9 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, Line, Pattern, Rect } from 'react-native-svg';
-import { Avatar, Icon, Input, MonoLabel, PressableScale, useWide } from '../components/ui';
+import Svg, { Circle, Defs, Line, Path, Pattern, Rect } from 'react-native-svg';
+import { Icon, Input, MonoLabel, PressableScale, useWide } from '../components/ui';
+import { VERIFY_AFTER_KEY } from '../components/VerifyCard';
 import { goalLabel } from '../data/placement';
 import { checkInviteCode } from '../data/rewards';
 import { CITIES, STACKS } from '../data/seed';
@@ -25,7 +26,7 @@ import { INVITE_KEY, OnboardingProfile, useStore } from '../data/store';
 import type { Experience, Goal } from '../data/types';
 import { haptic } from '../theme/haptics';
 import { useReducedMotion } from '../theme/motion';
-import { c, mono, scheme, serifItalic, sig, type, weight } from '../theme/tokens';
+import { c, mono, scheme, serifItalic, sig, swatchFor, type, weight } from '../theme/tokens';
 
 const TRACKS = ['Frontend', 'Backend', 'Full stack', 'Mobile', 'AI / ML', 'Data', 'UI/UX', 'DevOps'];
 const GOALS: { key: Goal; label: string }[] = [
@@ -79,16 +80,16 @@ function Radio({ label, hint, on, onPress, multi }: { label: string; hint?: stri
       accessibilityState={{ checked: on }}
       style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 0.5, borderBottomColor: c.bd, paddingVertical: 8 }}
     >
-      <View>
+      <View style={{ flex: 1, paddingRight: 12 }}>
         <Text style={[{ fontSize: 16, color: c.tx }, weight(400)]}>{label}</Text>
         {hint ? <Text style={[type.footnote, { color: c.sub }]}>{hint}</Text> : null}
       </View>
       {multi ? (
-        <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: on ? c.tx : c.bd, backgroundColor: on ? c.tx : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: on ? c.tx : c.sub, backgroundColor: on ? c.tx : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
           {on ? <Text style={{ color: c.bg, fontSize: 14, lineHeight: 16 }}>✓</Text> : null}
         </View>
       ) : (
-        <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: on ? 6 : 1.5, borderColor: on ? c.tx : c.bd }} />
+        <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: on ? 6 : 1.5, borderColor: on ? c.tx : c.sub }} />
       )}
     </Pressable>
   );
@@ -102,6 +103,8 @@ export default function Onboarding() {
   const [error, setError] = useState<string | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [invite, setInvite] = useState('');
+  // Skill Check step: take it right after setup (default) or later. Home picks the flag up (VerifyCard).
+  const [verifyAfter, setVerifyAfter] = useState(true);
   useEffect(() => {
     AsyncStorage.getItem(INVITE_KEY).then((v) => v && setInvite(v)).catch(() => {});
   }, []);
@@ -210,6 +213,42 @@ export default function Onboarding() {
         </View>
       ),
     },
+    ...(mode === 'cloud'
+      ? [
+          {
+            kicker: 'Show what',
+            accent: 'you know.',
+            sub: 'One short Skill Check: 10 questions and 2 practical ones in a topic you pick, about 20 minutes.',
+            valid: true,
+            body: (
+              <View style={{ gap: 12 }}>
+                {[
+                  'Pass with 70% and get a Verified badge on your profile',
+                  '+100 Rep and a free streak freeze for your first one',
+                  'Unlocks your job fit scores and the chance to mentor your Pod',
+                  'Your % stays private unless you choose to show it',
+                ].map((t, i) => (
+                  <View key={t} style={{ flexDirection: 'row', gap: 12 }}>
+                    <Text style={{ fontFamily: mono, fontSize: 12, color: c.sub, width: 18 }}>{String(i + 1).padStart(2, '0')}</Text>
+                    <Text style={[type.callout, { color: c.tx, flex: 1 }]}>{t}</Text>
+                  </View>
+                ))}
+                <Radio label="Take it right after setup" on={verifyAfter} onPress={() => setVerifyAfter(!verifyAfter)} />
+                <Text
+                  style={[type.caption, { color: c.sub, textDecorationLine: 'underline', alignSelf: 'flex-start', paddingVertical: 4 }]}
+                  onPress={() => {
+                    setVerifyAfter(false);
+                    setStep(step + 1);
+                  }}
+                  accessibilityRole="button"
+                >
+                  Later
+                </Text>
+              </View>
+            ),
+          },
+        ]
+      : []),
     {
       kicker: 'Where are',
       accent: 'you?',
@@ -277,6 +316,7 @@ export default function Onboarding() {
         onDone={async () => {
           setError(null);
           try {
+            if (verifyAfter && mode === 'cloud') await AsyncStorage.setItem(VERIFY_AFTER_KEY, '1').catch(() => undefined);
             await actions.completeOnboarding({ ...p, name: p.name.trim(), college: p.college.trim() });
             haptic('success');
           } catch (e) {
@@ -381,9 +421,20 @@ function Blip({ i, phase, chosen, reduced }: { i: number; phase: number; chosen:
   return (
     <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: 44, height: 44, zIndex: 3 }, st]}>
       <View style={{ width: 44, height: 44, borderRadius: 22, borderWidth: phase >= 2 && isC ? 3 : phase === 1 && isC ? 2 : 0, borderColor: phase >= 2 ? sig.violet : scheme === 'light' ? sig.violet : sig.lime, overflow: 'hidden' }}>
-        <Avatar name=" " userId={`match_${i}`} size={44} />
+        <PersonGlyph seed={`match_${i}`} size={44} />
       </View>
     </Animated.View>
+  );
+}
+
+/** A profile-picture style placeholder (head and shoulders) for the matching animation: no fake names or faces. */
+function PersonGlyph({ seed, size }: { seed: string; size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 44 44">
+      <Circle cx={22} cy={22} r={22} fill={swatchFor(seed)} />
+      <Circle cx={22} cy={17} r={7.5} fill="rgba(255,255,255,0.88)" />
+      <Path d="M8 40c1.8-8 7.4-12 14-12s12.2 4 14 12a22 22 0 0 1-28 0z" fill="rgba(255,255,255,0.88)" />
+    </Svg>
   );
 }
 

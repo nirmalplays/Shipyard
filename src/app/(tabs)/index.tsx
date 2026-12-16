@@ -13,6 +13,7 @@ import { Ad, AdCard, useAds } from '../../components/AdCard';
 import { PostCard } from '../../components/PostCard';
 import { RightRail } from '../../components/RightRail';
 import { StoriesRow } from '../../components/Stories';
+import { VerifyCard } from '../../components/VerifyCard';
 import { Avatar, Chip, Empty, Icon, T, useDesktop, useWide, Wordmark } from '../../components/ui';
 import { loadSpotlight } from '../../data/growth';
 import { useMe, useStore } from '../../data/store';
@@ -159,6 +160,7 @@ export default function Home() {
         </View>
       )}
       <StoriesRow key={round} />
+      <VerifyCard />
       {cols > 1 ? (
         <View style={{ paddingHorizontal: 24, gap: 24, marginBottom: 16 }}>
           <LiveClassesRow cols={2} />

@@ -210,7 +210,7 @@ function MemberWelcome() {
               accessibilityState={{ checked: agreed }}
               style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start', marginTop: 16, paddingVertical: 4 }}
             >
-              <View style={{ width: 22, height: 22, borderRadius: 6, marginTop: 1, borderWidth: agreed ? 0 : 1.5, borderColor: c.bd, backgroundColor: agreed ? c.ac : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 22, height: 22, borderRadius: 6, marginTop: 1, borderWidth: agreed ? 0 : 1.5, borderColor: c.sub, backgroundColor: agreed ? c.ac : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
                 {agreed ? <Text style={{ color: '#FFFFFF', fontSize: 14, lineHeight: 16, ...weight(600) }}>✓</Text> : null}
               </View>
               <Text style={[type.footnote, { color: c.sub, flex: 1, lineHeight: 19 }]}>

@@ -67,6 +67,8 @@ export interface StudyPick {
   shared_slots: string[];
   same_college: boolean;
   same_goal: boolean;
+  /** Holds at least one Skill Check certificate (0100). */
+  verified?: boolean;
 }
 export interface StudyBuddyRow {
   id: string;

@@ -16,7 +16,11 @@ export interface FitSkill {
   source: 'cert' | 'practice' | 'stack' | null;
 }
 export interface Fit {
-  score: number;
+  /** null until the member holds at least one Skill Check certificate (70%+). */
+  score: number | null;
+  /** Unverified guess from practice and stack (not shown as a fit score). */
+  estimate?: number | null;
+  verified?: boolean;
   skills: FitSkill[];
 }
 export const loadFit = (oppId: string) => rpc<Fit | null>('opportunity_fit', { p_id: oppId });
@@ -114,7 +118,8 @@ export interface RankedMentor {
   score: number;
   taught: number;
   open_slots: number;
-  certs: { topic: string; name: string; pct: number }[];
+  /** pct is null unless the mentor shows their scores. */
+  certs: { topic: string; name: string; pct: number | null }[];
 }
 export const pendingRatings = () => rpc<PendingRating[]>('my_pending_ratings');
 export const rateMentor = (kind: 'class' | 'session', ref: string, stars: number, comment: string) =>
@@ -282,4 +287,68 @@ function decode(s: string) {
     .replace(/&#39;|&#x27;/g, "'")
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>');
+}
+
+// ---- Pod mentors (0099-0103) + Skill Check pull (0100)
+export interface MentorOffer {
+  pod_id: string;
+  pct: number;
+  topic: string;
+  topic_name: string | null;
+  title: string;
+  acting: boolean;
+  mentor: string | null;
+}
+export interface PodMentorState {
+  mentor_id: string | null;
+  acting: boolean;
+  /** null unless the mentor shows their scores. */
+  mentor_pct: number | null;
+  verified_pod: boolean;
+  members: number;
+  verified: number;
+  my_pct: number | null;
+  offer: boolean;
+}
+export interface PodRank {
+  id: string;
+  name: string;
+  role: string;
+  /** null unless that member shows their scores. */
+  pct: number | null;
+}
+export const myMentorOffers = () => rpc<MentorOffer[]>('my_mentor_offers');
+export const respondMentorOffer = (pod: string, accept: boolean) => rpc<void>('respond_mentor_offer', { p_pod: pod, p_accept: accept });
+export const podMentorState = (pod: string) => rpc<PodMentorState | null>('pod_mentor_state', { p_pod: pod });
+export const podLeaderboard = (pod: string) => rpc<PodRank[]>('pod_leaderboard', { p_pod: pod });
+export const certifiedTopics = () => rpc<string[]>('certified_topics');
+/** Verified skills (70%+) of a member; pct is null unless they show scores (or it's you). */
+export const verifiedSkills = (uid: string) => rpc<{ topic: string; name: string; pct: number | null }[]>('verified_skills', { p_uid: uid });
+
+// ---- Classes in any Pod / group chat
+export type ClassRights = 'direct' | 'propose' | null;
+export const classRights = (conv: string) => rpc<ClassRights>('class_rights', { p_conv: conv });
+export const scheduleChatClass = (conv: string, title: string, startsAt: Date, minutes: number) =>
+  rpc<string>('schedule_chat_class', { p_conv: conv, p_title: title, p_starts_at: startsAt.toISOString(), p_minutes: minutes });
+export const proposeClass = (conv: string, title: string, startsAt: Date, minutes: number) =>
+  rpc<string>('propose_class', { p_conv: conv, p_title: title, p_starts_at: startsAt.toISOString(), p_minutes: minutes });
+export interface ChatClass {
+  id: string;
+  title: string;
+  host_id: string;
+  starts_at: string;
+  minutes: number;
+  peer: boolean;
+}
+/** Upcoming classes of a chat (RLS: members only for study Pods). */
+export async function chatClasses(conv: string): Promise<ChatClass[]> {
+  const { data, error } = await supabase
+    .from('classes')
+    .select('id, title, host_id, starts_at, minutes, peer')
+    .eq('conversation_id', conv)
+    .gt('starts_at', new Date(Date.now() - 3 * 3600_000).toISOString())
+    .order('starts_at')
+    .limit(5);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as ChatClass[];
 }

@@ -245,7 +245,29 @@ export default function OpportunityPage() {
       <Text style={[type.body, { color: c.tx }]} selectable>
         {o.description}
       </Text>
-      {fit && fit.skills.length ? (
+      {fit && fit.skills.length && fit.score == null ? (
+        <View style={{ gap: 10, padding: 14, borderRadius: 18, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd }}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+            <MonoLabel style={{ flex: 1 }}>Your fit</MonoLabel>
+            <Text style={{ fontFamily: mono, fontSize: 22, color: c.sub, ...weight(600) }}>?</Text>
+          </View>
+          <Text style={[type.footnote, { color: c.tx }]}>Your fit is unknown. Verify one of these skills on the Skill Check to see how well you match.</Text>
+          <Wrap gap={6}>
+            {fit.skills.map((k) => (
+              <Chip key={k.skill} label={k.skill} />
+            ))}
+          </Wrap>
+          {(() => {
+            const t = fit.skills.find((k) => k.topic);
+            return t ? (
+              <Button title={`Take the ${t.skill} Skill Check`} small onPress={() => router.push({ pathname: '/skill-check', params: { mode: 'skill', topics: t.topic! } })} />
+            ) : (
+              <Button title="Take a Skill Check" small onPress={() => router.push('/skill-check')} />
+            );
+          })()}
+          <Text style={[type.caption, { color: c.sub }]}>About 20 minutes. Your % stays private unless you choose to show it.</Text>
+        </View>
+      ) : fit && fit.skills.length && fit.score != null ? (
         <View style={{ gap: 10, padding: 14, borderRadius: 18, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
             <MonoLabel style={{ flex: 1 }}>Your fit</MonoLabel>

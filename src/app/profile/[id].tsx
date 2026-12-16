@@ -373,7 +373,7 @@ export default function Profile() {
           {links}
           {cloud ? (
             <>
-              <VerifiedSkills userId={u.id} />
+              <VerifiedSkills userId={u.id} isMe={isMe} />
               <MentorCard userId={u.id} name={u.name} isMe={isMe} />
               <CodingCards github={u.links.github} leetcode={u.links.leetcode} />
             </>

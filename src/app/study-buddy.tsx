@@ -821,6 +821,7 @@ function PersonCard({ p, i, busy, locked, noneLeft, onChoose, onDecline }: { p: 
             <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
               <Text style={[{ fontSize: 19, lineHeight: 23, letterSpacing: -0.3, color: '#FFFFFF' }, weight(600)]}>{p.name}</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {p.verified ? <Badge text="✓ Verified" lime /> : null}
                 {p.has_prefs ? <Badge text={levelLabel(p.level)} /> : null}
                 {p.college ? <Badge text={p.college} lime={p.same_college} /> : <Badge text={`@${p.username}`} />}
               </View>

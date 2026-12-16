@@ -141,7 +141,7 @@ export default function Mentors() {
                       </View>
                       {m.certs.length ? (
                         <Text style={[type.caption, { color: c.ac }]} numberOfLines={1}>
-                          {m.certs.slice(0, 3).map((x) => `${x.name} ${x.pct}%`).join(' · ')}
+                          ✓ {m.certs.slice(0, 3).map((x) => (x.pct != null ? `${x.name} ${x.pct}%` : x.name)).join(' · ')}
                         </Text>
                       ) : null}
                     </View>

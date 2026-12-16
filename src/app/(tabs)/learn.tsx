@@ -8,6 +8,7 @@ import { RightRail } from '../../components/RightRail';
 import { StudyBuddyCard } from '../../components/StudyBuddyCard';
 import { AccentTitle, Button, MonoLabel, Tag, Tile, useWide } from '../../components/ui';
 import { ClassItem, createPrivatePod, isLive, joinCall, joinLearning, joinPrivatePod, LearningPod, loadLearning, podName, rsvpClass, Topic, whenLabel } from '../../data/learning';
+import { myMentorOffers, type MentorOffer } from '../../data/growth';
 import { useMe, useStore } from '../../data/store';
 import { haptic } from '../../theme/haptics';
 import { c, mono, sig, type, weight } from '../../theme/tokens';
@@ -22,6 +23,7 @@ export default function Learn() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [offers, setOffers] = useState<MentorOffer[]>([]);
 
   const load = useCallback(() => {
     if (mode !== 'cloud') return;
@@ -32,6 +34,7 @@ export default function Learn() {
         setNow(Date.now());
       })
       .catch((e) => setErr(e instanceof Error ? e.message : String(e)));
+    myMentorOffers().then(setOffers).catch(() => setOffers([]));
   }, [mode, me.id]);
   useFocusEffect(load);
 
@@ -98,7 +101,7 @@ export default function Learn() {
           ) : (
             <>
               <Text style={{ fontSize: 22, letterSpacing: -0.6, color: '#FFFFFF', ...weight(400) }}>Take the Skill Check</Text>
-              <Text style={[type.callout, { color: sig.onVioletSub }]}>20 certified questions in 25 minutes, the same fair mix for everyone. Get your level, a certificate per topic (the path to sub-mentor and mentor), and a Pod for every topic you take.</Text>
+              <Text style={[type.callout, { color: sig.onVioletSub }]}>One topic, 10 questions + 2 coding, about 20 minutes. Score 70%+ to get Verified, a real fit score on jobs, and a shot at your Pod&apos;s mentor seat. Your % stays private unless you show it.</Text>
               <Pressable onPress={() => router.push('/skill-check')} style={{ alignSelf: 'flex-start', height: 36, paddingHorizontal: 18, borderRadius: 18, backgroundColor: '#FFFFFF', justifyContent: 'center', marginTop: 4 }}>
                 <Text style={[type.callout, weight(500), { color: '#000000' }]}>Start</Text>
               </Pressable>
@@ -119,6 +122,20 @@ export default function Learn() {
             Forward Deployed Engineer, Data Analyst, SDE and 20+ more. Get a roadmap and a skill tree, find your weak spots, and practise them one topic at a time.
           </Text>
         </Pressable>
+
+        {/* Pending mentor-seat offers (top certified scorer in a Pod; expires after 48h). */}
+        {offers.map((o) => (
+          <Pressable
+            key={o.pod_id}
+            onPress={() => router.push(`/learning/${o.pod_id}`)}
+            accessibilityRole="button"
+            style={({ pressed }) => ({ borderRadius: 24, padding: 16, gap: 6, backgroundColor: pressed ? c.s2 : c.acSoft })}
+          >
+            <MonoLabel color={c.ac}>Mentor offer</MonoLabel>
+            <Text style={[type.headline, { color: c.tx }]}>Mentor the {o.topic_name ?? o.title} Pod?</Text>
+            <Text style={[type.callout, { color: c.sub }]}>You have the top Skill Check score there. Open the Pod to accept or decline.</Text>
+          </Pressable>
+        ))}
 
         {/* Mentors: ranking by students' ratings, book a 1:1, rate your classes */}
         <Pressable
