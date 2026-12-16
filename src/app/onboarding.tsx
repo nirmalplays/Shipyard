@@ -85,11 +85,11 @@ function Radio({ label, hint, on, onPress, multi }: { label: string; hint?: stri
         {hint ? <Text style={[type.footnote, { color: c.sub }]}>{hint}</Text> : null}
       </View>
       {multi ? (
-        <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: on ? c.tx : c.sub, backgroundColor: on ? c.tx : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: on ? c.tx : c.sub, backgroundColor: on ? c.tx : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
           {on ? <Text style={{ color: c.bg, fontSize: 14, lineHeight: 16 }}>✓</Text> : null}
         </View>
       ) : (
-        <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: on ? 6 : 1.5, borderColor: on ? c.tx : c.sub }} />
+        <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: on ? 6 : 2, borderColor: on ? c.tx : c.sub }} />
       )}
     </Pressable>
   );
@@ -296,7 +296,7 @@ export default function Onboarding() {
               <Text style={[type.callout, { color: c.tx, flex: 1 }]}>{g}</Text>
             </View>
           ))}
-          <Radio label="I'm 18+ and I'll follow these rules" on={agreed} onPress={() => setAgreed(!agreed)} />
+          <Radio label="I'm 18+ and I'll follow these rules" on={agreed} onPress={() => setAgreed(!agreed)} multi />
           <Text style={[type.caption, { color: c.sub }]}>
             Full rules:{' '}
             <Text style={{ textDecorationLine: 'underline', color: c.tx }} onPress={() => router.push('/guidelines')}>Community Guidelines</Text>,{' '}
