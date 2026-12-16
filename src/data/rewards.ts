@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { illoFor, IlloSlot } from '../components/fx/illo';
+import { NAMECARD_IMAGES } from '../components/fx/namecardImages';
 
 // ---------------------------------------------------------------- ranks
 export type Rank = 'Rookie' | 'Silver' | 'Gold' | 'Elite';
@@ -91,6 +92,8 @@ export interface CosmeticArt {
   glow?: boolean;
   /** Illustrated cosmetics (src/components/fx/illo): a decoration, scene or sprite-effect key. */
   illo?: string;
+  /** Painted namecards: a picture key from fx/namecardImages (illo is then its animated overlay). */
+  img?: string;
 }
 export interface Cosmetic {
   id: string;
@@ -216,6 +219,7 @@ const ILLO_SLOT: Partial<Record<string, IlloSlot>> = { avatar_frame: 'deco', car
 const artKnown = (x: Row) => {
   const key = x.art?.illo;
   const slot = ILLO_SLOT[x.type];
+  if (x.art?.img && !NAMECARD_IMAGES[x.art.img]) return false;
   return !key || !slot || illoFor(slot, key) != null;
 };
 

@@ -15,6 +15,7 @@ import { HD_PLATES2 } from './plates2';
 import { HD_PLATES3 } from './plates3';
 import { HD_PLATES } from './platesHd';
 import { NAMECARDS } from './namecards';
+import { OVERLAYS } from './overlays';
 
 export type IlloSlot = 'deco' | 'cover' | 'plate' | 'effect' | 'card';
 
@@ -26,7 +27,7 @@ export function illoFor(slot: IlloSlot, key: string): Illo | null {
   if (slot === 'deco') return ALL_DECOS[key] ?? null;
   if (slot === 'effect') return ALL_EFFECTS[key] ?? null;
   if (slot === 'card') return ALL_CARDS[key] ?? HD_WRAPS[key]?.top ?? null;
-  if (slot === 'plate') return NAMECARDS[key] ?? BUNDLE_PLATES[key] ?? HD_PLATES[key] ?? HD_PLATES2[key] ?? HD_PLATES3[key] ?? null;
+  if (slot === 'plate') return NAMECARDS[key] ?? OVERLAYS[key] ?? BUNDLE_PLATES[key] ?? HD_PLATES[key] ?? HD_PLATES2[key] ?? HD_PLATES3[key] ?? null;
   return BUNDLE_COVERS[key] ?? HD_COVERS[key] ?? null;
 }
 

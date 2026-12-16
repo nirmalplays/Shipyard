@@ -1,15 +1,17 @@
 // Equipped cosmetics. Classic items are drawn with solid fills + SVG patterns; shader items (art.fx) use the GPU engine in ./fx.
 // Reusable anywhere a member is shown: <NameWithFlair userId name />, <AvatarWithFrame userId name />, <ProfileCover art />.
 // Pass `flair` when you already have it; otherwise the components fetch it (batched, cached) via useFlair().
-import React, { useEffect } from 'react';
+import { Image } from 'expo-image';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
 import Animated, { cancelAnimation, Easing, interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
-import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { CosmeticArt, Flair, Rank, useFlair } from '../data/rewards';
 import { useReducedMotion } from '../theme/motion';
 import { c, mono, scheme, serifItalic, sig, swatches, type, weight } from '../theme/tokens';
 import { cardFrameOverhang, FxDeco, FxLayer, FxName, fxColors, IlloCard, IlloDeco, IlloLayer, IlloWrap, wrapFrameUnderhang } from './fx';
 import { illoFor, wrapFor } from './fx/illo';
+import { NAMECARD_IMAGES } from './fx/namecardImages';
 import { Avatar } from './ui';
 import { VerifiedMark } from './VerifiedMark';
 
@@ -184,7 +186,76 @@ export function ProfileCover({ art, height = 120, style, children, bannerColor, 
 }
 
 // ---------------------------------------------------------------- name banner
+/**
+ * A painted namecard picture (art.img) with its animated overlay (art.illo): the painting drifts slowly like a camera
+ * pan, a light sweep crosses it every few seconds, particles float over it, and the left side is shaded so the name
+ * reads. Still (no animation) when not live or when the user prefers reduced motion.
+ */
+function ImgPlate({ art, live }: { art: CosmeticArt; live?: boolean }) {
+  const reduced = useReducedMotion();
+  const on = !!live && !reduced;
+  const src = art.img ? NAMECARD_IMAGES[art.img] : undefined;
+  const [w, setW] = useState(0);
+  const t = useSharedValue(0);
+  const sweep = useSharedValue(0);
+  useEffect(() => {
+    if (!on) return;
+    t.set(withRepeat(withTiming(1, { duration: 9000, easing: Easing.inOut(Easing.sin) }), -1, true));
+    sweep.set(withRepeat(withDelay(2200, withTiming(1, { duration: 1500, easing: Easing.inOut(Easing.quad) })), -1, false));
+    return () => {
+      cancelAnimation(t);
+      cancelAnimation(sweep);
+    };
+  }, [on, t, sweep]);
+  const pan = useAnimatedStyle(() => ({ transform: [{ scale: 1.06 + 0.06 * t.value }, { translateX: -8 * t.value }, { translateY: 1.5 * t.value }] }));
+  const shine = useAnimatedStyle(() => ({
+    opacity: sweep.value > 0.01 && sweep.value < 0.99 ? 1 : 0,
+    transform: [{ translateX: -w * 0.4 + sweep.value * w * 1.6 }, { skewX: '-20deg' }],
+  }));
+  if (!src) return null;
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={(e) => setW(e.nativeEvent.layout.width)} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Animated.View style={[StyleSheet.absoluteFill, pan]}>
+        <Image source={src} style={{ width: '100%', height: '100%' }} contentFit="cover" contentPosition="right" transition={0} />
+      </Animated.View>
+      {art.illo ? <IlloLayer slot="plate" illo={art.illo} colors={art.colors} live={on} /> : null}
+      {on && w > 0 ? (
+        <Animated.View style={[{ position: 'absolute', top: -20, bottom: -20, left: 0, width: w * 0.28 }, shine]}>
+          <Svg width="100%" height="100%">
+            <Defs>
+              <LinearGradient id="ncShine" x1="0" y1="0" x2="1" y2="0">
+                <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0" />
+                <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity="0.32" />
+                <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
+              </LinearGradient>
+            </Defs>
+            <Rect x="0" y="0" width="100%" height="100%" fill="url(#ncShine)" />
+          </Svg>
+        </Animated.View>
+      ) : null}
+      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
+        <Defs>
+          <LinearGradient id="ncShade" x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0" stopColor="#000000" stopOpacity="0.5" />
+            <Stop offset="0.55" stopColor="#000000" stopOpacity="0.08" />
+            <Stop offset="1" stopColor="#000000" stopOpacity="0" />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#ncShade)" />
+      </Svg>
+    </View>
+  );
+}
+
 export function BannerStrip({ art, children, style, live }: { art: CosmeticArt; children: React.ReactNode; style?: StyleProp<ViewStyle>; live?: boolean }) {
+  if (art.img) {
+    return (
+      <View style={[{ alignSelf: 'flex-start', borderRadius: 10, overflow: 'hidden', backgroundColor: '#0B0B14', paddingHorizontal: 10, paddingVertical: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.35)' }, style]}>
+        <ImgPlate art={art} live={live} />
+        {children}
+      </View>
+    );
+  }
   if (art.illo) {
     return (
       <View style={[{ alignSelf: 'flex-start', borderRadius: 10, overflow: 'hidden', backgroundColor: '#0B0B14', paddingHorizontal: 10, paddingVertical: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.25)' }, style]}>
@@ -214,6 +285,7 @@ export function BannerStrip({ art, children, style, live }: { art: CosmeticArt; 
 
 /** A nameplate's art as a full-bleed background (member-list rows, the Studio preview). Fills its parent. */
 export function PlateFill({ art, live }: { art: CosmeticArt; live?: boolean }) {
+  if (art.img) return <ImgPlate art={art} live={live} />;
   if (art.illo) {
     return (
       <>
@@ -424,7 +496,7 @@ function CycleText({ colors, style, children, numberOfLines }: { colors: string[
 
 /** Text colour on a nameplate. Shader plates are dark and busy, so they always take white. */
 export function plateInk(art: CosmeticArt) {
-  return art.fx || art.illo ? '#FFFFFF' : inkOn(art.hex ?? art.color);
+  return art.fx || art.illo || art.img ? '#FFFFFF' : inkOn(art.hex ?? art.color);
 }
 
 /**
