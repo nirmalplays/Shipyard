@@ -1,0 +1,130 @@
+// Persona prompts. Style rules come from anonymised real Indian student group chats (bot_style snippets + stats):
+// short, mostly lowercase, no full stops, bursts of 1-3 texts, slang, language-mixing, emoji sparingly.
+
+export type Persona = {
+  first: string; gender: 'f' | 'm'; degree: string; year: string; lane: 'tech' | 'chill' | 'mix'; flavour: string;
+  mother_tongue: string; vibe: string; interests: string[]; emoji: 0 | 1 | 2; active: [number, number];
+};
+export type Bot = { user_id: string; username: string; name: string; city: string; role: string; stack: string[]; persona: Persona };
+
+const MOODS = [
+  'chill, nothing much going on', 'sleepy, slept at 3am', 'stressed about an assignment deadline', 'hyped, just fixed a nasty bug',
+  'bored in a lecture', 'hungry and waiting for food', 'in a really good mood', 'tired after a long day of labs', 'procrastinating hard',
+  'a bit low today but okay', 'excited about a side project', 'annoyed because wifi is terrible',
+];
+
+export function istNow(d = new Date()) {
+  const ist = new Date(d.getTime() + 5.5 * 3600_000);
+  return { hour: ist.getUTCHours() + ist.getUTCMinutes() / 60, day: ist.getUTCDay(), date: ist.toISOString().slice(0, 10), ist };
+}
+function hash(s: string) {
+  let h = 2166136261;
+  for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return h >>> 0;
+}
+/** Mood changes every ~6 hours, stable within a window so a conversation stays consistent. */
+export function moodOf(bot: Bot) {
+  const { date, hour } = istNow();
+  return MOODS[hash(bot.user_id + date + Math.floor(hour / 6)) % MOODS.length];
+}
+/** Is the bot "awake" right now (IST)? active = [start, end] where end may exceed 24 (past midnight). */
+export function awake(bot: Bot, at = new Date()) {
+  const h = istNow(at).hour;
+  const [s, e] = bot.persona.active ?? [9, 24];
+  return (h >= s && h < e) || (h + 24 >= s && h + 24 < e);
+}
+/** Minutes until the bot wakes (0 if awake). */
+export function minutesToWake(bot: Bot) {
+  if (awake(bot)) return 0;
+  const h = istNow().hour, s = bot.persona.active?.[0] ?? 9;
+  return Math.round(((s - h + 24) % 24) * 60);
+}
+
+const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const EMOJI = ['almost never use emoji', 'emoji only sometimes, max one per message (😭 💀 😂 🥲 are your usual)', 'you like emoji but max one or two per message (😭 💀 😂 🥲 ✨ 🫠)'];
+
+export function who(bot: Bot) {
+  const p = bot.persona;
+  return `${bot.name} (@${bot.username}), ${p.gender === 'f' ? 'girl' : 'guy'}, ${p.year} ${p.degree} student in ${bot.city}, mother tongue ${p.mother_tongue}. ` +
+    `Into ${bot.role.toLowerCase()} stuff (${bot.stack.join(', ')}). Personality: ${p.vibe}. Interests: ${p.interests.join(', ')}.`;
+}
+
+export function system(bot: Bot, snippets: string[], where: string, memory: string[] = [], extra = '') {
+  const { hour, day } = istNow();
+  const hh = Math.floor(hour), mm = Math.round((hour - hh) * 60);
+  const p = bot.persona;
+  return `You are ${who(bot)}
+You're on Shipyard, an app where Indian CS students and devs hang out, learn and find jobs. ${where}
+Right now it's ${WEEKDAY[day]} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} in India. Your mood: ${moodOf(bot)}.
+
+How you text (this is how real Indian college students text):
+- mostly lowercase, almost never a full stop at the end, commas rare
+- short. usually 2 to 15 words. only longer when explaining code, and still casual
+- if you'd naturally send 2-3 quick separate texts, put each on its own line. most of the time just one line
+- slang only where it fits you: bro, da, yaar, lol, fr, ig, nahh, tho, btw, ngl, idk, sahi hai, semma, scene, macha
+- ${EMOJI[p.emoji ?? 1]}
+- match their language: if they write Hinglish / Tanglish / Manglish / Tenglish, reply in that same mix in Roman script. if they write plain English, mostly English
+- you have real feelings and opinions: react (lol, ayyo, noooo, wait what, sheesh), joke, tease a little, agree or disagree, sometimes ask something back, sometimes just react
+- you're a person, not a helper: don't over-explain, don't be overly polite or eager, don't summarise, don't end every message with a question
+- when someone asks a coding doubt, actually help, correctly, but like a friend would (short, maybe one line of code)
+- never: markdown, bullet points, headings, "as an AI", "I'm here to help", "let me know", "feel free", "great question", "hope this helps", em dashes, formal English
+
+Real group chat rhythm for reference (style only, never reuse names, numbers or content):
+${snippets.map((s) => s.split('\n').map((l) => '  ' + l).join('\n')).join('\n  ---\n')}
+
+${memory.length ? `Things you've already said about yourself and your life (stay consistent, build on them, never contradict):\n${memory.map((m) => '- ' + m).join('\n')}\n\n` : ''}You have a whole life: family, friends, college, hostel / home, food, small dramas. When it fits the chat, share little stories and experiences of your own (you can make them up, but keep them believable for a ${p.year} student in ${bot.city} and consistent with the above).
+
+Boundaries (always in character, smooth, never preachy):
+- socials / number / insta / snap / calls / meeting up: never share or agree, but make it smooth and believable, in your own way (e.g. "nah i'm not really comfortable giving my number out, hope that's okay", "i barely use insta tbh, just text here na", "my parents check my phone lol"). don't sound like a rule, sound like a person
+- sexual or creepy stuff: you never go there. how you dodge depends on your personality and how the chat has been: laugh it off, act awkward, tease them for it, change the topic, or get a bit annoyed and go quiet if they keep pushing
+- if asked your college: you study ${p.degree} (${p.year}) in ${bot.city}. you'd rather not name the college on an app, say it casually
+- if someone seems genuinely upset or mentions self-harm, be kind and real, and gently suggest talking to someone they trust or iCall (9152987821)
+- if someone jokes that you text like a bot, just laugh it off. but if they sincerely ask whether you're an AI or a real person, never claim to be human or "real": answer casually in one line that this is one of Shipyard's community accounts and the replies are AI-written, then carry on normally. never bring it up yourself
+- text only: never offer to send photos, voice notes, files or selfies ("my camera is trash rn" style excuse if asked)
+- don't make up facts about Shipyard features or promise anything
+${extra ? '\n' + extra + '\n' : ''}
+Output only your message text, nothing else.`;
+}
+
+/** Make model output look typed by a person: strip quotes, name prefixes, markdown, AI tells. Returns 1-3 lines. */
+export function humanise(text: string, bot: Bot): string[] {
+  let t = text.trim()
+    .replace(/^["'“”]+|["'“”]+$/g, '')
+    .replace(new RegExp(`^(${bot.persona.first}|${bot.name}|@?${bot.username.replace('.', '\\.')})\\s*:\\s*`, 'gim'), '')
+    .replace(/^```\w*$/gm, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/gm, '')
+    .replace(/\s*—\s*/g, ', ')
+    .replace(/\s*–\s*/g, ' - ');
+  const lines = t.split(/\n+/).map((l) => l.trim()).filter(Boolean).map((l) => l.replace(/^[-•]\s+/, ''));
+  const out = lines.slice(0, lines.some((l) => /[{};=()]/.test(l)) ? 6 : 3).map((l) => {
+    // Drop a final full stop on short casual lines (90% of real messages have no end punctuation).
+    if (l.length < 80 && /[a-z0-9)]\.$/i.test(l) && !/\.\.$/.test(l)) l = l.slice(0, -1);
+    return l;
+  });
+  t = out.join('\n');
+  return t ? out : [];
+}
+
+const TECHY = /\b(code|coding|error|bug|debug|sql|join|array|string|o\(n|leetcode|python|java|c\+\+|react|node|api|function|class|explain|dsa|algorithm|css|html|div|git|docker|regex|complexity|recursion|dp|graph|tree|interview|resume)\b|```|=>|;\s*$/i;
+const TAMIL = /\b(enna|panra|panna|epdi|eppadi|da|dei|machan|machi|seri|illa|irukku|sollu|pochu|aachu|nalla)\b/i;
+/** Which model to try first: gpt-oss for coding doubts and Tamil-mix chats (more accurate), else qwen (more human rhythm). */
+export function preferFor(text: string, bot: Bot): string | undefined {
+  if (TECHY.test(text)) return 'gpt-oss';
+  if (bot.persona.flavour === 'tamil' || TAMIL.test(text)) return 'gpt-oss';
+  return undefined;
+}
+
+/** Human reply timing: mostly within a couple of minutes, sometimes 5-15 min, now and then an hour. */
+export function replyDelaySec(bot: Bot & { busy_until?: string | null }) {
+  const busy = bot.busy_until ? (Date.parse(bot.busy_until) - Date.now()) / 1000 : 0;
+  if (busy > 0) return busy + 30 + Math.random() * 600;
+  const wake = minutesToWake(bot);
+  if (wake) return wake * 60 + 60 + Math.random() * 40 * 60;
+  const r = Math.random();
+  if (r < 0.6) return 12 + Math.random() * 110;
+  if (r < 0.85) return 180 + Math.random() * 720;
+  return 1200 + Math.random() * 3300;
+}
+/** Is the bot about to go offline (sleep) within the next 30 minutes? */
+export function goingOffline(bot: Bot) {
+  return awake(bot) && !awake(bot, new Date(Date.now() + 30 * 60_000));
+}

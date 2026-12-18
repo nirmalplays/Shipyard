@@ -14,6 +14,7 @@ export type Tab =
   | 'members'
   | 'roles'
   | 'mentors'
+  | 'bots'
   | 'reports'
   | 'appeals'
   | 'posts'
