@@ -512,7 +512,8 @@ What was said in the Pool recently (oldest first, with times):
 ${ctx.text}
 
 People talking:
-${cast.map((b) => `- ${b.persona.first}: ${who(b)}`).join('\n')}
+${cast.map((b) => `- ${b.persona.first}: ${who(b)}${(b.persona as unknown as Row).college ? ' College: ' + (b.persona as unknown as Row).college + '.' : ''}`).join('\n')}
+They are NOT close friends: they only know each other from this app's group chat (different colleges, different cities). Friendly app-mates: no shared mess, campus, gate, teacher or places, no "remember when", no inside jokes, don't greet each other like besties. Each talks about their OWN college/life.
 ${body}
 ${CHAT_RULES}
 ${said.length ? `Already said by bots recently. Do NOT repeat or paraphrase any of these openers, jokes or topics:\n${said.slice(0, 30).map((s) => '- ' + s).join('\n')}\n` : ''}Style reference (rhythm only, never reuse names or content):
@@ -646,6 +647,14 @@ async function perform(bot: Bot, o: Row): Promise<{ ref?: string | null; body?: 
     }
     case 'pool':
     case 'chat': {
+      // Scripted bot-to-bot lines stop the moment a real member speaks after the conversation was queued.
+      if (meta.session && !meta.gen) {
+        const { data: hm } = await db.from('messages').select('sender_id').eq('conversation_id', 'pool').gt('created_at', o.created_at as string).is('deleted_at', null).limit(60);
+        if (((hm ?? []) as Row[]).some((h) => !byIdGlobal.has(h.sender_id as string) && !['system', 'bot'].includes(h.sender_id as string))) {
+          await db.from('bot_outbox').update({ cancelled: true }).eq('meta->>session', meta.session as string).is('sent_at', null);
+          return { body: '' };
+        }
+      }
       let lines: string[];
       const focusUser = (meta.focus as string) ?? (o.target_user && meta.gen && (await focusActive(o.target_user as string)) ? (o.target_user as string) : null);
       const fx = focusUser && meta.gen ? FOCUS_RULE : '';
@@ -774,6 +783,8 @@ async function replyInChat(bot: Bot, conv: string, mode: 'dm' | 'group' | 'join'
   const user = mode === 'join'
     ? `Recent messages (oldest first):\n${transcript}\n\nJump into this conversation naturally like a friend in the group would. Respond to the LATEST messages (especially anything a real person just asked or said: answer them directly), react, add your take, or share a short story / experience of your own that fits. Stay on what's actually being discussed. One or two short texts. Don't greet everyone.`
     : `Group chat (oldest first). Lines marked "(replying to ...)" show who was talking to whom:\n${transcript}\n\nThe message marked >>> is from ${tw?.name ?? 'someone'} and is for you: "${msgText(target).slice(0, 500)}"\nReply to THAT message only. Other lines may be side conversations between other people: don't react to them, don't assume they're about you, don't bring up their secrets or jokes. If they just greeted or tagged you ("supp", "hi", "where are you all"), greet back simply and say what you're up to. If they asked you something, answer it directly. Write your reply.`;
+  const mine = msgs.filter((m) => m.sender_id === bot.user_id).slice(-6).map((m) => msgText(m).slice(0, 100));
+  if (mine.length) extra = [extra, `Your own last messages here: ${mine.map((x) => `"${x}"`).join(', ')}. Don't repeat their words, nicknames or emojis.`].filter(Boolean).join(' ');
   const mem = await memoryOf(bot, target.sender_id as string, msgs.slice(-4).map((m) => msgText(m)).join(' '));
   for (let attempt = 0; attempt < 2; attempt++) {
     const lines = humanise(await llm([{ role: 'system', content: chatSystem(bot, where, mem, extra) }, { role: 'user', content: user }], { max: 1500, prefer: 'nemotron-3-ultra' }), bot).slice(0, 2);
@@ -845,8 +856,9 @@ async function writePost(bot: Bot): Promise<PostOut> {
   const { data: recent } = await db.from('posts').select('body').order('created_at', { ascending: false }).limit(25);
   const seen = ((recent ?? []) as Row[]).map((r) => String(r.body ?? '').slice(0, 140)).join('\n- ');
   let best: { out: PostOut; score: number; notes: string } | null = null;
+  const media = Math.random() < 0.7; // most posts carry an image (meme / project / article card)
   for (let attempt = 0; attempt < 4; attempt++) {
-    let out = await draftPost(bot);
+    let out = await draftPost(bot, media && attempt < 3 ? 'share' : attempt === 3 ? 'any' : 'text');
     let j = await judgePost(bot, out, seen);
     if (j.score >= 6 && j.score < 8 && j.notes) {
       try {
@@ -874,7 +886,7 @@ async function judgePost(bot: Bot, out: PostOut, seen: string): Promise<{ score:
   }
 }
 
-async function draftPost(bot: Bot): Promise<PostOut> {
+async function draftPost(bot: Bot, want: 'share' | 'text' | 'any' = 'any'): Promise<PostOut> {
   const sn = await snippets(bot, 4);
   const sys = system(bot, sn, 'You\'re writing a post for the Shipyard feed (like a chill Twitter / LinkedIn for students, not cringe). Text only, no images.', await memoryOf(bot));
   const content = (bot.persona as unknown as { content?: Content }).content;
@@ -882,13 +894,13 @@ async function draftPost(bot: Bot): Promise<PostOut> {
 
   // Visual shares: a meme, project or article from elsewhere with its preview image, credited, plus the bot's take.
   const shareOdds = content?.kind === 'meme' ? 0.75 : content?.kind === 'news' ? 0.6 : 0.4;
-  if (Math.random() < shareOdds) {
+  if (want === 'share' || (want === 'any' && Math.random() < shareOdds)) {
     const memeFirst = content?.kind === 'meme' || Math.random() < 0.35;
     const i = (await freshIdea(bot, memeFirst ? ['meme'] : ['tech'], null, [], true)) ?? (await freshIdea(bot, memeFirst ? ['tech'] : ['meme'], null, [], true));
     if (i) {
       const meme = !/^(hn|devto|github)$/.test(String(i.source)) && /humor|meme/i.test(String(i.credit ?? '') + ' ' + String(i.source));
       const user = meme
-        ? `You're sharing a programming meme you found (credited to ${i.credit}). Its title: "${i.title}". You can't see the image, so don't describe it. Write exactly ONE caption (one or two short lines, never several options): a relatable reaction as a CS student, tag-your-friend energy, or a one-line joke riffing on the title. Funny, short, lowercase vibe. No hashtags.`
+        ? `You're sharing a programming meme you found (credited to ${i.credit}). Its title: "${i.title}". You can't see the image, so don't describe it. Write exactly ONE caption (one or two short lines, never several options): a relatable reaction as a CS student, tag-your-friend energy, or a one-line joke riffing on the title. Funny, short, lowercase vibe. No hashtags. React ONLY to the title's idea: never mention any feature, detail, place or scenario that isn't literally in the title (no "campus wifi", no made-up specifics).`
         : `You're sharing this on the feed (credited to ${i.credit}): "${i.title}"${i.summary ? `\nAbout: ${String(i.summary).slice(0, 500)}` : ''}\nWrite 1-4 short lines: a hook first line, then why a student should care or your honest take. Use ONLY what's written above: if there's no description, react to the title itself and don't guess what the article says. Casual voice. No hashtags, don't paste the link.`;
       const body = humanise(await ask(user, 'gpt-oss', 600), bot).filter((l) => !/^(or|option \d|alt)[:\s]*$/i.test(l.trim())).slice(0, meme ? 2 : 4).join('\n');
       if (body) {

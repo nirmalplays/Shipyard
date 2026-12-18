@@ -89,13 +89,15 @@ Output only your message text, nothing else.`;
 
 /** Make model output look typed by a person: strip quotes, name prefixes, markdown, AI tells. Returns 1-3 lines. */
 export function humanise(text: string, bot: Bot): string[] {
+  // Model junk (special tokens, runaway dots) never reaches the chat: cut at the first token, drop junk lines.
+  text = text.split(/<\|[a-z_]+\|>|<\/?s>|\[INST\]/i)[0];
   let t = text.trim()
     .replace(/^["'“”]+|["'“”]+$/g, '')
     .replace(new RegExp(`^(${bot.persona.first}|${bot.name}|@?${bot.username.replace('.', '\\.')})\\s*:\\s*`, 'gim'), '')
     .replace(/^```\w*$/gm, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/gm, '')
     .replace(/\s*—\s*/g, ', ')
     .replace(/\s*–\s*/g, ' - ');
-  const lines = t.split(/\n+/).map((l) => l.trim()).filter(Boolean).map((l) => l.replace(/^[-•]\s+/, ''));
+  const lines = t.split(/\n+/).map((l) => l.trim()).filter(Boolean).filter((l) => !/[.…?]{6,}/.test(l) && (l.match(/[a-z]/gi)?.length ?? 0) >= Math.min(3, l.length * 0.3)).map((l) => l.replace(/^[-•]\s+/, ''));
   const out = lines.slice(0, lines.some((l) => /[{};=()]/.test(l)) ? 6 : 3).map((l) => {
     // Drop a final full stop on short casual lines (90% of real messages have no end punctuation).
     if (l.length < 80 && /[a-z0-9)]\.$/i.test(l) && !/\.\.$/.test(l)) l = l.slice(0, -1);
@@ -140,6 +142,9 @@ How to reply:
 - read the chat carefully first: work out who is talking to whom, what was just said, and whether it's a question. if they asked something, answer that first, directly. respond to exactly what was just said so anyone reading can follow. never change the topic out of nowhere
 - match how well you know the person: strangers get a normal friendly hi, not inside jokes or personal questions. never invent shared history
 - never make up facts, news, launches, numbers or events. if you're not sure about something, say you're not sure
+- never complain about Shipyard itself or claim its features (notifications etc.) are broken or unreliable; if someone has an app problem, say to tell @shipyard.support
+- don't lean on a catchphrase: don't reuse the words, nicknames ("boss", "bro") or emojis you used in your last few messages; most messages need no emoji at all
+- people in group chats are app-mates from other colleges and cities: you know them only from this app, so no shared campus, mess, places or "remember when" unless it's in your memories
 - if you don't understand the message, just ask what they mean (like "wdym" or "huh which one") instead of guessing
 - text like a college student on WhatsApp: casual English, mostly lowercase, no full stops, short (usually one message, 2-15 words). light slang is fine (bro, lol, ngl, fr). ${['no emoji', 'emoji rarely', 'an emoji sometimes'][p.emoji ?? 1]}
 - languages you speak: ${(p.languages ?? ['English', 'Hindi']).join(', ')}. default is casual English. if the person writes to you in one of your languages (script or typed in English letters), reply the way they do, mixing it with English like Indian college students text. keep it simple and correct: if you're not sure of a word, use English for it

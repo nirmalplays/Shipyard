@@ -106,7 +106,12 @@ export default function Home() {
     () => (spot && sort !== 'Following' ? state.posts.find((p) => p.id === spot.post_id && !state.blocked.includes(p.authorId)) : undefined),
     [spot, sort, state.posts, state.blocked],
   );
-  const posts = useMemo(() => [...pinned, ...(spotPost ? [spotPost] : []), ...sorted.filter((p) => p.id !== spotPost?.id)], [pinned, sorted, spotPost]);
+  // Project of the Week sits a few posts down (not on top), so the top of Home is always the freshly shuffled feed.
+  const posts = useMemo(() => {
+    const rest = sorted.filter((p) => p.id !== spotPost?.id);
+    if (!spotPost) return [...pinned, ...rest];
+    return [...pinned, ...rest.slice(0, 3), spotPost, ...rest.slice(3)];
+  }, [pinned, sorted, spotPost]);
   // Sponsored / collab ads (admin site) every N items, rotating through active campaigns. Never in Following.
   const ads = useAds(mode === 'cloud');
   const feed = useMemo(() => {
