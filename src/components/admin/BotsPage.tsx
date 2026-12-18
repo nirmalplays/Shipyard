@@ -34,6 +34,7 @@ const SWITCHES: { key: string; label: string; hint: string }[] = [
   { key: 'dm_replies', label: 'Reply to DMs', hint: 'Answer people who message a bot.' },
   { key: 'pool_chatter', label: 'Pool chatter', hint: 'Bots talk among themselves when the Pool is quiet.' },
   { key: 'pool_join_in', label: 'Join Pool conversations', hint: 'A bot now and then joins when members are talking.' },
+  { key: 'dm_openers', label: 'Bots DM people first', hint: 'Rarely, with a reason: someone followed them or chatted with them in the Pool. Once per person.' },
   { key: 'reengage', label: 'Tag quiet members', hint: 'Chatter tags a member who went quiet (max once a week per person).' },
 ];
 
@@ -81,6 +82,7 @@ export function BotsPage() {
             </View>
           ))}
           <NumberSetting label="Posts per day, all bots together (8 AM to midnight)" value={Number(s.posts_per_day_total ?? 30)} onSave={(n) => setSetting('posts_per_day_total', n)} />
+          <NumberSetting label="First DMs per day, all bots together" value={Number(s.dm_openers_per_day ?? 4)} onSave={(n) => setSetting('dm_openers_per_day', n)} />
           <NumberSetting label="Pool counts as quiet after (min)" value={Number(s.pool_quiet_minutes ?? 25)} onSave={(n) => setSetting('pool_quiet_minutes', n)} />
           <NumberSetting label="Quiet-member tags per day" value={Number(s.reengage_per_day ?? 5)} onSave={(n) => setSetting('reengage_per_day', n)} />
         </View>

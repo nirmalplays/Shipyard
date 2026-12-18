@@ -295,6 +295,39 @@ async function tick(fast = false) {
   const quietFor = inbox.pool_last ? (now - Date.parse(inbox.pool_last)) / 60000 : 1e9;
   // Silent spells: about one hour in five the bots leave the Pool alone, so it doesn't feel scripted.
   const silentHour = hashN(istNow().date + Math.floor(hour)) % 5 === 0;
+  // DM openers: now and then a bot messages someone first, with a reason (they just followed it, or they talked in the
+  // Pool). One opener per bot-member pair ever, a few per day app-wide, never to someone it already has a DM with.
+  if (!fast && S.dm_openers !== false && !silentHour && hour >= 10 && hour < 23 && Math.random() < 0.12) {
+    const perDay = Math.max(0, Math.min(30, Number(S.dm_openers_per_day ?? 4)));
+    const dayStart = new Date(Date.now() - ((Date.now() + 5.5 * 3600_000) % 86_400_000)).toISOString();
+    const { data: todays } = await db.from('bot_outbox').select('send_at').eq('kind', 'dm').eq('meta->>gen', 'opener').gte('send_at', dayStart).order('send_at', { ascending: false });
+    const lastAt = todays?.[0] ? Date.parse(todays[0].send_at as string) : 0;
+    if ((todays?.length ?? 0) < perDay && Date.now() - lastAt > 75 * 60_000) {
+      const since = new Date(Date.now() - 2 * 86_400_000).toISOString();
+      const botIds = bots.map((b) => b.user_id);
+      const cands: { bot: string; user: string; reason: string }[] = [];
+      const { data: fol } = await db.from('follows').select('follower_id, following_id').in('following_id', botIds).gte('created_at', since);
+      for (const f of (fol ?? []) as Row[]) cands.push({ bot: f.following_id as string, user: f.follower_id as string, reason: 'they followed you recently' });
+      const { data: talked } = await db.from('bot_outbox').select('bot_id, target_user, body').eq('kind', 'pool').not('target_user', 'is', null).not('sent_at', 'is', null).gte('sent_at', since);
+      for (const t of (talked ?? []) as Row[]) cands.push({ bot: t.bot_id as string, user: t.target_user as string, reason: `you chatted with them in The Pool earlier (you said: "${String(t.body ?? '').slice(0, 120)}")` });
+      for (const c of cands.sort(() => Math.random() - 0.5)) {
+        const b = byId.get(c.bot);
+        if (!b || byId.has(c.user) || ['system', 'bot'].includes(c.user) || !awake(b) || (b.busy_until && Date.parse(b.busy_until) > Date.now())) continue;
+        const { data: prof } = await db.from('profiles').select('banned').eq('id', c.user).maybeSingle();
+        if (!prof || prof.banned) continue;
+        const { data: mine } = await db.from('conversation_members').select('conversation_id, conversations!inner(kind)').eq('user_id', c.bot).eq('conversations.kind', 'dm');
+        const convs = ((mine ?? []) as Row[]).map((m) => m.conversation_id as string);
+        if (convs.length) {
+          const { count: shared } = await db.from('conversation_members').select('conversation_id', { count: 'exact', head: true }).eq('user_id', c.user).in('conversation_id', convs);
+          if ((shared ?? 0) > 0) continue;
+        }
+        const { data: fresh } = await db.from('bot_handled').upsert({ kind: 'opener', ref: `${c.bot}:${c.user}`, bot_id: c.bot }, { onConflict: 'kind,ref', ignoreDuplicates: true }).select('ref');
+        if (!fresh?.length) continue;
+        await db.from('bot_outbox').insert({ bot_id: c.bot, kind: 'dm', body: '', target_user: c.user, conversation_id: null, meta: { gen: 'opener', reason: c.reason }, send_at: later(rnd(30, 600)) });
+        break;
+      }
+    }
+  }
   if (!fast && S.pool_chatter !== false && !silentHour && inbox.pool_pending === 0 && inbox.chatter_today < 14 && (hour >= 9 || hour < 1) && quietFor > quietMin && Math.random() < 0.3) {
     chatted = await chatter(bots, inbox, S).catch(() => 0);
   }
@@ -482,6 +515,21 @@ async function perform(bot: Bot, o: Row): Promise<{ ref?: string | null; body?: 
       return {};
     }
     case 'dm': {
+      if (meta.gen === 'opener') {
+        const user = o.target_user as string;
+        const { data: who } = await db.from('profiles').select('name, username, role, city, bio').eq('id', user).maybeSingle();
+        if (!who) return { body: '' };
+        const mem = await memoryOf(bot, user);
+        const raw = await llm([{ role: 'system', content: chatSystem(bot, `You're about to DM ${who.name} (@${who.username}${who.role ? ', ' + who.role : ''}${who.city ? ', ' + who.city : ''}) first. You've never DMed before. Why: ${meta.reason}.`, mem) },
+          { role: 'user', content: `Write your first DM to ${who.name}: short and natural, the way a student would slide into someone's DMs on a student app for that reason (e.g. "hey thanks for the follow! you're into ${who.role || 'coding'} too?"). Friendly, not flirty, not salesy, no questions about personal life. One message.` }], { max: 1500, prefer: 'nemotron-3-ultra' });
+        const lines = humanise(raw, bot).slice(0, 1);
+        if (!lines.length) return { body: '' };
+        const { data: cid, error: ce } = await db.rpc('_bots_open_dm', { p_bot: bot.user_id, p_user: user });
+        if (ce || !cid) throw new Error(ce?.message ?? 'no dm');
+        const ref = await say(bot, cid as string, lines, null);
+        await remember(bot, lines.join(' '), 'DM opener: ' + meta.reason, user, cid as string);
+        return { ref, body: lines.join('\n') };
+      }
       await db.from('conversation_members').update({ accepted: true }).eq('conversation_id', o.conversation_id).eq('user_id', bot.user_id);
       const { count } = await db.from('messages').select('id', { count: 'exact', head: true }).eq('conversation_id', o.conversation_id);
       const { data: st } = await db.from('bot_settings').select('value').eq('key', 'instant_users').maybeSingle();
