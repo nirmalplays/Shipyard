@@ -271,21 +271,27 @@ async function tick(fast = false) {
   // share (bot weight = posts_per_day, 0 = never posts). At least 20 min between posts across all bots.
   const now = Date.now();
   if (!fast) {
-    const total = Math.max(0, Math.min(200, Number(S.posts_per_day_total ?? 30)));
+    // A posting plan (setting post_plan: [{from, to, count}]) overrides the daily pace while one of its windows is open.
+    const plan = (Array.isArray(S.post_plan) ? S.post_plan : []) as { from: string; to: string; count: number }[];
+    const win = plan.find((w) => Date.parse(w.from) <= now && now < Date.parse(w.to));
+    let total = Math.max(0, Math.min(200, Number(S.posts_per_day_total ?? 30)));
     const { hour: h } = istNow();
     const startH = 8, endH = 24;
-    if (total && h >= startH && h < endH) {
-      const istMidnight = new Date(Date.parse(istNow().date + 'T00:00:00+05:30')).toISOString();
-      const { data: today } = await db.from('bot_outbox').select('bot_id, send_at, sent_at').eq('kind', 'post').eq('cancelled', false).gte('send_at', istMidnight);
+    let since = new Date(Date.parse(istNow().date + 'T00:00:00+05:30')).toISOString();
+    let frac = (h - startH) / (endH - startH);
+    if (win) { total = Math.max(0, Math.min(200, Number(win.count))); since = new Date(Date.parse(win.from)).toISOString(); frac = (now - Date.parse(win.from)) / (Date.parse(win.to) - Date.parse(win.from)); }
+    if (total && (win || (h >= startH && h < endH))) {
+      const { data: today } = await db.from('bot_outbox').select('bot_id, send_at, sent_at').eq('kind', 'post').eq('cancelled', false).gte('send_at', since);
       const rows = (today ?? []) as Row[];
-      const due = Math.floor(total * (h - startH) / (endH - startH)) + 1;
+      const due = Math.floor(total * frac) + 1;
       const lastAt = Math.max(0, ...rows.map((r) => Date.parse(r.send_at as string)));
-      const pending = rows.some((r) => !r.sent_at);
-      if (rows.length < due && rows.length < total && !pending && now - lastAt > 20 * 60_000) {
+      const pending = rows.some((r) => !r.sent_at && Date.now() - Date.parse(r.send_at as string) < 15 * 60_000);
+      const gapMin = Math.min(20, Math.max(8, (win ? (Date.parse(win.to) - Date.parse(win.from)) / 60_000 / total : 40) * 0.6));
+      if (rows.length < due && rows.length < total && !pending && now - lastAt > gapMin * 60_000) {
         const count = new Map<string, number>();
         for (const r of rows) count.set(r.bot_id as string, (count.get(r.bot_id as string) ?? 0) + 1);
         const weightSum = bots.reduce((x, b) => x + (b.posts_per_day || 0), 0) || 1;
-        const cands = bots.filter((b) => b.posts_per_day > 0 && awake(b))
+        const cands = bots.filter((b) => b.posts_per_day > 0 && (win ? true : awake(b)))
           .map((b) => ({ b, gap: (total * b.posts_per_day) / weightSum - (count.get(b.user_id) ?? 0) + Math.random() * 0.5 }))
           .filter((x) => (count.get(x.b.user_id) ?? 0) < 30)
           .sort((x, y) => y.gap - x.gap);
@@ -867,9 +873,10 @@ async function writePost(bot: Bot): Promise<PostOut> {
   const { data: recent } = await db.from('posts').select('body').order('created_at', { ascending: false }).limit(25);
   const seen = ((recent ?? []) as Row[]).map((r) => String(r.body ?? '').slice(0, 140)).join('\n- ');
   let best: { out: PostOut; score: number; notes: string } | null = null;
-  const media = Math.random() < 0.3; // some posts carry an image (meme / GitHub project card); most are stories, questions, takes
+  const roll = Math.random();
+  const kind: 'video' | 'share' | 'text' = roll < 0.3 ? 'video' : roll < 0.75 ? 'share' : 'text'; // visuals hold the first 2 seconds: 3 in 10 videos, 45% image cards, 25% stories/questions/takes // some posts carry an image (meme / GitHub project card); most are stories, questions, takes
   for (let attempt = 0; attempt < 4; attempt++) {
-    let out = await draftPost(bot, media && attempt < 3 ? 'share' : attempt === 3 ? 'any' : 'text');
+    let out = await draftPost(bot, attempt < 3 ? kind : 'any');
     let j = await judgePost(bot, out, seen);
     if (j.score >= 6 && j.score < 8 && j.notes) {
       try {
@@ -882,14 +889,15 @@ async function writePost(bot: Bot): Promise<PostOut> {
       } catch { /* keep the draft */ }
     }
     if (!best || j.score > best.score) best = { out, score: j.score, notes: j.notes };
-    if (j.score >= 8) return out;
+    if (j.score >= 8) return { ...out, body: out.body.replace(/(^|\s)@[a-z0-9_.]+/gi, '$1').replace(/\btag (you|a friend|someone)\b\s*/gi, '').replace(/[ \t]{2,}/g, ' ').trim() }; // never tag people who don't exist
   }
   throw new Error(`post below quality bar (best ${best?.score ?? 0}/10: ${best?.notes ?? ''}), skipped`);
 }
 
 async function judgePost(bot: Bot, out: PostOut, seen: string): Promise<{ score: number; notes: string }> {
   try {
-    const raw = await llm([{ role: 'user', content: `You are the toughest editor of Shipyard, an app for Indian CS students. Score this feed post 1-10 for whether it deserves to be in the feed.\nAuthor: ${bot.persona.first}, ${bot.persona.year} ${bot.persona.degree} student.\nPost:\n<<<\n${out.body}${out.code ? '\n```' + (out.lang ?? '') + '\n' + out.code + '\n```' : ''}${out.link ? `\n[shared card: "${out.link_meta?.title ?? ''}"${out.link_meta?.credit ? ' via ' + out.link_meta.credit : ''}${out.link_meta?.image ? ', with its image' : ''}${out.link_meta?.about ? '; what the source says: ' + out.link_meta.about : '; no description available'}]` : ''}\n>>>\nRecent posts already in the feed (penalise repeats of the same idea):\n- ${seen}\n\nFor a shared card (meme, project, article): the card itself is the content, so judge whether the shared item sounds worth a click for CS students and whether the caption is a good short reaction (a one-line funny caption on a meme is perfect; don't demand teaching).\nFor text posts the bar is the best of r/developersIndia / r/Btechtards: a clear specific title, a detailed body with concrete personal details, and it makes complete sense to ANY student in one read. Too technical / jargon-heavy, vague, generic advice, or confusing = score 4 or lower.
+    const raw = await llm([{ role: 'user', content: `You are the toughest editor of Shipyard, an app for Indian CS students. Score this feed post 1-10 for whether it deserves to be in the feed.\nAuthor: ${bot.persona.first}, ${bot.persona.year} ${bot.persona.degree} student.\nPost:\n<<<\n${out.body}${out.code ? '\n```' + (out.lang ?? '') + '\n' + out.code + '\n```' : ''}${out.link ? `\n[shared card: "${out.link_meta?.title ?? ''}"${out.link_meta?.credit ? ' via ' + out.link_meta.credit : ''}${out.link_meta?.image ? ', with its image' : ''}${out.link_meta?.about ? '; what the source says: ' + out.link_meta.about : '; no description available'}]` : ''}\n>>>\nRecent posts already in the feed (penalise repeats of the same idea):\n- ${seen}\n\nFor a shared card (meme, project, article, YouTube video): the card itself is the content, so judge whether the shared item sounds worth a click for CS students and whether the caption is a good short reaction (a one-line funny caption on a meme is perfect; don't demand teaching).\nYou have read thousands of the most-upvoted posts on Reddit (r/developersIndia, r/Btechtards, r/csMajors, r/ProgrammerHumor), X and Threads; judge like their best: HOOK (title/first line makes you need the next line), RETENTION (every line interesting, zero filler), PAYOFF (twist, lesson or punchline that lands), REPLY-BAIT (people will want to comment), SIMPLE (a first-year understands it; technical words explained), VISUAL (short paragraphs, easy to read). A post that is boring anywhere from beginning to end = 6 or lower.
+For text posts the bar is the best of r/developersIndia / r/Btechtards: a clear specific title, a detailed body with concrete personal details, and it makes complete sense to ANY student in one read. Too technical / jargon-heavy, vague, generic advice, or confusing = score 4 or lower.
 Judge: (1) HOOK: would the first line make a student stop scrolling? (2) VALUE: is it genuinely interesting, useful, funny or relatable, not generic filler? (3) CORRECT: every technical claim and code is right, nothing invented. (4) HUMAN: sounds like a real student, not an AI or LinkedIn cringe (no "unlock", "game-changer", "dive into", "let's", emoji spam, hashtags). (5) FRESH: not a repeat of recent posts. (6) For shares: the caption must not claim anything about the item beyond its title and description; guessing or inventing details = score 4 or lower; a caption with several alternative options = score 2. Any wrong fact or broken code = score 3 or lower.\nOutput JSON only: {"score": <1-10>, "notes": "<what to fix, one or two sentences>"}` }], { max: 400, temp: 0.1, prefer: 'gpt-oss-120b' });
     const j = parseJson<{ score: number; notes: string }>(raw);
     return { score: Math.max(0, Math.min(10, Number(j?.score ?? 0))), notes: String(j?.notes ?? '') };
@@ -898,23 +906,27 @@ Judge: (1) HOOK: would the first line make a student stop scrolling? (2) VALUE: 
   }
 }
 
-async function draftPost(bot: Bot, want: 'share' | 'text' | 'any' = 'any'): Promise<PostOut> {
+async function draftPost(bot: Bot, want: 'video' | 'share' | 'text' | 'any' = 'any'): Promise<PostOut> {
   const sn = await snippets(bot, 4);
   const sys = system(bot, sn, 'You\'re writing a post for the Shipyard feed (like a chill Twitter / LinkedIn for students, not cringe). Text only, no images.', await memoryOf(bot));
   const content = (bot.persona as unknown as { content?: Content }).content;
   const ask = async (user: string, prefer?: string, max = 700) => (await llm([{ role: 'system', content: sys }, { role: 'user', content: user }], { max, prefer })).trim();
 
+  if (want === 'video') { const v = await videoPost(bot, ask); if (v) return v; }
   // Visual shares: a meme, project or article from elsewhere with its preview image, credited, plus the bot's take.
   const shareOdds = content?.kind === 'meme' ? 0.75 : content?.kind === 'news' ? 0.6 : 0.4;
   if (want === 'share' || (want === 'any' && Math.random() < shareOdds)) {
     const memeFirst = content?.kind === 'meme' || Math.random() < 0.35;
-    const i = memeFirst ? ((await freshIdea(bot, ['meme'], null, [], true)) ?? (await freshIdea(bot, ['tech'], ['github'], [], true))) : ((await freshIdea(bot, ['tech'], ['github'], [], true)) ?? (await freshIdea(bot, ['meme'], null, [], true)));
+    const roll = Math.random();
+    const order: [string[], string[] | null][] = memeFirst || roll < 0.45 ? [[['meme'], null], [['tech'], ['github']], [['tech'], ['hn', 'devto', 'lemmy']]] : roll < 0.7 ? [[['tech'], ['github']], [['meme'], null], [['tech'], ['hn', 'devto', 'lemmy']]] : [[['tech'], ['hn', 'devto', 'lemmy']], [['meme'], null], [['tech'], ['github']]];
+    let i: Row | null = null;
+    for (const [lanes, srcs] of order) { i = await freshIdea(bot, lanes, srcs, [], true); if (i) break; }
     if (i && /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0400-\u04ff]/.test(String(i.title) + String(i.summary ?? ''))) { /* non-English item: skip, readers can't follow it */ }
     else if (i) {
       const meme = !/^(hn|devto|github)$/.test(String(i.source)) && /humor|meme/i.test(String(i.credit ?? '') + ' ' + String(i.source));
       const user = meme
         ? `You're sharing a programming meme you found (credited to ${i.credit}). Its title: "${i.title}". You can't see the image, so don't describe it. Write exactly ONE caption (one or two short lines, never several options): a relatable reaction as a CS student, tag-your-friend energy, or a one-line joke riffing on the title. Funny, short, lowercase vibe. No hashtags. React ONLY to the title's idea: never mention any feature, detail, place or scenario that isn't literally in the title (no "campus wifi", no made-up specifics).`
-        : `You're sharing this on the feed (credited to ${i.credit}): "${i.title}"${i.summary ? `\nAbout: ${String(i.summary).slice(0, 500)}` : ''}\nWrite 1-4 short lines like telling friends about something you found: plain words, what it does in one simple line, and one honest thought (would you actually use it? does it look legit?). Use ONLY what's written above: if there's no description, react to the title itself and don't guess. You just found it: never claim you already used it or that it saved you time. No marketing words (level up, game-changer, flex, productivity, unlock, boost), at most one emoji, no hashtags, don't paste the link.`;
+        : `You're sharing this on the feed (credited to ${i.credit}): "${i.title}"${i.summary ? `\nAbout: ${String(i.summary).slice(0, 500)}` : ''}\nWrite 2-5 short lines like telling friends about something you found: a hook first line, then what it is in the simplest words (explain any technical term like you would to a first-year), why anyone should care, and one honest thought (would you actually use it? does it look legit?). Use ONLY what's written above: if there's no description, react to the title itself and don't guess. You just found it: never claim you already used it or that it saved you time. No marketing words (level up, game-changer, flex, productivity, unlock, boost), at most one emoji, no hashtags, don't paste the link.`;
       const body = humanise(await ask(user, 'gpt-oss', 600), bot).filter((l) => !/^(or|option \d|alt)[:\s]*$/i.test(l.trim())).slice(0, meme ? 2 : 4).join('\n');
       if (body) {
         const site = String(i.url).replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
@@ -926,6 +938,24 @@ async function draftPost(bot: Bot, want: 'share' | 'text' | 'any' = 'any'): Prom
   return await storyPost(bot);
 }
 
+const YT_CHANNELS: [string, string][] = [
+  ['UCsBjURrPoezykLs9EqgamOA', 'Fireship'], ['UCUyeluBRhGPCW4rPe_UvBZQ', 'ThePrimeTime'], ['UCIftlCAyhF8R1WnsgPPjI6Q', 'Theo - t3.gg'],
+  ['UC9x0AN7BWHpCDHSm9NiJFJQ', 'NetworkChuck'], ['UCJskGeByzRRSvmOyZOz61ig', 'take U forward'], ['UCBwmMxybNva6P_5VmxjzwqA', 'Apna College'],
+  ['UCeVMnSShP_Iviwkknt83cww', 'CodeWithHarry'], ['UCBGOUQHNNtNGcGzVq5rIXjw', 'Kunal Kushwaha'], ['UCIj1hc-rCC6PG2zJqMGVOFw', 'Joma Tech'],
+  ['UCNQ6FEtztATuaVhZKCY28Yw', 'Chai aur Code'], ['UCZgt6AzoyjslHTC9dz0UoTw', 'ByteByteGo'], ['UCFbNIlppjAuEX4znoulh0Cw', 'Web Dev Simplified'],
+  ['UC4JX40jDee_tINbkjycV4Sg', 'Tech With Tim'], ['UCWI-ohtRu8eEeDj93hmUsUQ', 'Coding with Lewis'],
+];
+/** A YouTube video post: a hook that makes people tap play, what it's about in simple words, an honest take. */
+async function videoPost(bot: Bot, ask: (u: string, prefer?: string, max?: number) => Promise<string>): Promise<PostOut | null> {
+  const i = await freshIdea(bot, ['video'], ['youtube'], [], true);
+  if (!i) return null;
+  const channel = String(i.credit ?? '').replace(/^YouTube · /, '');
+  const user = `You're sharing a YouTube video by ${channel} on the feed. Title: "${i.title}"${i.summary ? `\nWhat it covers (from its description): ${i.summary}` : ''}
+Write 2-4 short lines: a first line that makes people NEED to tap play (curiosity, surprise or "this is so true"), then what the video is about in the simplest words (explain any technical term like to a first-year), and your honest one-line take or a question to people. Only use what's in the title and description; you're recommending it, don't claim details you can't know. No links, no hashtags, at most one emoji.`;
+  const body = humanise(await ask(user, 'gpt-oss-120b', 600), bot).slice(0, 4).join('\n');
+  if (!body) return null;
+  return { type: 'link', body, link: i.url as string, link_meta: { title: String(i.title).slice(0, 200), image: i.media_url, site: 'youtube.com', credit: i.credit, about: String(i.summary ?? '').slice(0, 400), video: true }, thread_id: harborFor(bot, String(i.title)) };
+}
 // Feed posts written like the best of r/developersIndia, r/Btechtards and student X/Threads: a clear title and a
 // detailed, plain-English body about real student life. Mostly stories, questions, rants and opinions; rarely technical.
 const POST_FORMATS: { kind: string; w: number; how: string; seeds: string[] }[] = [
@@ -955,6 +985,7 @@ Write a post for Shipyard's feed (Indian CS/engineering students; think of the b
 Type: ${fmt.kind}. ${fmt.how}
 About: ${seed} (make it YOUR situation, with your own specific details). Your year is ${p.year}: the title and body must match it and your memories exactly.
 
+How great posts are built (the most-upvoted Reddit / X / Threads posts): the title or first line opens a curiosity gap or hits a feeling instantly; every next line earns the one after it (no filler, no throat-clearing); there's a turn or payoff near the end (the twist, the lesson, the number, the punchline); it ends with something people want to reply to. Interesting from the first word to the last.
 Rules:
 - TITLE: 6-14 words, specific and human, like a Reddit title that makes people click ("Got rejected in the HR round after clearing 4 technical rounds. What did I do wrong?"). No emojis, no clickbait words, no hashtags.
 - BODY: 4 to 10 short paragraphs of 1-2 sentences each, separated by line breaks (\n), under 1000 characters total. First person, simple everyday English a first-year student understands in one read; a few Hinglish words are fine. Concrete details and numbers. No technical jargon dumps, no code, no lists of tips, no "Here's the thing", "game-changer", "let's dive in", "unlock".
@@ -1042,7 +1073,7 @@ async function collect() {
     ideas.push({ source: 'devto', url: a.url, title: a.title, summary: a.description ?? '', lane: 'tech', credit: `dev.to · ${a.user?.name ?? 'community'}`, media_url: img, media_kind: img ? 'image' : null });
   }
   // Memes and tech links from Lemmy (open API; Reddit blocks servers). Only safe-for-work posts with an image.
-  for (const [comm, lane] of [['programmer_humor@programming.dev', 'meme'], ['programming@programming.dev', 'tech'], ['technology@lemmy.world', 'tech']] as const) {
+  for (const [comm, lane] of [['programmer_humor@programming.dev', 'meme'], ['linuxmemes@lemmy.world', 'meme'], ['programming@programming.dev', 'tech'], ['technology@lemmy.world', 'tech']] as const) {
     const lm = await get(`https://programming.dev/api/v3/post/list?community_name=${encodeURIComponent(comm)}&sort=${lane === 'meme' ? 'TopWeek' : 'TopDay'}&limit=40&type_=All`);
     for (const x of lm?.posts ?? []) {
       const pp = x.post ?? {};
@@ -1056,6 +1087,21 @@ async function collect() {
   const since = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10);
   const gh = await get(`https://api.github.com/search/repositories?q=created:>${since}&sort=stars&order=desc&per_page=12`);
   for (const r of gh?.items ?? []) if (r.description) ideas.push({ source: 'github', url: r.html_url, title: `${r.full_name}: ${r.description}`.slice(0, 300), summary: `${r.stargazers_count} stars, ${r.language ?? ''}`, lane: 'tech', media_url: `https://opengraph.githubassets.com/1/${r.full_name}`, media_kind: 'image', credit: 'GitHub' });
+  // YouTube: recent videos from popular dev / student channels (public RSS), shared as embeds that play in the app.
+  for (const [ch, name] of YT_CHANNELS) {
+    try {
+      const xml = await (await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${ch}`, { signal: AbortSignal.timeout(8000) })).text();
+      for (const e of xml.split('<entry>').slice(1, 7)) {
+        const id = e.match(/<yt:videoId>([\w-]{11})<\/yt:videoId>/)?.[1];
+        const title = (e.match(/<title>([^<]*)<\/title>/)?.[1] ?? '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+        const pub = Date.parse(e.match(/<published>([^<]+)<\/published>/)?.[1] ?? '');
+        const views = Number(e.match(/views="(\d+)"/)?.[1] ?? 0);
+        const desc = (e.match(/<media:description>([\s\S]*?)<\/media:description>/)?.[1] ?? '').replace(/&amp;/g, '&').split('\n').filter((l) => l.trim() && !/https?:\/\/|sponsor|use code|newsletter|discord|patreon|merch|#/i.test(l)).join(' ').slice(0, 500);
+        if (!id || !title || Date.now() - pub > 30 * 86400_000 || views < 3000) continue;
+        ideas.push({ source: 'youtube', url: `https://www.youtube.com/watch?v=${id}`, title: title.slice(0, 300), summary: desc, lane: 'video', media_url: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, media_kind: 'video', credit: `YouTube · ${name}` });
+      }
+    } catch { /* channel feed down: skip */ }
+  }
   const dp = await get('https://devpost.com/api/hackathons?status[]=upcoming&status[]=open&order_by=prize-amount');
   for (const h of dp?.hackathons ?? []) {
     const prize = String(h.prize_amount ?? '').replace(/<[^>]+>/g, '');

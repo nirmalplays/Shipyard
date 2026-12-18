@@ -19,6 +19,7 @@ import { Sheet } from './Sheet';
 import { AvatarWithFrame, NameWithFlair } from './Flair';
 import { Avatar, CodeBlock, Icon, MonoLabel, PressableScale, Tag, Tile, timeAgo } from './ui';
 import { MentionText } from './Mentions';
+import { YouTubeEmbed, youTubeId } from './YouTubeEmbed';
 
 export function fmtCount(n: number) {
   if (Math.abs(n) >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, '')}k`;
@@ -140,7 +141,9 @@ export function PostCard({ post, full, column, reason }: { post: Post; full?: bo
     <>
       {post.media?.length ? <PostMediaView media={post.media} compact={column} /> : null}
       {post.code ? <CodeBlock code={post.code} lang={post.lang} /> : null}
-      {post.link && post.linkMeta?.image ? (
+      {post.link && youTubeId(post.link) ? (
+        <YouTubeEmbed id={youTubeId(post.link)!} title={post.linkMeta?.title} credit={post.linkMeta?.credit} thumb={post.linkMeta?.image} />
+      ) : post.link && post.linkMeta?.image ? (
         // Shared link with a preview: the source's image and title, credited, opening the original.
         <Pressable
           onPress={() => Linking.openURL(post.link!)}
