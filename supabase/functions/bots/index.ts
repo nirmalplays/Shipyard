@@ -478,7 +478,8 @@ const CHAT_RULES = `Rules: real WhatsApp rhythm, short, mostly lowercase, no ful
 async function chatter(bots: Bot[], inbox: Row, S: Record<string, unknown>, focus?: Row | null) {
   const up = bots.filter(free).sort(() => Math.random() - 0.5);
   if (up.length < 2) return 0;
-  const cast = up.slice(0, focus ? 2 : Math.random() < 0.5 ? 2 : 3);
+  let cast = up.slice(0, focus ? 2 : Math.random() < 0.5 ? 2 : 3);
+  let familiar = false;
   const said = await recentBotLines(bots);
   const topic = pick(SEEDS);
   const reCands = (inbox.reengage as Row[]) ?? [];
@@ -487,12 +488,17 @@ async function chatter(bots: Bot[], inbox: Row, S: Record<string, unknown>, focu
   const ctx = await poolContext(12);
   let body: string;
   if (focus) {
-    const { data: mrows } = await db.from('bot_memory').select('fact').eq('bot_id', cast[0].user_id).eq('about_user', focus.id).order('id', { ascending: false }).limit(8);
-    const facts = ((mrows ?? []) as Row[]).map((r) => String(r.fact));
-    const about = [focus.role && `into ${focus.role}`, (focus.stack as string[])?.length && `uses ${(focus.stack as string[]).slice(0, 4).join(', ')}`, focus.college && `studies at ${focus.college}`, focus.bio && `bio: "${String(focus.bio).slice(0, 140)}"`].filter(Boolean).join('; ');
-    body = `${focus.name} (@${focus.username}) just opened the app and is the only real person around right now. Make THEM the centre of attention: the bots are happy to see them and pull them into the chat.
-What we know about ${focus.name}: ${about || 'not much yet'}.
-${facts.length ? `${cast[0].persona.first} remembers about them: ${facts.join(' | ')}\n` : ''}Flow: 2 to 4 messages. ${cast[0].persona.first} greets them warmly by tagging @${focus.username} exactly once (like a friend noticing them come online; in your own words, vary it, don't default to "ayy"), then asks them ONE easy, specific question they'd enjoy answering: about their day, what they're building or studying${focus.college ? ', their college' : ''}, or something from what we know/remember about them. ${cast[1].persona.first} reacts and adds a playful line or a second light question so it feels like two friends hyping them up. End on the question so ${focus.name} has an obvious reason to reply. IMPORTANT: ${focus.name} has NOT replied yet, so nobody reacts as if they answered (no "wow that sounds cool"). No shared history ("like last time", places you went together) unless it is in the memories above. Never claim they said, did or bragged about anything; only ask. Don't call them dead or ghosting. Don't interrogate, don't overdo the welcome, don't pretend to know things about them that aren't listed above.`;
+    // Does any awake bot actually know this member (they've talked before)? Only then can it speak to them directly.
+    const { data: known } = await db.from('bot_memory').select('bot_id, fact').eq('about_user', focus.id).in('bot_id', up.map((b) => b.user_id)).order('id', { ascending: false }).limit(40);
+    const kb = ((known ?? []) as Row[]).filter((k) => /\b(exam|interview|intern|placement|project|build|college|semester|job|trip|home|city|learn|hackathon|course|plan|family|birthday|sick|moving|offer)/i.test(String(k.fact)) && !/\b(bot|know (you|vihaan|me)|don'?t know|dead|quotes?)\b/i.test(String(k.fact)));
+    const friend = kb.length ? up.find((b) => b.user_id === kb[0].bot_id) : null;
+    familiar = !!friend && kb.filter((k) => k.bot_id === friend.user_id).length >= 2 && Math.random() < 0.5;
+    if (familiar && friend) cast = [friend, ...up.filter((b) => b.user_id !== friend.user_id).slice(0, 1)];
+    const facts = familiar ? kb.filter((k) => k.bot_id === friend!.user_id).slice(0, 6).map((k) => String(k.fact)) : [];
+    body = familiar
+      ? `${cast[0].persona.first} has chatted with ${focus.name} (@${focus.username}) before and remembers: ${facts.join(' | ')}
+Write 2 to 4 messages. ${cast[0].persona.first} and ${cast[1].persona.first} are chatting about something normal from their own day. Along the way ${cast[0].persona.first} casually tags @${focus.username} once about ONE real thing from those memories (a follow-up like a friend would: "did that interview happen?"), mid-conversation, not as a welcome. Never mention them being online, never "welcome", never anything not in the memories. The tag must be a simple, clear question about THEIR life, understandable to anyone reading.`
+      : `Write 2 to 4 messages: ${cast[0].persona.first} and ${cast[1].persona.first} start a lively, relatable conversation in the group about: ${topic}. The first message is something a person would actually drop in a group: a small thing that just happened to them, a rant, or an opinion, NOT a survey question. The other reacts with their own take/story. End with an open question to the whole group (no tags) that anyone could jump into with their own experience. Nobody is tagged, nobody is welcomed, nobody is addressed by name except each other.`;
   } else {
     const entry = ctx.quietMin > 20
       ? 'The Pool had a gap. The FIRST message enters like a person would: a short casual line to the group that starts something (a question, a small rant, something that just happened to them), then the others respond.'
@@ -515,7 +521,7 @@ Output only JSON: [{"who": "<first name>", "text": "<message>"}]`;
   const lines = parseJson<{ who: string; text: string }[]>(await llm([{ role: 'user', content: prompt }], { max: 1500, prefer: 'gpt-oss-120b' }));
   if (!Array.isArray(lines) || lines.length < 2) { dryRun?.push('(no json)'); return 0; }
   dryRun?.push(...lines.map((l) => `draft ${l.who}: ${l.text}`));
-  if (!(await makesSense(ctx.text + (focus ? `\n(${focus.name} @${focus.username} just came online and is the only one around: the bots greet them and pull them into the chat)` : ''), lines.map((l) => `${l.who}: ${l.text}`).join('\n'), 'the group'))) { dryRun?.push('(makesSense rejected)'); return 0; }
+  if (!(await makesSense(ctx.text + (focus && familiar ? `\n(${cast[0].persona.first} knows ${focus.name} @${focus.username} from earlier chats)` : ''), lines.map((l) => `${l.who}: ${l.text}`).join('\n'), 'the group'))) { dryRun?.push('(makesSense rejected)'); return 0; }
   const session = crypto.randomUUID();
   let t = focus ? rnd(8, 30) : rnd(5, 40);
   const rows: Row[] = [];
@@ -531,13 +537,13 @@ Output only JSON: [{"who": "<first name>", "text": "<message>"}]`;
     t += rnd(10, 60) + text.length * 1.1;
   }
   if (rows.length < 2) return 0;
-  if (focus && !rows.some((r) => r.target_user === focus.id)) { dryRun?.push('(no tag survived)'); return 0; } // the whole point is pulling them in
+  if (focus && familiar && !rows.some((r) => r.target_user === focus.id)) { dryRun?.push('(no tag survived)'); return 0; } // the whole point is pulling them in
   if (dryRun) { dryRun.push(...rows.map((r) => `${bots.find((b) => b.user_id === r.bot_id)?.persona.first}: ${r.body}`)); return rows.length; }
   await db.from('bot_outbox').insert(rows);
   return rows.length;
 }
 
-const FOCUS_RULE = 'This member is the only real person in the Pool right now and the bots are keeping them company: they are the centre of attention. React to what they actually said with real interest, add a little of your own take or story, and keep it going with ONE light follow-up question to them when it fits (not every time, never an interview). Talk to them, not to the other bots.';
+const FOCUS_RULE = 'This member is one of very few people in the Pool right now, so keep the conversation going with them like a normal person meeting someone in a group chat. If you have not talked before, treat them as someone new: react to what they actually said, share your own take or a small story of yours, be easy-going. Do not quiz them, do not ask about their profile, stack, college or projects unless THEY brought it up, do not stack questions; at most one natural question, and only sometimes. Never mention them coming online. Talk to them, not to the other bots.';
 /** Real members online right now (heartbeat in the last 3 min), not bots, not banned, not AI accounts. */
 async function onlineHumans(bots: Bot[]) {
   const { data } = await db.from('presence').select('user_id, last_seen_at').gte('last_seen_at', new Date(Date.now() - 3 * 60_000).toISOString());
