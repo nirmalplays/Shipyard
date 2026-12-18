@@ -161,6 +161,8 @@ export interface Post {
   code?: string;
   lang?: string;
   link?: string;
+  /** Preview for a shared link: the source's image, title and credit ("via r/..."). */
+  linkMeta?: { title?: string; image?: string; site?: string; credit?: string } | null;
   projectId?: string;
   squadId?: string;
   reactions: Record<PostReaction, string[]>;

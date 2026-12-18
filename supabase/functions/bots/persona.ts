@@ -3,7 +3,7 @@
 
 export type Persona = {
   first: string; gender: 'f' | 'm'; degree: string; year: string; lane: 'tech' | 'chill' | 'mix'; flavour: string;
-  mother_tongue: string; college?: string; languages?: string[]; vibe: string; interests: string[]; emoji: 0 | 1 | 2; active: [number, number];
+  mother_tongue: string; college?: string; languages?: string[]; kind?: 'companion'; vibe: string; interests: string[]; emoji: 0 | 1 | 2; active: [number, number];
 };
 export type Bot = { user_id: string; username: string; name: string; city: string; role: string; stack: string[]; persona: Persona };
 

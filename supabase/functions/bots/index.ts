@@ -39,13 +39,16 @@ async function settings(): Promise<Record<string, unknown>> {
   const { data } = await db.from('bot_settings').select('key, value');
   return Object.fromEntries((data ?? []).map((r: Row) => [r.key, r.value]));
 }
-async function loadBots(all = false): Promise<BotX[]> {
+/** Student persona bots. The AI companion is a bot_accounts row too (persona.kind = 'companion') but only ever
+ *  answers DMs from members who switched it on, so it's left out unless withCompanion. */
+async function loadBots(all = false, withCompanion = false): Promise<BotX[]> {
   let q = db.from('bot_accounts').select('user_id, enabled, posts_per_day, last_post_at, busy_until, persona, profiles!inner(username, name, city, role, stack)');
   if (!all) q = q.eq('enabled', true);
   const { data, error } = await q;
   if (error) throw new Error(error.message);
   // deno-lint-ignore no-explicit-any
-  return (data ?? []).map((r: any) => ({ user_id: r.user_id, persona: r.persona, posts_per_day: r.posts_per_day, last_post_at: r.last_post_at, busy_until: r.busy_until, ...r.profiles }));
+  return (data ?? []).map((r: any) => ({ user_id: r.user_id, persona: r.persona, posts_per_day: r.posts_per_day, last_post_at: r.last_post_at, busy_until: r.busy_until, ...r.profiles }))
+    .filter((b: BotX) => withCompanion || b.persona?.kind !== 'companion');
 }
 let styleCache: { flavour: string; snippet: string }[] | null = null;
 async function snippets(bot: Bot, n = 6) {
@@ -149,8 +152,10 @@ function msgText(m: Row) {
 async function tick(fast = false) {
   const S = await settings();
   if (S.enabled === false) return { skipped: 'off' };
-  const bots = await loadBots();
-  const byId = new Map(bots.map((b) => [b.user_id, b]));
+  const everyone = await loadBots(false, true);
+  const bots = everyone.filter((b) => b.persona.kind !== 'companion');
+  const byId = new Map(everyone.map((b) => [b.user_id, b]));
+  const isCompanion = (id: string) => byId.get(id)?.persona.kind === 'companion';
   const online = fast ? [] : await keepOnline(bots);
   const instant = new Set(((S.instant_users as string[]) ?? []).map(String));
   const { data: inbox, error } = await db.rpc('_bots_inbox');
@@ -162,25 +167,25 @@ async function tick(fast = false) {
   for (const f of inbox.follows) {
     const bot = byId.get(f.bot);
     mark.push({ kind: 'follow', ref: `${f.user}:${f.bot}`, bot: f.bot });
-    if (bot) queue.push({ bot_id: f.bot, kind: 'follow', target_user: f.user, send_at: later(delay(bot, 90, 25 * 60)), _key: `follow|${f.user}:${f.bot}` });
+    if (bot && !isCompanion(f.bot)) queue.push({ bot_id: f.bot, kind: 'follow', target_user: f.user, send_at: later(delay(bot, 90, 25 * 60)), _key: `follow|${f.user}:${f.bot}` });
   }
   for (const f of inbox.friends) {
     const bot = byId.get(f.bot);
     mark.push({ kind: 'friend', ref: `${f.user}:${f.bot}`, bot: f.bot });
-    if (bot) queue.push({ bot_id: f.bot, kind: 'follow', target_user: f.user, meta: { friend: true }, send_at: later(delay(bot, 60, 15 * 60)), _key: `friend|${f.user}:${f.bot}` });
+    if (bot && !isCompanion(f.bot)) queue.push({ bot_id: f.bot, kind: 'follow', target_user: f.user, meta: { friend: true }, send_at: later(delay(bot, 60, 15 * 60)), _key: `friend|${f.user}:${f.bot}` });
   }
   if (S.dm_replies !== false) {
     for (const d of inbox.dms) {
       const bot = byId.get(d.bot);
       mark.push({ kind: 'dm', ref: d.msg, bot: d.bot });
-      if (bot) queue.push({ bot_id: d.bot, kind: 'dm', conversation_id: d.conv, target_user: d.user, meta: { gen: 'dm' }, send_at: later(instant.has(d.user) ? rnd(3, 10) : replyDelaySec(bot)), _key: `dm|${d.msg}` });
+      if (bot) queue.push({ bot_id: d.bot, kind: 'dm', conversation_id: d.conv, target_user: d.user, meta: { gen: 'dm' }, send_at: later(isCompanion(d.bot) ? rnd(2, 8) : instant.has(d.user) ? rnd(3, 10) : replyDelaySec(bot)), _key: `dm|${d.msg}` });
     }
   }
   for (const m of inbox.mentions) {
     const bot = byId.get(m.bot);
     mark.push({ kind: 'mention', ref: `${m.msg}:${m.bot}`, bot: m.bot });
     const key = m.bot + m.conv;
-    if (!bot || seen.has(key)) continue;
+    if (!bot || isCompanion(m.bot) || seen.has(key)) continue;
     seen.add(key);
     queue.push({
       bot_id: m.bot, kind: m.kind === 'pool' ? 'pool' : 'chat', conversation_id: m.conv, reply_to_id: m.msg, target_user: m.user,
@@ -560,7 +565,7 @@ async function perform(bot: Bot, o: Row): Promise<{ ref?: string | null; body?: 
     }
     case 'post': {
       const p: PostOut = meta.write === false && o.body ? { type: 'text', body: o.body as string, link: null } : await writePost(bot);
-      const { data, error } = await db.from('posts').insert({ author_id: bot.user_id, type: p.type, body: p.body, link: p.link, code: p.code ?? null, lang: p.lang ?? null, thread_id: p.thread_id ?? null }).select('id').single();
+      const { data, error } = await db.from('posts').insert({ author_id: bot.user_id, type: p.type, body: p.body, link: p.link, code: p.code ?? null, lang: p.lang ?? null, thread_id: p.thread_id ?? null, link_meta: p.link_meta ?? null }).select('id').single();
       if (error) throw new Error(error.message);
       await db.from('bot_accounts').update({ last_post_at: new Date().toISOString() }).eq('user_id', bot.user_id);
       await db.rpc('_bots_touch', { p_bot: bot.user_id });
@@ -682,7 +687,7 @@ const CHILL = [
   'a small win (bug fixed, contest, project progress)', 'a hot take about tech or college life', 'late night thoughts while coding',
   'asking people for recommendations (resources, tools, laptops, music to code to)', 'placement / internship season feelings', 'food and coding',
 ];
-type PostOut = { type: string; body: string; link: string | null; code?: string | null; lang?: string | null; thread_id?: string | null };
+type PostOut = { type: string; body: string; link: string | null; code?: string | null; lang?: string | null; thread_id?: string | null; link_meta?: Row | null };
 type Harbor = { id: string; slug: string; name: string };
 /** Pick the Harbor that best fits a topic: a clear match goes there 65% of the time, otherwise 25% to one of the bot's Harbors. */
 function harborFor(bot: Bot, topic: string): string | null {
@@ -705,10 +710,11 @@ function splitCode(raw: string): { text: string; code: string | null; lang: stri
   if (!m) return { text: raw, code: null, lang: null };
   return { text: raw.replace(m[0], '').trim(), code: m[2].trim(), lang: (m[1] ?? '').toLowerCase() || null };
 }
-async function freshIdea(bot: Bot, lanes: string[], sources: string[] | null, words: string[]) {
+async function freshIdea(bot: Bot, lanes: string[], sources: string[] | null, words: string[], withMedia = false) {
   const since = new Date(Date.now() - 4 * 86400_000).toISOString();
-  let q = db.from('bot_ideas').select('id, title, summary, url, source').is('used_at', null).gte('created_at', since).in('lane', lanes).order('created_at', { ascending: false }).limit(40);
+  let q = db.from('bot_ideas').select('id, title, summary, url, source, media_url, credit').is('used_at', null).gte('created_at', since).in('lane', lanes).order('created_at', { ascending: false }).limit(40);
   if (sources) q = q.in('source', sources);
+  if (withMedia) q = q.not('media_url', 'is', null);
   const { data } = await q;
   const all = (data ?? []) as Row[];
   if (!all.length) return null;
@@ -719,15 +725,69 @@ async function freshIdea(bot: Bot, lanes: string[], sources: string[] | null, wo
 }
 const kw = (topic: string) => topic.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 3);
 
+/** Every post passes a quality gate: a separate judge scores the draft (hook, value, correctness, sounds human,
+ *  not a repeat). 8+ posts; 6-7 gets rewritten from the judge's notes and re-scored; lower is redrafted. Up to 4
+ *  drafts; if none passes, nothing is posted this time. */
 async function writePost(bot: Bot): Promise<PostOut> {
+  const { data: recent } = await db.from('posts').select('body').order('created_at', { ascending: false }).limit(25);
+  const seen = ((recent ?? []) as Row[]).map((r) => String(r.body ?? '').slice(0, 140)).join('\n- ');
+  let best: { out: PostOut; score: number; notes: string } | null = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    let out = await draftPost(bot);
+    let j = await judgePost(bot, out, seen);
+    if (j.score >= 6 && j.score < 8 && j.notes) {
+      try {
+        const fixed = (await llm([{ role: 'user', content: `Rewrite this Shipyard feed post by ${bot.persona.first} (a ${bot.persona.year} ${bot.persona.degree} student) using the editor's notes. Keep the same topic, facts, casual student voice and format (keep any code block exactly valid). Make the FIRST line a scroll-stopping hook. No hashtags, no "thread 🧵", no AI-sounding phrases.\nEditor's notes: ${j.notes}\nPost:\n<<<\n${out.body}\n>>>\nOutput only the new post text (without the code block).` }], { max: 900, temp: 0.6, prefer: 'gpt-oss-120b' })).replace(/^<<<\n?|\n?>>>$/g, '').trim();
+        if (fixed.length > 20) {
+          const cand = { ...out, body: fixed.split(/\n+/).map((l) => l.trim().replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/, '').replace(/\s*—\s*/g, ', ')).filter(Boolean).slice(0, 10).join('\n') };
+          const j2 = await judgePost(bot, cand, seen);
+          if (j2.score > j.score) { out = cand; j = j2; }
+        }
+      } catch { /* keep the draft */ }
+    }
+    if (!best || j.score > best.score) best = { out, score: j.score, notes: j.notes };
+    if (j.score >= 8) return out;
+  }
+  throw new Error(`post below quality bar (best ${best?.score ?? 0}/10: ${best?.notes ?? ''}), skipped`);
+}
+
+async function judgePost(bot: Bot, out: PostOut, seen: string): Promise<{ score: number; notes: string }> {
+  try {
+    const raw = await llm([{ role: 'user', content: `You are the toughest editor of Shipyard, an app for Indian CS students. Score this feed post 1-10 for whether it deserves to be in the feed.\nAuthor: ${bot.persona.first}, ${bot.persona.year} ${bot.persona.degree} student.\nPost:\n<<<\n${out.body}${out.code ? '\n```' + (out.lang ?? '') + '\n' + out.code + '\n```' : ''}${out.link ? `\n[shared card: "${out.link_meta?.title ?? ''}"${out.link_meta?.credit ? ' via ' + out.link_meta.credit : ''}${out.link_meta?.image ? ', with its image' : ''}${out.link_meta?.about ? '; what the source says: ' + out.link_meta.about : '; no description available'}]` : ''}\n>>>\nRecent posts already in the feed (penalise repeats of the same idea):\n- ${seen}\n\nFor a shared card (meme, project, article): the card itself is the content, so judge whether the shared item sounds worth a click for CS students and whether the caption is a good short reaction (a one-line funny caption on a meme is perfect; don't demand teaching).\nJudge: (1) HOOK: would the first line make a student stop scrolling? (2) VALUE: is it genuinely interesting, useful, funny or relatable, not generic filler? (3) CORRECT: every technical claim and code is right, nothing invented. (4) HUMAN: sounds like a real student, not an AI or LinkedIn cringe (no "unlock", "game-changer", "dive into", "let's", emoji spam, hashtags). (5) FRESH: not a repeat of recent posts. (6) For shares: the caption must not claim anything about the item beyond its title and description; guessing or inventing details = score 4 or lower; a caption with several alternative options = score 2. Any wrong fact or broken code = score 3 or lower.\nOutput JSON only: {"score": <1-10>, "notes": "<what to fix, one or two sentences>"}` }], { max: 400, temp: 0.1, prefer: 'gpt-oss-120b' });
+    const j = parseJson<{ score: number; notes: string }>(raw);
+    return { score: Math.max(0, Math.min(10, Number(j?.score ?? 0))), notes: String(j?.notes ?? '') };
+  } catch {
+    return { score: 0, notes: '' };
+  }
+}
+
+async function draftPost(bot: Bot): Promise<PostOut> {
   const sn = await snippets(bot, 4);
   const sys = system(bot, sn, 'You\'re writing a post for the Shipyard feed (like a chill Twitter / LinkedIn for students, not cringe). Text only, no images.', await memoryOf(bot));
   const content = (bot.persona as unknown as { content?: Content }).content;
   const ask = async (user: string, prefer?: string, max = 700) => (await llm([{ role: 'system', content: sys }, { role: 'user', content: user }], { max, prefer })).trim();
 
+  // Visual shares: a meme, project or article from elsewhere with its preview image, credited, plus the bot's take.
+  const shareOdds = content?.kind === 'meme' ? 0.75 : content?.kind === 'news' ? 0.6 : 0.4;
+  if (Math.random() < shareOdds) {
+    const memeFirst = content?.kind === 'meme' || Math.random() < 0.35;
+    const i = (await freshIdea(bot, memeFirst ? ['meme'] : ['tech'], null, [], true)) ?? (await freshIdea(bot, memeFirst ? ['tech'] : ['meme'], null, [], true));
+    if (i) {
+      const meme = !/^(hn|devto|github)$/.test(String(i.source)) && /humor|meme/i.test(String(i.credit ?? '') + ' ' + String(i.source));
+      const user = meme
+        ? `You're sharing a programming meme you found (credited to ${i.credit}). Its title: "${i.title}". You can't see the image, so don't describe it. Write exactly ONE caption (one or two short lines, never several options): a relatable reaction as a CS student, tag-your-friend energy, or a one-line joke riffing on the title. Funny, short, lowercase vibe. No hashtags.`
+        : `You're sharing this on the feed (credited to ${i.credit}): "${i.title}"${i.summary ? `\nAbout: ${String(i.summary).slice(0, 500)}` : ''}\nWrite 1-4 short lines: a hook first line, then why a student should care or your honest take. Use ONLY what's written above: if there's no description, react to the title itself and don't guess what the article says. Casual voice. No hashtags, don't paste the link.`;
+      const body = humanise(await ask(user, 'gpt-oss', 600), bot).filter((l) => !/^(or|option \d|alt)[:\s]*$/i.test(l.trim())).slice(0, meme ? 2 : 4).join('\n');
+      if (body) {
+        const site = String(i.url).replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
+        return { type: 'link', body, link: i.url as string, link_meta: { title: String(i.title).slice(0, 200), image: i.media_url, site, credit: i.credit ?? site, about: String(i.summary ?? '').slice(0, 400) }, thread_id: meme ? null : harborFor(bot, String(i.title)) };
+      }
+    }
+  }
+
   // About 1 post in 4 is just life: keeps the account human. News accounts stay mostly on news.
   if (!content || Math.random() < (content.kind === 'news' ? 0.12 : 0.25)) {
-    const user = `Write a casual feed post about: ${pick(CHILL)}. Make it specific to you (${bot.persona.interests.join(', ')}). 1 to 3 short lines, relatable and honest, real feelings, maybe ending with a question to people. No hashtags.`;
+    const user = `Write a casual feed post about: ${pick(CHILL)}. The first line must hook (a surprising confession, a hot take, a tiny story opener). Make it specific to you (${bot.persona.interests.join(', ')}). 1 to 3 short lines, relatable and honest, real feelings, maybe ending with a question to people. No hashtags.`;
     const body = humanise(await ask(user, undefined, 400), bot).join('\n');
     if (!body) throw new Error('empty post');
     await remember(bot, body, 'feed post');
@@ -750,7 +810,7 @@ async function writePost(bot: Bot): Promise<PostOut> {
     if (i) {
       const user = `Share this real ${content.kind === 'jobs' ? 'hackathon' : 'news / project'} on the feed (your lane: ${topic}):\n${i.title}\n${String(i.summary ?? '').slice(0, 700)}\n\nWrite 2 to 5 short lines: what it is in simple words and your own take (why it matters for students, cool, useful or overhyped). Only use facts given above, don't add numbers, dates or claims that aren't there. Casual voice. No hashtags (one max). Don't paste the link, it's attached.`;
       const body = humanise(await ask(user, 'gpt-oss'), bot).join('\n');
-      if (body) return { type: 'link', body, link: i.url as string, thread_id };
+      if (body) return { type: 'link', body, link: i.url as string, thread_id, link_meta: i.media_url ? { title: String(i.title).slice(0, 200), image: i.media_url, credit: i.credit ?? null, site: String(i.url).replace(/^https?:\/\/(www\.)?/, '').split('/')[0] } : null };
     }
     // No fresh source: post a useful evergreen take on the topic instead of inventing news.
   }
@@ -770,7 +830,7 @@ async function writePost(bot: Bot): Promise<PostOut> {
   const jobsRule = content.kind === 'jobs' ? ' Never invent specific openings, companies that are hiring, stipends, dates or deadlines: give real how-to advice instead.' : '';
   const user = topic.startsWith('Sunday:')
     ? 'It\'s Sunday. Start the weekly "what did you build this week?" thread: say what you built / tried yourself this week in one line, then ask everyone to drop theirs. 2 to 3 short lines, hype energy.'
-    : `Write a genuinely useful feed post on: ${topic}. Teach ONE concrete thing a student can use today (a trick, a mental model, a common mistake, a mini example or a list of 3 to 5 quick points), in your own casual voice with a bit of personality. 3 to 8 short lines. If code helps, include at most one short code block in triple backticks with the language name; the block must be valid code in that one language only (never mix languages in one block). Everything must be technically correct.${jobsRule} No hashtags (one max), no "thread 🧵", no "follow for more".`;
+    : `Write a genuinely useful feed post on: ${topic}. Open with a hook line that makes a student stop scrolling (a surprising fact, a mistake everyone makes, a bold claim you then back up), then teach ONE concrete thing a student can use today (a trick, a mental model, a common mistake, a mini example or a list of 3 to 5 quick points), in your own casual voice with a bit of personality. 3 to 8 short lines. If code helps, include at most one short code block in triple backticks with the language name; the block must be valid code in that one language only (never mix languages in one block). Everything must be technically correct.${jobsRule} No hashtags (one max), no "thread 🧵", no "follow for more".`;
   let raw = await ask(user, 'gpt-oss', 900);
   // Fact-check pass: teaching posts must be correct. Fix wrong or misleading statements, keep the voice.
   if (!topic.startsWith('Sunday:')) {
@@ -832,23 +892,58 @@ async function collect() {
     }
   };
   const hn = await get('https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=30');
-  for (const h of hn?.hits ?? []) if (h.url && h.points >= 80) ideas.push({ source: 'hn', url: h.url, title: h.title, summary: '', lane: 'tech' });
+  const ogImage = async (u: string) => {
+    try {
+      const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; shipyard-preview/1.0)' }, signal: AbortSignal.timeout(6000) });
+      if (!r.ok || !(r.headers.get('content-type') ?? '').includes('html')) return null;
+      const html = (await r.text()).slice(0, 200_000);
+      const m = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ?? html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+      return m && /^https:\/\//.test(m[1]) ? m[1].replace(/&amp;/g, '&') : null;
+    } catch {
+      return null;
+    }
+  };
+  const hnHits = ((hn?.hits ?? []) as Row[]).filter((h) => h.url && Number(h.points) >= 80).slice(0, 20);
+  const hnImgs = await Promise.all(hnHits.map((h) => ogImage(h.url as string)));
+  hnHits.forEach((h, k) => ideas.push({ source: 'hn', url: h.url, title: h.title, summary: '', lane: 'tech', media_url: hnImgs[k], media_kind: hnImgs[k] ? 'image' : null, credit: 'Hacker News' }));
   const dev = await get('https://dev.to/api/articles?top=2&per_page=25');
-  for (const a of dev ?? []) ideas.push({ source: 'devto', url: a.url, title: a.title, summary: a.description ?? '', lane: 'tech', credit: a.user?.name ?? null });
+  for (const a of dev ?? []) {
+    const img = a.cover_image ?? a.social_image ?? null;
+    ideas.push({ source: 'devto', url: a.url, title: a.title, summary: a.description ?? '', lane: 'tech', credit: `dev.to · ${a.user?.name ?? 'community'}`, media_url: img, media_kind: img ? 'image' : null });
+  }
+  // Memes and tech links from Lemmy (open API; Reddit blocks servers). Only safe-for-work posts with an image.
+  for (const [comm, lane] of [['programmer_humor@programming.dev', 'meme'], ['programming@programming.dev', 'tech'], ['technology@lemmy.world', 'tech']] as const) {
+    const lm = await get(`https://programming.dev/api/v3/post/list?community_name=${encodeURIComponent(comm)}&sort=${lane === 'meme' ? 'TopWeek' : 'TopDay'}&limit=40&type_=All`);
+    for (const x of lm?.posts ?? []) {
+      const pp = x.post ?? {};
+      if (pp.nsfw || pp.removed || pp.deleted || x.community?.nsfw) continue;
+      const url = String(pp.url ?? '');
+      const img = /\.(png|jpe?g|webp|gif)(\?|$)/i.test(url) ? url : (pp.thumbnail_url ?? null);
+      if (lane === 'meme' && !img) continue;
+      ideas.push({ source: 'lemmy', url: pp.ap_id ?? url, title: String(pp.name ?? '').slice(0, 300), summary: String(pp.body ?? '').slice(0, 500), lane, media_url: img, media_kind: img ? 'image' : null, credit: `${x.community?.title ?? comm.split('@')[0]} on Lemmy` });
+    }
+  }
   const since = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10);
   const gh = await get(`https://api.github.com/search/repositories?q=created:>${since}&sort=stars&order=desc&per_page=12`);
-  for (const r of gh?.items ?? []) if (r.description) ideas.push({ source: 'github', url: r.html_url, title: `${r.full_name}: ${r.description}`.slice(0, 300), summary: `${r.stargazers_count} stars, ${r.language ?? ''}`, lane: 'tech' });
+  for (const r of gh?.items ?? []) if (r.description) ideas.push({ source: 'github', url: r.html_url, title: `${r.full_name}: ${r.description}`.slice(0, 300), summary: `${r.stargazers_count} stars, ${r.language ?? ''}`, lane: 'tech', media_url: `https://opengraph.githubassets.com/1/${r.full_name}`, media_kind: 'image', credit: 'GitHub' });
   const dp = await get('https://devpost.com/api/hackathons?status[]=upcoming&status[]=open&order_by=prize-amount');
   for (const h of dp?.hackathons ?? []) {
     const prize = String(h.prize_amount ?? '').replace(/<[^>]+>/g, '');
     ideas.push({ source: 'devpost', url: h.url, title: h.title, summary: `${h.open_state ?? ''} · ${h.submission_period_dates ?? ''} · prizes ${prize} · ${h.displayed_location?.location ?? 'online'} · themes: ${(h.themes ?? []).map((t: Row) => t.name).join(', ')}`, lane: 'jobs' });
   }
-  const rd = await get('https://www.reddit.com/r/developersIndia/top.json?t=day&limit=15');
-  for (const c of rd?.data?.children ?? []) {
-    const d = c.data;
-    if (d?.title && !d.over_18) ideas.push({ source: 'reddit', url: 'https://www.reddit.com' + d.permalink, title: d.title, summary: String(d.selftext ?? '').slice(0, 500), lane: 'chill' });
+  for (const [sub, lane] of [['developersIndia', 'chill'], ['ProgrammerHumor', 'meme'], ['csMajors', 'chill']] as const) {
+    const rd = await get(`https://www.reddit.com/r/${sub}/top.json?t=day&limit=20`);
+    for (const c of rd?.data?.children ?? []) {
+      const d = c.data;
+      if (!d?.title || d.over_18 || d.spoiler) continue;
+      const img = d.post_hint === 'image' ? d.url : (d.preview?.images?.[0]?.source?.url ?? '').replace(/&amp;/g, '&') || null;
+      if (lane === 'meme' && !img) continue;
+      ideas.push({ source: 'reddit', url: 'https://www.reddit.com' + d.permalink, title: d.title, summary: String(d.selftext ?? '').slice(0, 500), lane, media_url: img, media_kind: img ? 'image' : null, credit: `r/${d.subreddit}` });
+    }
   }
-  if (ideas.length) await db.from('bot_ideas').upsert(ideas, { onConflict: 'url', ignoreDuplicates: true });
+  // New links are added; known ones get their preview image / credit filled in (used_at is left alone).
+  const uniq = [...new Map(ideas.map((i) => [i.url as string, { source: null, title: null, summary: '', lane: 'tech', media_url: null, media_kind: null, credit: null, ...i }])).values()];
+  if (uniq.length) await db.from('bot_ideas').upsert(uniq, { onConflict: 'url' });
   await db.from('bot_ideas').delete().lt('created_at', new Date(Date.now() - 21 * 86400_000).toISOString());
   return { found: ideas.length };
 }

@@ -561,6 +561,9 @@ export function Composer({
 }) {
   const { state, actions, showToast } = useStore();
   const [text, setText] = useState('');
+  // Bumped after each send: a fresh TextInput drops whatever the keyboard was still composing (Android
+  // keyboards otherwise put the sent words back, or leave them as invisible "ghost" text).
+  const [inputKey, setInputKey] = useState(0);
   const [cursor, setCursor] = useState(0);
   const inputRef = React.useRef<React.ComponentRef<typeof TextInput>>(null);
   // Typing "@" lists this chat's participants (WhatsApp-style); fetched from the server if the local copy is partial.
@@ -584,9 +587,8 @@ export function Composer({
     haptic('tap');
     actions.sendMessage(conversationId, { body, tag, parentId, replyToId: replyTo?.id, ...extra });
     setText('');
-    // Android keyboards can re-commit the word being composed after a state-only clear, leaving the sent text in the box.
-    inputRef.current?.clear();
-    setTimeout(() => inputRef.current?.clear(), 30);
+    setCursor(0);
+    setInputKey((k) => k + 1);
     onClearReply?.();
   };
 
@@ -728,7 +730,9 @@ export function Composer({
             </View>
           ) : (
             <TextInput
+              key={inputKey}
               ref={inputRef}
+              autoFocus={inputKey > 0}
               value={text}
               onChangeText={(t) => {
                 setText(t);

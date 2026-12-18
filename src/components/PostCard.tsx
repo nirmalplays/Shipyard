@@ -2,6 +2,7 @@
 // violet vote pill, comment and share pills, bookmark. "column" = the vote column layout on thread pages.
 import { router } from 'expo-router';
 import { Bookmark, Ellipsis, MessageCircle, Send } from 'lucide-react-native';
+import { Image } from 'expo-image';
 import React, { useState } from 'react';
 import { Linking, Platform, Pressable, Share, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -139,7 +140,27 @@ export function PostCard({ post, full, column, reason }: { post: Post; full?: bo
     <>
       {post.media?.length ? <PostMediaView media={post.media} compact={column} /> : null}
       {post.code ? <CodeBlock code={post.code} lang={post.lang} /> : null}
-      {post.link ? (
+      {post.link && post.linkMeta?.image ? (
+        // Shared link with a preview: the source's image and title, credited, opening the original.
+        <Pressable
+          onPress={() => Linking.openURL(post.link!)}
+          accessibilityRole="link"
+          accessibilityLabel={`${post.linkMeta.title ?? 'Link'}${post.linkMeta.credit ? `, via ${post.linkMeta.credit}` : ''}`}
+          style={{ borderWidth: 0.5, borderColor: c.bd, borderRadius: 16, overflow: 'hidden', backgroundColor: c.s1 }}
+        >
+          <Image source={{ uri: post.linkMeta.image }} style={{ width: '100%', aspectRatio: 1.4, maxHeight: 460, backgroundColor: c.s2 }} contentFit="cover" transition={150} />
+          <View style={{ padding: 12, gap: 3 }}>
+            {post.linkMeta.title ? (
+              <Text style={[type.footnote, weight(600), { color: c.tx }]} numberOfLines={2}>
+                {post.linkMeta.title}
+              </Text>
+            ) : null}
+            <Text style={[type.caption, { color: c.sub }]} numberOfLines={1}>
+              {post.linkMeta.credit ? `via ${post.linkMeta.credit}` : (post.linkMeta.site ?? post.link.replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}
+            </Text>
+          </View>
+        </Pressable>
+      ) : post.link ? (
         <Pressable
           onPress={() => Linking.openURL(post.link!)}
           style={{ borderWidth: 0.5, borderColor: c.bd, borderRadius: 14, padding: 12, gap: 2, backgroundColor: c.s1 }}

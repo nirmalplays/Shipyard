@@ -131,6 +131,7 @@ function mapPost(r: Row, comments: Comment[]): Post {
     code: r.code ?? undefined,
     lang: r.lang ?? undefined,
     link: r.link ?? undefined,
+    linkMeta: r.link_meta ?? null,
     projectId: r.project_id ?? undefined,
     squadId: r.squad_id ?? undefined,
     reactions: { fire: [], ship: [], mind: [], helpful: [], ...(r.reactions ?? {}) },

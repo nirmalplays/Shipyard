@@ -37,7 +37,7 @@ export default function Home() {
   const cols = wide && main >= 980 ? 2 : 1;
   const badges = useBadges();
   const [sort, setSort] = useState<Sort>('Hot');
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const [ranks, setRanks] = useState<Ranked[] | null>(null);
   const { actions } = useStore();
   // Tap the logo (or pull down) to jump to the top and reload the feed, stories and ranking from the server.
@@ -54,10 +54,19 @@ export default function Home() {
     } catch {
       // keep what we have; the next refresh will try again
     } finally {
+      setNow(Date.now());
       setRound((r) => r + 1);
       setRefreshing(false);
     }
   };
+  // Keep the feed moving while it's open: re-rank (and re-shuffle) every 2 minutes.
+  useEffect(() => {
+    const t = setInterval(() => {
+      setNow(Date.now());
+      setRound((r) => r + 1);
+    }, 120_000);
+    return () => clearInterval(t);
+  }, []);
   // "Hot" on Home is the personalised For you ranking (server-side when signed in).
   useEffect(() => {
     if (sort !== 'Hot') return;
@@ -74,7 +83,9 @@ export default function Home() {
     const visible = state.posts.filter((p) => !state.blocked.includes(p.authorId) && !hidden.has(p.id) && !(p.pinned && p.id.startsWith('ann_')));
     if (sort === 'Hot' && ranks) {
       const order = new Map(ranks.map((r, i) => [r.id, i]));
-      return visible.filter((p) => order.has(p.id)).sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+      // Posts that arrived after the last ranking (last 3 hours) go on top straight away, newest first.
+      const fresh = visible.filter((p) => !order.has(p.id) && now - p.createdAt < 3 * 3600_000).sort((a, b) => b.createdAt - a.createdAt);
+      return [...fresh, ...visible.filter((p) => order.has(p.id)).sort((a, b) => order.get(a.id)! - order.get(b.id)!)];
     }
     const joined = new Set(state.threads.filter((t) => t.joined).map((t) => t.id));
     return sortPosts(visible, sort, now, (p) => me.following.includes(p.authorId) || (!!p.threadId && joined.has(p.threadId)));
