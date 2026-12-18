@@ -6,7 +6,7 @@
 //   ?action=test     { username, history: [{from:'them'|'me', text}] } -> a DM reply, nothing sent (for tuning).
 // Auth: header x-bots-secret must equal the BOTS_SECRET function secret (the same value is in vault as bots_secret).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { llm, parseJson, resetLlm, used, type Msg } from './llm.ts';
+import { errs, llm, parseJson, resetLlm, used, type Msg } from './llm.ts';
 import { awake, chatSystem, goingOffline, humanise, istNow, minutesToWake, preferFor, replyDelaySec, system, who, type Bot } from './persona.ts';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
     const out = action === 'collect' ? await collect() : action === 'pool' ? await watch() : action === 'chatter' ? await forceChatter() : action === 'test' ? await test(await req.json()) : await tick();
     return json({ ok: true, ...out, llm: used });
   } catch (e) {
-    return json({ ok: false, error: (e as Error).message, llm: used }, 500);
+    return json({ ok: false, error: (e as Error).message, llm: used, errs }, 500);
   }
 });
 
@@ -439,8 +439,10 @@ async function perform(bot: Bot, o: Row): Promise<{ ref?: string | null; body?: 
     case 'dm': {
       await db.from('conversation_members').update({ accepted: true }).eq('conversation_id', o.conversation_id).eq('user_id', bot.user_id);
       const { count } = await db.from('messages').select('id', { count: 'exact', head: true }).eq('conversation_id', o.conversation_id);
-      const offline = goingOffline(bot);
-      const busy = !offline && (count ?? 0) >= 10 && Math.random() < 0.08;
+      const { data: st } = await db.from('bot_settings').select('value').eq('key', 'instant_users').maybeSingle();
+      const tester = ((st?.value as string[]) ?? []).includes(o.target_user as string);
+      const offline = !tester && goingOffline(bot);
+      const busy = !tester && !offline && (count ?? 0) >= 10 && Math.random() < 0.08;
       const extra = offline || busy
         ? `You have to go right after this message (${offline ? 'it\'s late, going to sleep' : pick(['mom is calling you', 'dinner time at home', 'class / lab is starting', 'going out with friends', 'phone is about to die', 'have to finish an assignment'])}). Reply to what they said, then wrap up naturally and casually like "gtg mom's calling" in your own words.`
         : '';
@@ -503,6 +505,7 @@ async function typeFor(bot: Bot, conv: string, ms: number) {
 /** Send lines as separate texts with typing-like gaps. Returns the first message id. */
 async function say(bot: Bot, conv: string, lines: string[], replyTo: string | null) {
   let first: string | null = null;
+  lines = lines.map((l) => l.trim()).filter((l) => l.length > 0);
   for (let i = 0; i < lines.length; i++) {
     await typeFor(bot, conv, Math.min(6500, 1400 + lines[i].length * 65));
     const { data, error } = await db.from('messages')
@@ -528,7 +531,10 @@ async function replyInChat(bot: Bot, conv: string, mode: 'dm' | 'group' | 'join'
   if (mode === 'dm') {
     const other = msgs.map((m) => m.sender_id as string).find((s) => s !== bot.user_id);
     const o = other ? who_.get(other) : null;
-    const where = `You're in a private DM with ${o?.name ?? 'someone'} (@${o?.username ?? ''}${o?.role ? ', into ' + o.role : ''}). You've been chatting before if there are earlier messages.`;
+    const mine = msgs.filter((m) => m.sender_id === bot.user_id).length;
+    const where = mine < 3
+      ? `${o?.name ?? 'Someone'} (@${o?.username ?? ''}${o?.role ? ', into ' + o.role : ''}) just messaged you in DMs. You have NEVER talked to them before: they're a stranger from the app. Treat it like a first chat with a new person: greet back simply, maybe ask their name, where they're from or what they study. Be friendly but not overly familiar: no "did you eat", no pet names, no pretending you know them, no personal questions yet.`
+      : `You're in a private DM with ${o?.name ?? 'someone'} (@${o?.username ?? ''}${o?.role ? ', into ' + o.role : ''}). You've chatted a few times, so you can be a bit more relaxed, but only reference things that are actually in the chat above.`;
     const conv_: Msg[] = [];
     for (const m of msgs) {
       const role = m.sender_id === bot.user_id ? 'assistant' : 'user';
@@ -716,7 +722,7 @@ async function test(b: { username: string; history: { from: 'them' | 'me'; text:
   }
   const conv: Msg[] = b.history.map((h) => ({ role: h.from === 'me' ? 'assistant' : 'user', content: h.text }));
   const sn = await snippets(bot);
-  const raw = await llm([{ role: 'system', content: chatSystem(bot, 'You\'re in a private DM with someone from the app.', await memoryOf(bot)) }, ...conv], { max: 1500, prefer: b.prefer ?? 'nemotron-3-ultra' });
+  const raw = await llm([{ role: 'system', content: chatSystem(bot, conv.filter((m) => m.role === 'assistant').length < 3 ? 'Someone from the app just messaged you in DMs. You have NEVER talked to them before: they\'re a stranger. Treat it like a first chat with a new person: greet back simply, maybe ask their name, where they\'re from or what they study. Friendly but not overly familiar: no "did you eat", no pet names, no pretending you know them.' : 'You\'re in a private DM with someone from the app; you\'ve chatted a few times.', await memoryOf(bot)) }, ...conv], { max: 1500, prefer: b.prefer ?? 'nemotron-3-ultra' });
   return { raw, lines: humanise(raw, bot) };
 }
 

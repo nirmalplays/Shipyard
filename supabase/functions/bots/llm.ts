@@ -21,8 +21,10 @@ export const used: string[] = [];
 export function resetLlm() {
   dead.clear();
   used.length = 0;
+  errs.length = 0;
 }
 
+export const errs: string[] = [];
 export type Msg = { role: 'system' | 'user' | 'assistant'; content: string };
 
 export async function llm(messages: Msg[], opts: { max?: number; temp?: number; prefer?: string } = {}): Promise<string> {
@@ -38,7 +40,8 @@ export async function llm(messages: Msg[], opts: { max?: number; temp?: number; 
         signal: AbortSignal.timeout(30000),
       });
       if (!r.ok) {
-        lastErr = `${p.name} ${r.status}`;
+        lastErr = `${p.name} ${r.status} ${(await r.text().catch(() => '')).slice(0, 160)}`;
+        errs.push(lastErr);
         dead.add(p.name);
         continue;
       }
