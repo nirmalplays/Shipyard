@@ -36,7 +36,8 @@ export async function llm(messages: Msg[], opts: { max?: number; temp?: number; 
       const r = await fetch(p.url + '/chat/completions', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + p.key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: p.model, messages, max_tokens: opts.max ?? 700, temperature: opts.temp ?? 0.95, ...(p.extra ?? {}) }),
+        body: JSON.stringify({ model: p.model, messages, max_tokens: p.url === NV ? Math.max(opts.max ?? 700, 3500) : (opts.max ?? 700), // NVIDIA models think first: room for reasoning + answer
+ temperature: opts.temp ?? 0.95, ...(p.extra ?? {}) }),
         signal: AbortSignal.timeout(30000),
       });
       if (!r.ok) {

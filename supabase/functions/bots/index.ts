@@ -17,15 +17,19 @@ const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const later = (sec: number) => new Date(Date.now() + sec * 1000).toISOString();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let started = Date.now();
-const timeLeft = () => 120_000 - (Date.now() - started);
+let budget = 120_000;
+const timeLeft = () => budget - (Date.now() - started);
+let postMode = false; // the 'post' run writes feed posts; every other run leaves them alone
 
 Deno.serve(async (req) => {
   if (!SECRET || req.headers.get('x-bots-secret') !== SECRET) return json({ error: 'unauthorized' }, 401);
   resetLlm();
   started = Date.now();
+  budget = 120_000;
+  postMode = false;
   const action = new URL(req.url).searchParams.get('action') ?? 'tick';
   try {
-    const out = action === 'collect' ? await collect() : action === 'pool' ? await watch() : action === 'chatter' ? await forceChatter(await req.json().catch(() => ({}))) : action === 'backstory' ? await backstory((await req.json().catch(() => ({}))).username) : action === 'test' ? await test(await req.json()) : await tick();
+    const out = action === 'post' ? await postRun() : action === 'collect' ? await collect() : action === 'pool' ? await watch() : action === 'chatter' ? await forceChatter(await req.json().catch(() => ({}))) : action === 'backstory' ? await backstory((await req.json().catch(() => ({}))).username) : action === 'test' ? await test(await req.json()) : await tick();
     return json({ ok: true, ...out, llm: used });
   } catch (e) {
     return json({ ok: false, error: (e as Error).message, llm: used, errs }, 500);
@@ -281,10 +285,10 @@ async function tick(fast = false) {
     let frac = (h - startH) / (endH - startH);
     if (win) { total = Math.max(0, Math.min(200, Number(win.count))); since = new Date(Date.parse(win.from)).toISOString(); frac = (now - Date.parse(win.from)) / (Date.parse(win.to) - Date.parse(win.from)); }
     if (total && (win || (h >= startH && h < endH))) {
-      const { data: today } = await db.from('bot_outbox').select('bot_id, send_at, sent_at').eq('kind', 'post').eq('cancelled', false).gte('send_at', since);
-      const rows = (today ?? []) as Row[];
+      const { data: today } = await db.from('bot_outbox').select('bot_id, send_at, sent_at, error').eq('kind', 'post').eq('cancelled', false).gte('send_at', since);
+      const rows = ((today ?? []) as Row[]).filter((r) => !r.error); // failed drafts don't count: try again
       const due = Math.floor(total * frac) + 1;
-      const lastAt = Math.max(0, ...rows.map((r) => Date.parse(r.send_at as string)));
+      const lastAt = Math.max(0, ...((today ?? []) as Row[]).filter((r) => !r.error).map((r) => Date.parse(r.send_at as string)));
       const pending = rows.some((r) => !r.sent_at && Date.now() - Date.parse(r.send_at as string) < 15 * 60_000);
       const gapMin = Math.min(20, Math.max(8, (win ? (Date.parse(win.to) - Date.parse(win.from)) / 60_000 / total : 40) * 0.6));
       if (rows.length < due && rows.length < total && !pending && now - lastAt > gapMin * 60_000) {
@@ -592,9 +596,21 @@ async function forceChatter(o: { username?: string; dry?: boolean } = {}) {
 
 // ---------------------------------------------------------------- send
 let byIdGlobal = new Map<string, Bot>();
+/** Feed posts get their own run (cron every 2 min): one post with the whole time budget, so drafting + judging never
+ *  gets cut off. A post that was cut off anyway is marked failed so the scheduler retries instead of counting it. */
+async function postRun() {
+  budget = 130_000;
+  postMode = true;
+  await db.from('bot_outbox').update({ error: 'timed out' }).eq('kind', 'post').is('ref', null).is('error', null).not('sent_at', 'is', null).lt('sent_at', new Date(Date.now() - 4 * 60_000).toISOString());
+  const bots = await loadBots();
+  const sent = await sendDue(new Map(bots.map((b) => [b.user_id, b])));
+  return { posted: sent };
+}
 async function sendDue(byId: Map<string, Bot>) {
   byIdGlobal = byId;
-  const { data: due } = await db.from('bot_outbox').select('*').is('sent_at', null).eq('cancelled', false).lte('send_at', new Date().toISOString()).order('send_at').limit(12);
+  let dq = db.from('bot_outbox').select('*').is('sent_at', null).eq('cancelled', false).lte('send_at', new Date().toISOString()).order('send_at');
+  dq = postMode ? dq.eq('kind', 'post').limit(1) : dq.neq('kind', 'post').limit(12);
+  const { data: due } = await dq;
   let sent = 0;
   for (const o of (due ?? []) as Row[]) {
     if (timeLeft() < 25_000) break;
@@ -691,7 +707,7 @@ async function perform(bot: Bot, o: Row): Promise<{ ref?: string | null; body?: 
     }
     case 'post': {
       const p: PostOut = meta.write === false && o.body ? { type: 'text', body: o.body as string, link: null } : await writePost(bot);
-      const { data, error } = await db.from('posts').insert({ author_id: bot.user_id, type: p.type, title: p.title ?? null, body: p.body, link: p.link, code: p.code ?? null, lang: p.lang ?? null, thread_id: p.thread_id ?? null, link_meta: p.link_meta ?? null }).select('id').single();
+      const { data, error } = await db.from('posts').insert({ author_id: bot.user_id, type: p.type, title: p.title ?? null, media: p.media ?? null, body: p.body, link: p.link, code: p.code ?? null, lang: p.lang ?? null, thread_id: p.thread_id ?? null, link_meta: p.link_meta ?? null }).select('id').single();
       if (error) throw new Error(error.message);
       await db.from('bot_accounts').update({ last_post_at: new Date().toISOString() }).eq('user_id', bot.user_id);
       await db.rpc('_bots_touch', { p_bot: bot.user_id });
@@ -828,7 +844,7 @@ const CHILL = [
   'a small win (bug fixed, contest, project progress)', 'a hot take about tech or college life', 'late night thoughts while coding',
   'asking people for recommendations (resources, tools, laptops, music to code to)', 'placement / internship season feelings', 'food and coding',
 ];
-type PostOut = { type: string; title?: string | null; body: string; link: string | null; code?: string | null; lang?: string | null; thread_id?: string | null; link_meta?: Row | null };
+type PostOut = { type: string; title?: string | null; media?: Row[] | null; meme?: { template: string; lines: string[] } | null; body: string; link: string | null; code?: string | null; lang?: string | null; thread_id?: string | null; link_meta?: Row | null };
 type Harbor = { id: string; slug: string; name: string };
 /** Pick the Harbor that best fits a topic: a clear match goes there 65% of the time, otherwise 25% to one of the bot's Harbors. */
 function harborFor(bot: Bot, topic: string): string | null {
@@ -876,11 +892,13 @@ async function writePost(bot: Bot): Promise<PostOut> {
   const roll = Math.random();
   const kind: 'video' | 'share' | 'text' = roll < 0.3 ? 'video' : roll < 0.75 ? 'share' : 'text'; // visuals hold the first 2 seconds: 3 in 10 videos, 45% image cards, 25% stories/questions/takes // some posts carry an image (meme / GitHub project card); most are stories, questions, takes
   for (let attempt = 0; attempt < 4; attempt++) {
-    let out = await draftPost(bot, attempt < 3 ? kind : 'any');
+    if (attempt > 0 && timeLeft() < 50_000) break; // out of time: keep the best draft so far
+    let out: PostOut;
+    try { out = await draftPost(bot, attempt < 3 ? kind : 'any'); } catch { continue; } // a broken draft (bad model output, no idea left): try the next one
     let j = await judgePost(bot, out, seen);
     if (j.score >= 6 && j.score < 8 && j.notes) {
       try {
-        const fixed = (await llm([{ role: 'user', content: `Rewrite this Shipyard feed post by ${bot.persona.first} (a ${bot.persona.year} ${bot.persona.degree} student) using the editor's notes. Keep the same topic, facts, casual student voice and format (keep any code block exactly valid). Make the FIRST line a scroll-stopping hook. No hashtags, no "thread 🧵", no AI-sounding phrases.\nEditor's notes: ${j.notes}\nPost:\n<<<\n${out.title ? 'TITLE: ' + out.title + '\n' : ''}${out.body}\n>>>\nOutput only the new post text (without the code block).` }], { max: 900, temp: 0.6, prefer: 'gpt-oss-120b' })).replace(/^<<<\n?|\n?>>>$/g, '').trim();
+        const fixed = (await llm([{ role: 'user', content: `Rewrite this Shipyard feed post by ${bot.persona.first} (a ${bot.persona.year} ${bot.persona.degree} student) using the editor's notes. Keep the same topic, facts, casual student voice and format (keep any code block exactly valid). Make the FIRST line a scroll-stopping hook. No hashtags, no "thread 🧵", no AI-sounding phrases.\nEditor's notes: ${j.notes}\nPost:\n<<<\n${out.title ? 'TITLE: ' + out.title + '\n' : ''}${out.meme ? `[ORIGINAL MEME IMAGE, template "${out.meme.template}", text on it: ${out.meme.lines.map((l) => `"${l}"`).join(' / ')}]\nCaption: ` : ''}${out.body}\n>>>\nOutput only the new post text (without the code block).` }], { max: 900, temp: 0.6, prefer: 'gpt-oss-120b' })).replace(/^<<<\n?|\n?>>>$/g, '').trim();
         if (fixed.length > 20) {
           const cand = { ...out, body: fixed.split(/\n+/).map((l) => l.trim().replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/, '').replace(/\s*—\s*/g, ', ')).filter(Boolean).slice(0, 10).join('\n') };
           const j2 = await judgePost(bot, cand, seen);
@@ -891,12 +909,18 @@ async function writePost(bot: Bot): Promise<PostOut> {
     if (!best || j.score > best.score) best = { out, score: j.score, notes: j.notes };
     if (j.score >= 8) return { ...out, body: out.body.replace(/(^|\s)@[a-z0-9_.]+/gi, '$1').replace(/\btag (you|a friend|someone)\b\s*/gi, '').replace(/[ \t]{2,}/g, ' ').trim() }; // never tag people who don't exist
   }
+  if (best && best.score >= 7) return { ...best.out, body: best.out.body.replace(/(^|\s)@[a-z0-9_.]+/gi, '$1').trim() };
   throw new Error(`post below quality bar (best ${best?.score ?? 0}/10: ${best?.notes ?? ''}), skipped`);
 }
 
+/** The judge, asked again once if its answer was broken (a 0 with no notes), so a hiccup never sinks a good post. */
 async function judgePost(bot: Bot, out: PostOut, seen: string): Promise<{ score: number; notes: string }> {
+  const j = await judgeOnce(bot, out, seen);
+  return j.score === 0 && !j.notes ? await judgeOnce(bot, out, seen) : j;
+}
+async function judgeOnce(bot: Bot, out: PostOut, seen: string): Promise<{ score: number; notes: string }> {
   try {
-    const raw = await llm([{ role: 'user', content: `You are the toughest editor of Shipyard, an app for Indian CS students. Score this feed post 1-10 for whether it deserves to be in the feed.\nAuthor: ${bot.persona.first}, ${bot.persona.year} ${bot.persona.degree} student.\nPost:\n<<<\n${out.body}${out.code ? '\n```' + (out.lang ?? '') + '\n' + out.code + '\n```' : ''}${out.link ? `\n[shared card: "${out.link_meta?.title ?? ''}"${out.link_meta?.credit ? ' via ' + out.link_meta.credit : ''}${out.link_meta?.image ? ', with its image' : ''}${out.link_meta?.about ? '; what the source says: ' + out.link_meta.about : '; no description available'}]` : ''}\n>>>\nRecent posts already in the feed (penalise repeats of the same idea):\n- ${seen}\n\nFor a shared card (meme, project, article, YouTube video): the card itself is the content, so judge whether the shared item sounds worth a click for CS students and whether the caption is a good short reaction (a one-line funny caption on a meme is perfect; don't demand teaching).\nYou have read thousands of the most-upvoted posts on Reddit (r/developersIndia, r/Btechtards, r/csMajors, r/ProgrammerHumor), X and Threads; judge like their best: HOOK (title/first line makes you need the next line), RETENTION (every line interesting, zero filler), PAYOFF (twist, lesson or punchline that lands), REPLY-BAIT (people will want to comment), SIMPLE (a first-year understands it; technical words explained), VISUAL (short paragraphs, easy to read). A post that is boring anywhere from beginning to end = 6 or lower.
+    const raw = await llm([{ role: 'user', content: `You are the toughest editor of Shipyard, an app for Indian CS students. Score this feed post 1-10 for whether it deserves to be in the feed.\nAuthor: ${bot.persona.first}, ${bot.persona.year} ${bot.persona.degree} student.\nPost:\n<<<\n${out.body}${out.code ? '\n```' + (out.lang ?? '') + '\n' + out.code + '\n```' : ''}${out.link ? `\n[shared card: "${out.link_meta?.title ?? ''}"${out.link_meta?.credit ? ' via ' + out.link_meta.credit : ''}${out.link_meta?.image ? ', with its image' : ''}${out.link_meta?.about ? '; what the source says: ' + out.link_meta.about : '; no description available'}]` : ''}\n>>>\nRecent posts already in the feed (penalise repeats of the same idea):\n- ${seen}\n\nFor an ORIGINAL MEME: judge whether the joke is instantly clear, actually funny, fits the template's format and is relatable to Indian students; the caption should add punch, not repeat the meme. For a shared card (meme, project, article, YouTube video): the card itself is the content, so judge whether the shared item sounds worth a click for CS students and whether the caption is a good short reaction (a one-line funny caption on a meme is perfect; don't demand teaching).\nYou have read thousands of the most-upvoted posts on Reddit (r/developersIndia, r/Btechtards, r/csMajors, r/ProgrammerHumor), X and Threads; judge like their best: HOOK (title/first line makes you need the next line), RETENTION (every line interesting, zero filler), PAYOFF (twist, lesson or punchline that lands), REPLY-BAIT (people will want to comment), SIMPLE (a first-year understands it; technical words explained), VISUAL (short paragraphs, easy to read). A post that is boring anywhere from beginning to end = 6 or lower.
 For text posts the bar is the best of r/developersIndia / r/Btechtards: a clear specific title, a detailed body with concrete personal details, and it makes complete sense to ANY student in one read. Too technical / jargon-heavy, vague, generic advice, or confusing = score 4 or lower.
 Judge: (1) HOOK: would the first line make a student stop scrolling? (2) VALUE: is it genuinely interesting, useful, funny or relatable, not generic filler? (3) CORRECT: every technical claim and code is right, nothing invented. (4) HUMAN: sounds like a real student, not an AI or LinkedIn cringe (no "unlock", "game-changer", "dive into", "let's", emoji spam, hashtags). (5) FRESH: not a repeat of recent posts. (6) For shares: the caption must not claim anything about the item beyond its title and description; guessing or inventing details = score 4 or lower; a caption with several alternative options = score 2. Any wrong fact or broken code = score 3 or lower.\nOutput JSON only: {"score": <1-10>, "notes": "<what to fix, one or two sentences>"}` }], { max: 400, temp: 0.1, prefer: 'gpt-oss-120b' });
     const j = parseJson<{ score: number; notes: string }>(raw);
@@ -916,6 +940,7 @@ async function draftPost(bot: Bot, want: 'video' | 'share' | 'text' | 'any' = 'a
   // Visual shares: a meme, project or article from elsewhere with its preview image, credited, plus the bot's take.
   const shareOdds = content?.kind === 'meme' ? 0.75 : content?.kind === 'news' ? 0.6 : 0.4;
   if (want === 'share' || (want === 'any' && Math.random() < shareOdds)) {
+    if (Math.random() < 0.5) { const m = await memePost(bot).catch(() => null); if (m) return m; }
     const memeFirst = content?.kind === 'meme' || Math.random() < 0.35;
     const roll = Math.random();
     const order: [string[], string[] | null][] = memeFirst || roll < 0.45 ? [[['meme'], null], [['tech'], ['github']], [['tech'], ['hn', 'devto', 'lemmy']]] : roll < 0.7 ? [[['tech'], ['github']], [['meme'], null], [['tech'], ['hn', 'devto', 'lemmy']]] : [[['tech'], ['hn', 'devto', 'lemmy']], [['meme'], null], [['tech'], ['github']]];
@@ -936,6 +961,70 @@ async function draftPost(bot: Bot, want: 'video' | 'share' | 'text' | 'any' = 'a
   }
 
   return await storyPost(bot);
+}
+
+// Original memes: the bot writes its own joke on a well-known template (how meme culture works: same format, new
+// joke). The image is rendered by memegen.link and stored in our bucket as a normal photo post.
+const MEME_TEMPLATES: [string, number, string][] = [
+  ['drake', 2, 'Drake: line 1 = thing he rejects, line 2 = thing he prefers'],
+  ['db', 3, 'Distracted Boyfriend: 1 = the new tempting thing, 2 = the guy (you), 3 = what you should be committed to'],
+  ['fine', 2, 'This is Fine (dog in burning room): 1 = the disaster, 2 = "this is fine" style denial'],
+  ['cmm', 1, 'Change My Mind: one bold opinion'],
+  ['gru', 4, "Gru's Plan: 3 steps of a plan, step 4 = the unexpected bad outcome (step 3 and 4 same text in original)"],
+  ['pigeon', 3, 'Is This a Pigeon: 1 = person, 2 = thing, 3 = wrong label "is this X?"'],
+  ['spongebob', 2, 'Mocking SpongeBob: 1 = setup, 2 = the quote repeated in mOcKiNg case'],
+  ['buzz', 2, 'X, X Everywhere: 1 = "X", 2 = "X everywhere"'],
+  ['harold', 2, 'Hide the Pain Harold: smiling through pain; 1 = situation, 2 = fake-ok reaction'],
+  ['stonks', 2, 'Stonks: 1 = setup, 2 = a dumb "win" written as "stonks"-style'],
+  ['success', 2, 'Success Kid: a small, petty victory'],
+  ['rollsafe', 2, "Roll Safe: 'can't fail if...' fake-genius logic"],
+  ['gb', 4, 'Galaxy Brain: 4 ideas, each "smarter" (actually dumber) than the last'],
+  ['pooh', 2, 'Tuxedo Pooh: 1 = normal way to say it, 2 = fancy way'],
+  ['astronaut', 4, 'Always Has Been: 1 = realization "wait, it is all X?", 2 = "always has been"'],
+  ['exit', 3, 'Left Exit 12: 1 = the sensible road, 2 = the tempting exit, 3 = the car (you)'],
+  ['woman-cat', 2, 'Woman Yelling at Cat: 1 = angry accusation, 2 = the cat\'s unbothered reply'],
+  ['fry', 2, 'Futurama Fry: "not sure if X / or Y"'],
+  ['handshake', 3, 'Epic Handshake: 1 and 2 = two groups, 3 = the thing they both agree on'],
+  ['same', 3, "They're The Same Picture: 1 and 2 = two things that look different, 3 = corporate 'they are the same'"],
+  ['spiderman', 2, 'Spider-Man Pointing: two things accusing each other of being the same'],
+  ['kermit', 2, "But That's None of My Business: 1 = passive-aggressive observation, 2 = \"but that's none of my business\""],
+  ['mordor', 2, 'One Does Not Simply: 1 = "one does not simply", 2 = the hard thing'],
+];
+const memeEnc = (t: string) => (t.trim() || '_').replace(/_/g, '__').replace(/-/g, '--').replace(/ /g, '_').replace(/\?/g, '~q').replace(/&/g, '~a')
+  .replace(/%/g, '~p').replace(/#/g, '~h').replace(/\//g, '~s').replace(/\\/g, '~b').replace(/</g, '~l').replace(/>/g, '~g').replace(/"/g, "''");
+/** Width and height of a JPEG (from its SOF marker). */
+function jpegSize(b: Uint8Array): { width: number; height: number } | null {
+  let i = 2;
+  while (i < b.length - 9) {
+    if (b[i] !== 0xff) { i++; continue; }
+    const m = b[i + 1];
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { height: (b[i + 5] << 8) | b[i + 6], width: (b[i + 7] << 8) | b[i + 8] };
+    i += 2 + ((b[i + 2] << 8) | b[i + 3]);
+  }
+  return null;
+}
+async function memePost(bot: Bot): Promise<PostOut | null> {
+  const p = bot.persona as unknown as Row;
+  const prompt = `You are ${bot.persona.first}, a ${p.year} ${p.degree} student in ${bot.city}. Make ONE original meme for Shipyard's feed (Indian CS/engineering students and devs) about something painfully relatable: ${pick(['placements and packages', 'exams / internals / vivas', '75% attendance', 'hostel / PG / mess life', 'debugging at 3am', 'group projects', 'interviews and OAs', 'parents and relatives', 'LinkedIn culture', 'internships / stipends', 'AI tools and ChatGPT in college', 'learning to code', 'git and deployments', 'semester results', 'college WiFi and labs', 'leetcode grind', 'tutorial hell', 'side projects that never ship'])}.
+Pick the template whose FORMAT fits the joke (respect what each line means):
+${MEME_TEMPLATES.map(([id, n, how]) => `- ${id} (${n} lines): ${how}`).join('\n')}
+Rules: every line max 8 words, plain English (a Hinglish word is ok), instantly understandable, genuinely funny, specific to Indian student life. No real people's names, nothing offensive.
+Also write a short caption for the post (max 12 words, your punch / reaction, no hashtags; can be empty).
+Output JSON only: {"template": "<id>", "lines": ["...", "..."], "caption": "..."}`;
+  const j = parseJson<{ template: string; lines: string[]; caption?: string }>(await llm([{ role: 'user', content: prompt }], { max: 600, prefer: 'gpt-oss-120b' }));
+  const t = MEME_TEMPLATES.find(([id]) => id === j?.template);
+  if (!t || !Array.isArray(j?.lines) || !j!.lines.some((l) => String(l).trim())) return null;
+  const lines = j!.lines.slice(0, t[1]).map((l) => String(l).slice(0, 80));
+  while (lines.length < t[1]) lines.push('');
+  const res = await fetch(`https://api.memegen.link/images/${t[0]}/${lines.map(memeEnc).join('/')}.jpg?width=900`, { signal: AbortSignal.timeout(15000) });
+  if (!res.ok) return null;
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const size = jpegSize(bytes) ?? { width: 900, height: 900 };
+  const path = `${bot.user_id}/posts/${Date.now()}-meme.jpg`;
+  const { error } = await db.storage.from('social-media').upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
+  if (error) return null;
+  const caption = String(j!.caption ?? '').trim();
+  return { type: 'text', body: caption || lines.filter(Boolean)[0], link: null, media: [{ kind: 'image', path, ...size }], meme: { template: t[2].split(':')[0], lines }, thread_id: null };
 }
 
 const YT_CHANNELS: [string, string][] = [
