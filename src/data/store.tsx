@@ -20,7 +20,6 @@ import { inAppBrowser, openInRealBrowser } from './inAppBrowser';
 import type {
   AppState,
   Conversation,
-  Friendship,
   GamePlay,
   MediaInfo,
   Message,
@@ -334,14 +333,6 @@ function useStoreValue() {
                 true,
               ),
             };
-          }),
-        friendship: (f, removed) =>
-          update((s) => {
-            const same = (x: Friendship) =>
-              (x.requesterId === f.requesterId && x.addresseeId === f.addresseeId) ||
-              (x.requesterId === f.addresseeId && x.addresseeId === f.requesterId);
-            const rest = s.friendships.filter((x) => !same(x));
-            return { ...s, friendships: removed ? rest : [f, ...rest] };
           }),
         comment: (postId, c) =>
           update((s) => ({
@@ -1137,13 +1128,22 @@ function useStoreValue() {
           });
         }
       },
+      /** Follow is instant; tapping again unfollows. Following back is up to them. */
       follow(userId: string) {
         const on = !stateRef.current?.users[meId]?.following.includes(userId);
-        update((s) => ({
-          ...s,
-          users: { ...s.users, [meId]: { ...s.users[meId], following: toggle(s.users[meId].following, userId) } },
-        }));
-        if (isCloud()) cloud.run('follow', cloud.follow(meId, userId, on));
+        const set = (v: boolean) =>
+          update((s) => ({
+            ...s,
+            users: { ...s.users, [meId]: { ...s.users[meId], following: v ? [...new Set([...s.users[meId].following, userId])] : s.users[meId].following.filter((x) => x !== userId) } },
+          }));
+        set(on);
+        if (!isCloud()) return;
+        (on ? cloud.followUser(userId) : cloud.unfollowUser(userId)).then(({ error: e }) => {
+          if (e) {
+            set(!on);
+            showToast(e.message);
+          }
+        });
       },
       /** Accept the current Terms / Privacy / Guidelines (existing accounts, or when they change). */
       async acceptTerms() {
@@ -1255,35 +1255,6 @@ function useStoreValue() {
         return id;
       },
 
-      // ---- friends & requests ----
-      sendFriendRequest(userId: string) {
-        const f: Friendship = { requesterId: meId, addresseeId: userId, status: 'pending', createdAt: Date.now() };
-        update((s) => ({ ...s, friendships: [f, ...s.friendships.filter((x) => !pair(x, meId, userId))] }));
-        if (isCloud()) {
-          cloud.sendFriendRequest(userId).then(({ data, error: e }) => {
-            if (e) {
-              update((s) => ({ ...s, friendships: s.friendships.filter((x) => !pair(x, meId, userId)) }));
-              showToast(e.message);
-            } else if (data === 'accepted') {
-              update((s) => ({ ...s, friendships: s.friendships.map((x) => (pair(x, meId, userId) ? { ...x, status: 'accepted' } : x)) }));
-            }
-          });
-          return;
-        }
-      },
-      respondFriendRequest(fromId: string, accept: boolean) {
-        update((s) => ({
-          ...s,
-          friendships: accept
-            ? s.friendships.map((x) => (pair(x, meId, fromId) ? { ...x, status: 'accepted' } : x))
-            : s.friendships.filter((x) => !pair(x, meId, fromId)),
-        }));
-        if (isCloud()) cloud.run('respondFriend', cloud.respondFriendRequest(fromId, accept)).then((err) => err && showToast(err));
-      },
-      removeFriend(userId: string) {
-        update((s) => ({ ...s, friendships: s.friendships.filter((x) => !pair(x, meId, userId)) }));
-        if (isCloud()) cloud.run('removeFriend', cloud.removeFriend(userId));
-      },
       respondMessageRequest(conversationId: string, accept: boolean) {
         update((s) =>
           accept
@@ -1401,11 +1372,7 @@ function useStoreValue() {
           .filter((g) => period !== 'today' || g.key.endsWith(istDate()))
           .reduce((a, g) => a + g.points, 0);
         const pod = s.conversations.find((c) => c.kind === 'pod' && c.memberIds.includes(meId));
-        const friends = new Set(
-          s.friendships
-            .filter((f) => f.status === 'accepted' && (f.requesterId === meId || f.addresseeId === meId))
-            .map((f) => (f.requesterId === meId ? f.addresseeId : f.requesterId)),
-        );
+        const friends = new Set(mutualIds(s, meId));
         const rows = Object.values(s.users)
           .filter((u) => {
             if (u.id === meId) return true;
@@ -1687,8 +1654,10 @@ function useStoreValue() {
 }
 
 /** Same two people, either direction. */
-function pair(f: Friendship, a: string, b: string) {
-  return (f.requesterId === a && f.addresseeId === b) || (f.requesterId === b && f.addresseeId === a);
+/** People I follow who follow me back: Instagram's "friends". */
+export function mutualIds(s: Pick<AppState, 'users' | 'followers'>, me: string) {
+  const back = new Set(s.followers ?? []);
+  return (s.users[me]?.following ?? []).filter((id) => back.has(id));
 }
 
 function updateSquadIn(s: AppState, squadId: string, fn: (q: Squad) => Squad): AppState {

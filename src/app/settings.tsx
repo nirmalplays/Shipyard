@@ -77,7 +77,7 @@ type Row =
   | { kind: 'danger'; label: string; onPress: () => void }
   | { kind: 'custom'; label: string; node: React.ReactNode };
 
-const DM_LABEL: Record<NonNullable<User['whoCanDm']>, string> = { everyone: 'Everyone', friends_pod: 'Friends and Pod', friends: 'Friends only' };
+const DM_LABEL: Record<NonNullable<User['whoCanDm']>, string> = { everyone: 'Everyone', friends_pod: 'People I follow back and my Pod', friends: 'People I follow back' };
 const HAP_DESC: Record<HapticLevel, string> = {
   full: 'Every tap, toggle, vote and win vibrates, plus the screen buzz on big moments.',
   subtle: 'Only light taps and wins. No heavy thuds.',
@@ -143,7 +143,6 @@ export default function Settings() {
         'PRIVACY',
         [
           { kind: 'nav', label: 'Who can message me', value: DM_LABEL[me.whoCanDm ?? 'everyone'], onPress: () => setSheet('dm') },
-          { kind: 'nav', label: 'Who can send friend requests', value: me.whoCanFriend === 'nobody' ? 'Nobody' : 'Everyone', onPress: () => setSheet('friend') },
           { kind: 'toggle', label: "Show when I'm online", on: me.showOnline !== false, onPress: () => actions.updateMe({ showOnline: me.showOnline === false }) },
           {
             kind: 'toggle',
@@ -379,15 +378,6 @@ export default function Settings() {
           label: `${DM_LABEL[k]}${(me.whoCanDm ?? 'everyone') === k ? ' (current)' : ''}`,
           onPress: () => actions.updateMe({ whoCanDm: k }),
         }))}
-      />
-      <Sheet
-        visible={sheet === 'friend'}
-        onClose={() => setSheet(null)}
-        title="Who can send friend requests"
-        options={[
-          { label: 'Everyone', onPress: () => actions.updateMe({ whoCanFriend: 'everyone' }) },
-          { label: 'Nobody', onPress: () => actions.updateMe({ whoCanFriend: 'nobody' }) },
-        ]}
       />
       <Sheet visible={sheet === 'blocked'} onClose={() => setSheet(null)} title={`Blocked · ${blocked.length}`}>
         {blocked.length ? (

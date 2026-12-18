@@ -1,39 +1,45 @@
-// Mentors: the ranking (by students' ratings), 1:1 booking, your sessions, and rating classes / sessions you joined.
-// Ratings come after each live class (for whoever hosted: mentor or sub-mentor) and each 1:1 session (0097).
+// Mentors: find a mentor (ranked by students' ratings) and book a 1:1, your 1:1s (requests to answer, upcoming, past),
+// your own mentor hours, and rating classes / sessions you joined. Booking is Calendly-style (0116).
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { CalendarDays, ChevronLeft, MessageCircle, Star } from 'lucide-react-native';
+import { CalendarDays, ChevronLeft, ChevronRight, GraduationCap, Star } from 'lucide-react-native';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BookSheet, OpenSlotForm, RateSheet, slotTime, Stars } from '../components/MentorSheets';
+import { RateSheet, Stars } from '../components/MentorSheets';
 import { AccentTitle, Avatar, Button, Empty, Icon, MonoLabel, useWide } from '../components/ui';
-import { cancelSlot, mentorRanking, mySessions, PendingRating, pendingRatings, RankedMentor, Slot } from '../data/growth';
+import { Booking, countdown, fmtWhen, MentorStanding, myBookings, myMentorStanding, needsMyAnswer, STATUS_LABEL } from '../data/booking';
+import { mentorRanking, PendingRating, pendingRatings, RankedMentor } from '../data/growth';
 import { useStore } from '../data/store';
 import { haptic } from '../theme/haptics';
 import { c, mono, sig, type, weight } from '../theme/tokens';
 
-type Tab = 'ranking' | 'sessions';
+type Tab = 'ranking' | 'bookings';
 
 export default function Mentors() {
-  const { state, actions, mode, showToast } = useStore();
+  const { state, mode } = useStore();
   const params = useLocalSearchParams<{ tab?: string; rate?: string }>();
   const wide = useWide();
-  const [tab, setTab] = useState<Tab>(params.tab === 'sessions' ? 'sessions' : 'ranking');
+  const [tab, setTab] = useState<Tab>(params.tab === 'sessions' || params.tab === 'bookings' ? 'bookings' : 'ranking');
   const [ranking, setRanking] = useState<RankedMentor[] | null>(null);
-  const [sessions, setSessions] = useState<Slot[] | null>(null);
+  const [bookings, setBookings] = useState<Booking[] | null>(null);
+  const [standing, setStanding] = useState<MentorStanding | null>(null);
   const [pending, setPending] = useState<PendingRating[]>([]);
   const [rating, setRating] = useState<PendingRating | null>(null);
-  const [booking, setBooking] = useState<{ id: string; name: string } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [showForm, setShowForm] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const meId = state.meId ?? '';
 
   const load = useCallback(async () => {
-    const [r, s, p] = await Promise.all([mentorRanking().catch(() => []), mySessions().catch(() => []), pendingRatings().catch(() => [])]);
+    const [r, b, p, st] = await Promise.all([
+      mentorRanking().catch(() => []),
+      myBookings().catch(() => []),
+      pendingRatings().catch(() => []),
+      myMentorStanding().catch(() => null),
+    ]);
     setRanking(r);
-    setSessions(s);
+    setBookings(b);
     setPending(p);
+    setStanding(st);
     setNow(Date.now());
     // Opened from a "Rate your class" notification: jump straight into the first one.
     if (params.rate && p.length) setRating((cur) => cur ?? p[0]);
@@ -47,7 +53,11 @@ export default function Mentors() {
   const me = ranking?.find((m) => m.id === meId);
   const others = (ranking ?? []).filter((m) => m.id !== meId);
   const pad = wide ? 32 : 16;
-  const upcoming = (sessions ?? []).filter((s) => new Date(s.starts_at).getTime() + s.minutes * 60_000 > now);
+  const all = bookings ?? [];
+  const answer = all.filter(needsMyAnswer);
+  const upcoming = all.filter((b) => !needsMyAnswer(b) && (b.status === 'pending' || (b.status === 'confirmed' && b.starts_at && new Date(b.starts_at).getTime() + b.minutes * 60_000 > now)));
+  const past = all.filter((b) => !answer.includes(b) && !upcoming.includes(b));
+  const badge = answer.length + upcoming.filter((b) => b.status === 'confirmed').length;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top']}>
@@ -61,7 +71,7 @@ export default function Mentors() {
           </Pressable>
           <AccentTitle text="Learn from the" accent="best." />
           <Text style={[type.callout, { color: c.sub, marginTop: 6 }]}>
-            Mentors ranked by students&apos; ratings after every class and 1:1. Book a 1:1 with anyone who has open times.
+            Mentors ranked by students&apos; ratings. Pick a free time in their calendar and it&apos;s booked: a private video 1:1, no DMs needed.
           </Text>
         </View>
 
@@ -95,12 +105,12 @@ export default function Mentors() {
             ) : null}
 
             <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: pad, marginTop: 20 }} accessibilityRole="tablist">
-              {(['ranking', 'sessions'] as Tab[]).map((t) => {
+              {(['ranking', 'bookings'] as Tab[]).map((t) => {
                 const on = tab === t;
                 return (
                   <Pressable key={t} onPress={() => { haptic('tick'); setTab(t); }} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ height: 36, paddingHorizontal: 16, borderRadius: 18, justifyContent: 'center', backgroundColor: on ? c.tx : c.s2 }}>
                     <Text style={[type.callout, weight(500), { color: on ? c.bg : c.tx }]}>
-                      {t === 'ranking' ? 'Ranking' : `My 1:1s${upcoming.length ? ` · ${upcoming.length}` : ''}`}
+                      {t === 'ranking' ? 'Find a mentor' : `My 1:1s${badge ? ` · ${badge}` : ''}`}
                     </Text>
                   </Pressable>
                 );
@@ -111,7 +121,7 @@ export default function Mentors() {
 
             {ranking && tab === 'ranking' ? (
               <View style={{ paddingHorizontal: pad, marginTop: 14, gap: 8 }}>
-                {!others.length ? <Empty title="No mentors yet" body="Mentors appear here once they're certified. Take the Skill Check to become one." /> : null}
+                {!others.length ? <Empty title="No mentors yet" body="Mentors appear here once they're certified or approved." /> : null}
                 {others.map((m, i) => (
                   <Pressable
                     key={m.id}
@@ -145,86 +155,97 @@ export default function Mentors() {
                         </Text>
                       ) : null}
                     </View>
-                    {m.open_slots ? <Button title="Book 1:1" small onPress={() => setBooking({ id: m.id, name: m.name })} /> : null}
+                    {m.bookable ? (
+                      <View style={{ alignItems: 'flex-end', gap: 3 }}>
+                        <Button title="Book 1:1" small onPress={() => router.push(`/book/${m.id}`)} />
+                        <Text style={[type.caption, { color: m.next_free ? sig.openToWork : c.sub, fontSize: 10 }]} numberOfLines={1}>
+                          {m.next_free ? `Free ${fmtWhen(m.next_free).replace(' · ', ', ')}` : 'Suggest a time'}
+                        </Text>
+                      </View>
+                    ) : null}
                   </Pressable>
                 ))}
               </View>
             ) : null}
 
-            {ranking && tab === 'sessions' ? (
+            {ranking && tab === 'bookings' ? (
               <View style={{ paddingHorizontal: pad, marginTop: 14, gap: 10 }}>
-                {me ? (
-                  <View style={{ borderRadius: 20, padding: 16, gap: 10, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Icon as={CalendarDays} size={18} color={c.ac} />
-                      <Text style={[type.callout, weight(600), { color: c.tx, flex: 1 }]}>Offer 1:1 time</Text>
-                      {me.count ? (
-                        <Text style={[type.caption, { color: c.sub }]}>
-                          You: {Number(me.avg).toFixed(1)}★ ({me.count})
-                        </Text>
-                      ) : null}
-                    </View>
-                    {showForm ? (
-                      <OpenSlotForm topics={me.certs} onAdded={() => { setShowForm(false); load(); }} />
-                    ) : (
-                      <Button title="Open a slot" variant="secondary" small onPress={() => setShowForm(true)} style={{ alignSelf: 'flex-start' }} />
-                    )}
-                  </View>
-                ) : (
-                  <Text style={[type.footnote, { color: c.sub }]}>Want to offer 1:1s? Get a certified Skill Check score of 70%+ in a topic.</Text>
-                )}
-                <MonoLabel style={{ marginTop: 6 }}>Upcoming</MonoLabel>
-                {!upcoming.length ? <Text style={[type.callout, { color: c.sub }]}>Nothing booked yet. Pick a mentor from the Ranking.</Text> : null}
-                {upcoming.map((s) => {
-                  const other = s.mine ? s.booked_by : s.mentor_id;
-                  const otherName = s.mine ? s.booker_name : s.mentor_name;
-                  return (
-                    <View key={s.id} style={{ padding: 12, borderRadius: 16, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd, gap: 6 }}>
-                      <Text style={[type.callout, weight(600), { color: c.tx }]}>
-                        {slotTime(s.starts_at)} · {s.minutes} min
-                      </Text>
-                      <Text style={[type.caption, { color: c.sub }]}>
-                        {s.mine ? (s.status === 'booked' ? `You teach ${otherName ?? 'someone'}` : 'Open: waiting for a booking') : `With ${otherName}`}
-                        {s.topic_name ? ` · ${s.topic_name}` : ''}
-                        {s.booking_note ? ` · "${s.booking_note}"` : ''}
-                      </Text>
-                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 2 }}>
-                        {other && s.status === 'booked' ? (
-                          <Button
-                            title="Message"
-                            small
-                            icon={MessageCircle}
-                            onPress={async () => {
-                              const cid = await actions.openDM(other);
-                              router.push(`/chat/${cid}`);
-                            }}
-                          />
-                        ) : null}
-                        <Button
-                          title={s.mine ? 'Cancel slot' : 'Cancel booking'}
-                          small
-                          variant="secondary"
-                          onPress={async () => {
-                            try {
-                              await cancelSlot(s.id);
-                              showToast(s.mine ? 'Slot cancelled.' : 'Booking cancelled. They were told.');
-                              load();
-                            } catch (e) {
-                              showToast(e instanceof Error ? e.message : String(e));
-                            }
-                          }}
-                        />
-                      </View>
-                    </View>
-                  );
-                })}
+                {answer.length ? (
+                  <>
+                    <MonoLabel>Needs your answer</MonoLabel>
+                    {answer.map((b) => <BookingRow key={b.id} b={b} now={now} highlight />)}
+                  </>
+                ) : null}
+                <MonoLabel style={{ marginTop: answer.length ? 6 : 0 }}>Upcoming</MonoLabel>
+                {!upcoming.length ? <Text style={[type.callout, { color: c.sub }]}>Nothing booked. Find a mentor and pick a free time.</Text> : null}
+                {upcoming.map((b) => <BookingRow key={b.id} b={b} now={now} />)}
+                {past.length ? (
+                  <>
+                    <MonoLabel style={{ marginTop: 6 }}>Past</MonoLabel>
+                    {past.slice(0, 20).map((b) => <BookingRow key={b.id} b={b} now={now} />)}
+                  </>
+                ) : null}
               </View>
+            ) : null}
+
+            {/* Me as a mentor */}
+            {standing ? (
+              <Pressable
+                onPress={() => router.push(standing.can_teach ? '/mentor-settings' : '/mentor-apply')}
+                accessibilityRole="link"
+                style={({ pressed }) => ({ marginHorizontal: pad, marginTop: 22, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 20, backgroundColor: pressed ? c.s2 : c.s1, borderWidth: 0.5, borderColor: c.bd })}
+              >
+                <Icon as={standing.can_teach ? CalendarDays : GraduationCap} size={22} color={c.ac} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={[type.callout, weight(600), { color: c.tx }]}>
+                    {standing.can_teach ? (standing.hours.length ? 'Your mentor hours' : 'Set your mentor hours') : standing.application && ['pending', 'more_info'].includes(standing.application.status) ? 'Mentor application' : 'Become a mentor'}
+                  </Text>
+                  <Text style={[type.caption, { color: c.sub }]} numberOfLines={2}>
+                    {standing.can_teach
+                      ? standing.settings?.paused
+                        ? 'Bookings paused. Tap to turn them back on.'
+                        : standing.hours.length
+                          ? `${standing.hours.length} time block${standing.hours.length === 1 ? '' : 's'} a week · ${standing.completed} session${standing.completed === 1 ? '' : 's'} done${me?.count ? ` · ${Number(me.avg).toFixed(1)}★` : ''}`
+                          : 'Students can only book you once you add weekly hours.'
+                      : standing.application?.status === 'more_info'
+                        ? 'The team asked for more details.'
+                        : standing.application?.status === 'pending'
+                          ? 'Under review. You will get a notification.'
+                          : 'Teach 1:1s in topics you know. Score 70%+ on a Skill Check or apply.'}
+                  </Text>
+                </View>
+                <Icon as={ChevronRight} size={18} color={c.sub} />
+              </Pressable>
             ) : null}
           </>
         )}
       </ScrollView>
       <RateSheet item={rating} onClose={() => setRating(null)} onDone={() => { setRating(null); load(); }} />
-      <BookSheet mentor={booking} onClose={() => { setBooking(null); load(); }} />
     </SafeAreaView>
+  );
+}
+
+function BookingRow({ b, now, highlight }: { b: Booking; now: number; highlight?: boolean }) {
+  const live = b.status === 'confirmed' && b.starts_at && new Date(b.starts_at).getTime() + b.minutes * 60_000 > now;
+  return (
+    <Pressable
+      onPress={() => router.push(`/booking/${b.id}`)}
+      accessibilityRole="link"
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: pressed ? c.s2 : c.s1, borderWidth: highlight ? 1 : 0.5, borderColor: highlight ? sig.gold : c.bd })}
+    >
+      <Avatar userId={b.other_id} name={b.other_name} size={40} />
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text style={[type.callout, weight(600), { color: c.tx }]} numberOfLines={1}>
+          {b.role === 'mentor' ? `Mentoring ${b.other_name}` : `With ${b.other_name}`}
+        </Text>
+        <Text style={[type.caption, { color: c.sub }]} numberOfLines={1}>
+          {b.starts_at ? fmtWhen(b.starts_at) : 'Time not set'} · {b.minutes} min{b.topic_name ? ` · ${b.topic_name}` : ''}
+        </Text>
+        <Text style={[type.caption, weight(600), { color: highlight ? sig.gold : live ? sig.openToWork : c.sub }]} numberOfLines={1}>
+          {highlight ? 'Pick a time' : live && b.starts_at ? `Confirmed · ${countdown(b.starts_at, now)}` : b.status === 'pending' ? (b.proposed_by_me ? 'Waiting for an answer' : 'Pick a time') : STATUS_LABEL[b.status]}
+        </Text>
+      </View>
+      <Icon as={ChevronRight} size={18} color={c.sub} />
+    </Pressable>
   );
 }

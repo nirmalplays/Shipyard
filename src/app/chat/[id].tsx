@@ -275,7 +275,8 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
   };
 
   const menu = [
-    { label: isPool ? 'About The Pool' : 'Info and members', onPress: () => setSheet('info') },
+    ...(conv.kind !== 'dm' ? [{ label: isPool ? 'See everyone in The Pool' : `Members (${conv.memberIds.length})`, onPress: () => router.push(`/members/${conv.id}`) }] : []),
+    { label: isPool ? 'About The Pool' : 'Chat info', onPress: () => setSheet('info') },
     ...(conv.kind !== 'dm' && conv.kind !== 'squad' && conv.kind !== 'pool'
       ? [{ label: 'Turn this chat into a squad', onPress: () => router.push({ pathname: '/squad/new', params: { from: conv.id } }) }]
       : []),
@@ -307,7 +308,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
       ) : (
         <View style={{ width: 16 }} />
       )}
-      <Pressable onPress={() => setSheet('info')} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }} accessibilityRole="button" accessibilityLabel={`${title} info`}>
+      <Pressable onPress={() => (conv.kind === 'dm' ? setSheet('info') : router.push(`/members/${conv.id}`))} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }} accessibilityRole="button" accessibilityLabel={conv.kind === 'dm' ? `${title} info` : `${title} members`}>
         {isPool ? (
           <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#3B82F6' }} />
         ) : other ? (
@@ -765,34 +766,26 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
               </Text>
             </View>
           ) : null}
-          {!isPool ? (
-            <>
-              <MonoLabel>{conv.memberIds.length} members</MonoLabel>
-              {conv.memberIds.map((uid) => {
-                const u = state.users[uid];
-                if (!u) return null;
-                return (
-                  <Pressable
-                    key={uid}
-                    onPress={() => {
-                      setSheet(null);
-                      router.push(`/profile/${uid}`);
-                    }}
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 }}
-                  >
-                    <Avatar name={u.name} userId={u.id} size={34} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={[type.body, { color: c.tx }]}>
-                        {u.username}
-                        {uid === meId ? ' (you)' : ''}
-                      </Text>
-                      <Text style={[type.caption, { color: c.sub }]}>{u.role}</Text>
-                    </View>
-                    {conv.captainIds.includes(uid) ? <MonoLabel>Captain</MonoLabel> : null}
-                  </Pressable>
-                );
-              })}
-            </>
+          {conv.kind !== 'dm' ? (
+            <Pressable
+              onPress={() => {
+                setSheet(null);
+                router.push(`/members/${conv.id}`);
+              }}
+              accessibilityRole="link"
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}
+            >
+              <View style={{ flexDirection: 'row' }}>
+                {(isPool ? Object.keys(state.users) : conv.memberIds).slice(0, 5).map((uid, i) => (
+                  <View key={uid} style={{ marginLeft: i ? -10 : 0, borderRadius: 18, borderWidth: 2, borderColor: c.bg }}>
+                    <Avatar name={state.users[uid]?.name ?? '?'} userId={uid} size={30} />
+                  </View>
+                ))}
+              </View>
+              <Text style={[type.callout, weight(600), { color: c.ac, flex: 1 }]}>
+                {isPool ? 'See everyone' : `See all ${conv.memberIds.length} members`}
+              </Text>
+            </Pressable>
           ) : null}
         </View>
       </Sheet>

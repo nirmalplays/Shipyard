@@ -22,9 +22,8 @@ export function useBadges() {
       state.messages.some((m) => m.conversationId === cv.id && m.createdAt > cv.lastReadAt && m.senderId !== meId && m.senderId !== 'bot' && !m.parentId),
   ).length;
   const messageRequests = mine.filter((cv) => cv.kind === 'dm' && cv.accepted === false).length;
-  const friendRequests = state.friendships.filter((f) => f.addresseeId === meId && f.status === 'pending').length;
   const notifications = state.notifications.filter((n) => !n.read).length;
-  return { inbox: unread + messageRequests + friendRequests, unread, requests: messageRequests + friendRequests, notifications };
+  return { inbox: unread + messageRequests, unread, requests: messageRequests, notifications };
 }
 
 export function Badge({ n, style }: { n: number; style?: object }) {

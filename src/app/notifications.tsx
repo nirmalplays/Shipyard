@@ -36,7 +36,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SoftEmpty } from '../components/ExploreCards';
 import { PostMediaView } from '../components/PostMedia';
-import { AccentTitle, Avatar, Header, Icon, MonoLabel, PressableScale, timeAgo, useWide } from '../components/ui';
+import { AccentTitle, Header, Icon, MonoLabel, timeAgo, useWide } from '../components/ui';
 import { markNotificationRead } from '../data/explore';
 import { useStore } from '../data/store';
 import { usePushPermission } from '../lib/push';
@@ -136,7 +136,6 @@ export default function Notifications() {
     }
     return out;
   }, [items, now]);
-  const requests = state.friendships.filter((f) => f.addresseeId === me && f.status === 'pending' && state.users[f.requesterId]);
 
   const openN = (n: Notification) => {
     haptic('tick');
@@ -184,52 +183,6 @@ export default function Notifications() {
             </View>
             <Text style={[type.footnote, weight(600), { color: c.ac }]}>Turn on</Text>
           </Pressable>
-        ) : null}
-
-        {requests.length ? (
-          <View style={{ marginTop: 20, borderRadius: 22, backgroundColor: sig.violet, padding: 16, gap: 12 }}>
-            <MonoLabel color={sig.onVioletSub}>
-              {requests.length} friend {requests.length === 1 ? 'request' : 'requests'}
-            </MonoLabel>
-            {requests.map((f) => {
-              const u = state.users[f.requesterId];
-              return (
-                <View key={f.requesterId} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <Avatar name={u.name} userId={u.id} size={38} onPress={() => router.push(`/profile/${u.id}`)} />
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={[type.bodyMedium, { color: '#FFFFFF' }]} numberOfLines={1}>
-                      {u.name}
-                    </Text>
-                    <Text style={[type.caption, { color: sig.onVioletSub }]} numberOfLines={1}>
-                      @{u.username} · {timeAgo(f.createdAt)}
-                    </Text>
-                  </View>
-                  <PressableScale
-                    onPress={() => {
-                      haptic('success');
-                      actions.respondFriendRequest(u.id, true);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Accept ${u.name}`}
-                    style={{ height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: '#FFFFFF', justifyContent: 'center' }}
-                  >
-                    <Text style={[type.buttonSmall, { color: sig.violet }]}>Accept</Text>
-                  </PressableScale>
-                  <PressableScale
-                    onPress={() => {
-                      haptic('tick');
-                      actions.respondFriendRequest(u.id, false);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Decline ${u.name}`}
-                    style={{ height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.18)', justifyContent: 'center' }}
-                  >
-                    <Text style={[type.buttonSmall, { color: '#FFFFFF' }]}>Decline</Text>
-                  </PressableScale>
-                </View>
-              );
-            })}
-          </View>
         ) : null}
 
         {items.length === 0 ? (

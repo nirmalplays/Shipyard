@@ -6,7 +6,8 @@ import { Linking, Pressable, Text, View } from 'react-native';
 import { handleFrom, verifiedSkills, loadGitHub, loadLeetCode, mentorRanking, ratingSummary, type GitHubCard, type LeetCodeCard, type RatingSummary } from '../data/growth';
 import { useStore } from '../data/store';
 import { c, mono, sig, type, weight } from '../theme/tokens';
-import { BookSheet, Stars } from './MentorSheets';
+import { fmtWhen } from '../data/booking';
+import { Stars } from './MentorSheets';
 import { Button, Icon, MonoLabel } from './ui';
 
 const box = { marginTop: 10, marginHorizontal: 16, borderRadius: 16, borderWidth: 0.5, borderColor: c.bd, padding: 14, gap: 10 } as const;
@@ -68,8 +69,7 @@ export function VerifiedSkills({ userId, isMe }: { userId: string; isMe: boolean
 /** Students' ratings for a mentor / sub-mentor, with "Book 1:1" when they have open times. Hidden for non-mentors. */
 export function MentorCard({ userId, name, isMe }: { userId: string; name: string; isMe: boolean }) {
   const [sum, setSum] = useState<RatingSummary | null>(null);
-  const [rank, setRank] = useState<{ place: number; role: string | null; open: number } | null>(null);
-  const [booking, setBooking] = useState(false);
+  const [rank, setRank] = useState<{ place: number; role: string | null; bookable: boolean; next: string | null } | null>(null);
   useEffect(() => {
     let live = true;
     Promise.all([ratingSummary(userId), mentorRanking()])
@@ -77,7 +77,7 @@ export function MentorCard({ userId, name, isMe }: { userId: string; name: strin
         if (!live) return;
         setSum(s);
         const i = r.findIndex((m) => m.id === userId);
-        setRank(i >= 0 ? { place: i + 1, role: r[i].role, open: r[i].open_slots } : null);
+        setRank(i >= 0 ? { place: i + 1, role: r[i].role, bookable: !!r[i].bookable, next: r[i].next_free ?? null } : null);
       })
       .catch(() => {});
     return () => {
@@ -118,9 +118,13 @@ export function MentorCard({ userId, name, isMe }: { userId: string; name: strin
           </Text>
         ) : null,
       )}
-      {!isMe && rank?.open ? <Button title={`Book a 1:1 with ${name.split(' ')[0]}`} small onPress={() => setBooking(true)} style={{ alignSelf: 'flex-start' }} /> : null}
-      {isMe ? <Button title="Offer 1:1 times" small variant="secondary" onPress={() => router.push({ pathname: '/mentors', params: { tab: 'sessions' } })} style={{ alignSelf: 'flex-start' }} /> : null}
-      <BookSheet mentor={booking ? { id: userId, name } : null} onClose={() => setBooking(false)} />
+      {!isMe && rank?.bookable ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Button title={`Book a 1:1 with ${name.split(' ')[0]}`} small onPress={() => router.push(`/book/${userId}`)} />
+          {rank.next ? <Text style={[type.caption, { color: sig.openToWork }]}>Next free {fmtWhen(rank.next)}</Text> : null}
+        </View>
+      ) : null}
+      {isMe ? <Button title="Your 1:1 hours" small variant="secondary" onPress={() => router.push('/mentor-settings')} style={{ alignSelf: 'flex-start' }} /> : null}
     </View>
   );
 }

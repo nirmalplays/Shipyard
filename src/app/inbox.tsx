@@ -97,19 +97,19 @@ export default function Inbox() {
   const rows = all.filter((r) => tabOf(r.cv) === tab).filter((r) => !q || r.title.toLowerCase().includes(q.toLowerCase()));
 
   // Active now: people you talk to or share a Pod with, most recently seen first.
+  const { users, blocked } = state;
   const active = useMemo(() => {
     const ids = new Set<string>();
     for (const cv of mine) for (const id of cv.memberIds) if (id !== me.id && id !== 'bot') ids.add(id);
     return [...ids]
-      .map((id) => state.users[id])
-      .filter((u): u is NonNullable<typeof u> => !!u && !state.blocked.includes(u.id))
+      .map((id) => users[id])
+      .filter((u): u is NonNullable<typeof u> => !!u && !blocked.includes(u.id))
       .sort((a, b) => (b.lastSeenAt ?? 0) - (a.lastSeenAt ?? 0))
       .slice(0, 14);
-  }, [mine, me.id, state.users, state.blocked]);
+  }, [mine, me.id, users, blocked]);
 
-  const friendRequests = state.friendships.filter((f) => f.addresseeId === me.id && f.status === 'pending');
   const messageRequests = mine.filter((cv) => cv.kind === 'dm' && cv.accepted === false);
-  const requestCount = friendRequests.length + messageRequests.length;
+  const requestCount = messageRequests.length;
 
   const preview = (cv: Conversation) => {
     const m = last(cv.id);
@@ -159,24 +159,7 @@ export default function Inbox() {
 
         {requestsOpen ? (
           <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }}>
-            <Text style={[type.footnote, { color: c.sub, marginBottom: 8 }]}>{"Friend requests and messages from people you don't share a Pod with. They can't see that you've read them until you accept."}</Text>
-            {friendRequests.map((f) => {
-              const u = state.users[f.requesterId];
-              if (!u) return null;
-              return (
-                <View key={f.requesterId} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9 }}>
-                  <Avatar name={u.name} userId={u.id} size={54} onPress={() => router.push(`/profile/${u.id}`)} />
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={[type.bodyMedium, { color: c.tx }]}>{u.username}</Text>
-                    <Text style={[type.footnote, { color: c.sub }]} numberOfLines={1}>
-                      wants to be friends · {timeAgo(f.createdAt)}
-                    </Text>
-                  </View>
-                  <Button title="Accept" small onPress={() => { haptic('success'); actions.respondFriendRequest(u.id, true); }} />
-                  <Button title="Decline" small variant="secondary" onPress={() => actions.respondFriendRequest(u.id, false)} />
-                </View>
-              );
-            })}
+            <Text style={[type.footnote, { color: c.sub, marginBottom: 8 }]}>{"Messages from people you don't follow each other with or share a Pod with. They can't see that you've read them until you accept."}</Text>
             {messageRequests.map((cv) => {
               const u = state.users[cv.memberIds.find((x) => x !== me.id) ?? ''];
               return (

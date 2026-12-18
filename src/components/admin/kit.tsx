@@ -13,6 +13,7 @@ export type Tab =
   | 'overview'
   | 'members'
   | 'roles'
+  | 'mentors'
   | 'reports'
   | 'appeals'
   | 'posts'

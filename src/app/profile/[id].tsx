@@ -15,6 +15,7 @@ import { CodingCards, MentorCard, VerifiedSkills } from '../../components/Profil
 import { RightRail } from '../../components/RightRail';
 import { ReportSheet } from '../../components/ReportSheet';
 import { Sheet } from '../../components/Sheet';
+import { FOLLOW_LABEL, followState } from '../../components/ExploreCards';
 import { Button, Empty, Icon, MonoLabel, Tile, useWide } from '../../components/ui';
 import { WinComposer } from '../../components/WinComposer';
 import { builderId } from '../../data/rep';
@@ -102,8 +103,6 @@ export default function Profile() {
     );
   }
   const isMe = u.id === meId;
-  const me = state.users[meId];
-  const following = me.following.includes(u.id);
   const blocked = state.blocked.includes(u.id);
   const projects = state.projects.filter((p) => p.contributors.some((x) => x.userId === u.id));
   const posts = state.posts.filter((p) => p.authorId === u.id);
@@ -114,8 +113,7 @@ export default function Profile() {
   const streak = rp?.loginStreak ?? u.loginStreak ?? u.streak;
   const best = rp?.bestLoginStreak ?? streak;
   const milestone = nextStreakMilestone(streak);
-  const friendship = state.friendships.find((f) => (f.requesterId === meId && f.addresseeId === u.id) || (f.requesterId === u.id && f.addresseeId === meId));
-  const isFriend = friendship?.status === 'accepted';
+  const fstate = followState(state, meId, u.id);
   const total = heat.reduce((a, b) => a + b, 0);
   const activeDays = heat.filter(Boolean).length;
   const earned = (badges ?? []).filter((b) => b.earnedAt != null).sort((a, b) => (b.earnedAt ?? 0) - (a.earnedAt ?? 0));
@@ -141,14 +139,17 @@ export default function Profile() {
     } catch {}
   };
 
-  const friendButton = isFriend ? (
-    <Button title="Friends" variant="secondary" style={{ flex: 1 }} small onPress={() => setSheet('menu')} />
-  ) : friendship?.status === 'pending' && friendship.requesterId === meId ? (
-    <Button title="Requested" variant="secondary" style={{ flex: 1 }} small onPress={() => actions.removeFriend(u.id)} />
-  ) : friendship?.status === 'pending' ? (
-    <Button title="Accept request" style={{ flex: 1 }} small onPress={() => { haptic('success'); actions.respondFriendRequest(u.id, true); }} />
-  ) : (
-    <Button title="Add friend" style={{ flex: 1 }} small disabled={u.whoCanFriend === 'nobody'} onPress={() => { haptic('success'); actions.sendFriendRequest(u.id); }} />
+  const followButton = (
+    <Button
+      title={FOLLOW_LABEL[fstate]}
+      variant={fstate === 'following' ? 'secondary' : 'primary'}
+      style={{ flex: 1 }}
+      small
+      onPress={() => {
+        haptic(fstate === 'following' ? 'tick' : 'success');
+        actions.follow(u.id);
+      }}
+    />
   );
 
   const nameText = (
@@ -365,7 +366,7 @@ export default function Profile() {
               </>
             ) : (
               <>
-                {friendButton}
+                {followButton}
                 <Button title="Message" variant="secondary" small style={{ flex: 1 }} onPress={message} disabled={blocked} />
               </>
             )}
@@ -490,8 +491,7 @@ export default function Profile() {
         visible={sheet === 'menu'}
         onClose={() => setSheet(null)}
         options={[
-          { label: following ? `Unfollow ${u.username}` : `Follow ${u.username}`, onPress: () => actions.follow(u.id) },
-          ...(isFriend ? [{ label: 'Remove friend', destructive: true, onPress: () => actions.removeFriend(u.id) }] : []),
+          ...(fstate === 'following' ? [{ label: `Unfollow ${u.username}`, onPress: () => actions.follow(u.id) }] : []),
           { label: 'Report profile', destructive: true, onPress: () => setSheet('report') },
           { label: blocked ? `Unblock ${u.username}` : `Block ${u.username}`, destructive: !blocked, onPress: () => actions.toggleBlock(u.id) },
         ]}

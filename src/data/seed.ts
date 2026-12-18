@@ -98,7 +98,7 @@ export function createSeedState(): AppState {
     waitlists: [],
     celebrate: 0,
     threads: [],
-    friendships: [],
+    followers: [],
     gamePlays: [],
   };
 }

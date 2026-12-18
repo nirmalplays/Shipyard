@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { isLive, whenLabel, type ClassItem } from '../data/learning';
-import { useStore } from '../data/store';
+import { mutualIds, useStore } from '../data/store';
 import { supabase } from '../lib/supabase';
 import { c, sig, type, weight } from '../theme/tokens';
 import { Avatar, MonoLabel, Tag, Tile, useDesktop } from './ui';
@@ -17,7 +17,7 @@ const IST_MS = 5.5 * 3600_000;
 const istDate = (ms: number) => new Date(ms + IST_MS).toISOString().slice(0, 10);
 
 /** Ids of people online right now (server-side presence; people who hide their online status are never returned). */
-function useOnlineIds(enabled: boolean) {
+export function useOnlineIds(enabled: boolean) {
   const [ids, setIds] = useState<string[]>([]);
   useEffect(() => {
     if (!enabled) return;
@@ -41,9 +41,7 @@ export function useOnlineFriends() {
   const { state, mode } = useStore();
   const me = state.meId!;
   const onlineIds = useOnlineIds(mode === 'cloud');
-  const friendIds = state.friendships
-    .filter((f) => f.status === 'accepted' && (f.requesterId === me || f.addresseeId === me))
-    .map((f) => (f.requesterId === me ? f.addresseeId : f.requesterId));
+  const friendIds = mutualIds(state, me);
   const pod = state.conversations.find((cv) => cv.kind === 'pod' && cv.memberIds.includes(me));
   const ids = [...new Set([...friendIds, ...(pod?.memberIds ?? [])])].filter((id) => id !== me && state.users[id]);
   return ids

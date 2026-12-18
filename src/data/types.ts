@@ -40,7 +40,6 @@ export interface User {
   lastSeenAt?: number;
   showOnline?: boolean;
   whoCanDm?: 'everyone' | 'friends_pod' | 'friends';
-  whoCanFriend?: 'everyone' | 'nobody';
   searchable?: boolean;
   showCollege?: boolean;
   /** Others see my Skill Check % next to my Verified badges (0100). Off by default. */
@@ -194,12 +193,6 @@ export interface Thread {
   createdAt: number;
 }
 
-export interface Friendship {
-  requesterId: string;
-  addresseeId: string;
-  status: 'pending' | 'accepted' | 'declined';
-  createdAt: number;
-}
 
 /** A daily game play (demo mode keeps these locally; cloud mode stores them server-side). */
 export interface GamePlay {
@@ -324,7 +317,8 @@ export interface AppState {
   waitlists: string[]; // 'live' | 'hubs'
   celebrate: number; // bump to trigger confetti
   threads: Thread[];
-  friendships: Friendship[];
+  /** Ids of people who follow me (for Follow back and mutual-follow checks). */
+  followers: string[];
   gamePlays: GamePlay[];
   /** "Not interested" / "Show less like this" choices for the For you feed. */
   feedFeedback?: { kind: 'hide_post' | 'less_thread' | 'less_author'; target: string }[];

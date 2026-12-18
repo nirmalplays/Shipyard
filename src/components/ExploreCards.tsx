@@ -3,7 +3,7 @@
 // The `*Row` / `*Strip` sections load their own data when `items` isn't passed, so they can be dropped anywhere.
 import { router } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
-import { ArrowUpRight, Check, Flame, Hammer, MessageCircle, PartyPopper, Radio, TrendingUp, UserCheck, UserPlus, Users } from 'lucide-react-native';
+import { ArrowUpRight, Check, Flame, Hammer, MessageCircle, PartyPopper, Radio, TrendingUp, UserPlus, Users } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import {
@@ -28,7 +28,7 @@ import {
 } from '../data/explore';
 import { isLive, joinCall, rsvpClass, whenLabel } from '../data/learning';
 import { useMe, useStore } from '../data/store';
-import type { Win } from '../data/types';
+import type { AppState, Win } from '../data/types';
 import { haptic } from '../theme/haptics';
 import { c, sig, type, weight } from '../theme/tokens';
 import { fmtCount, RankDot } from './PostCard';
@@ -139,14 +139,24 @@ function LiveDot() {
 
 const card = { backgroundColor: c.s1, borderRadius: 20, borderWidth: 0.5, borderColor: c.bd, padding: 14 } as const;
 
-// ---------------------------------------------------------------- follow / friend buttons
+// ---------------------------------------------------------------- follow button
+export type FollowState = 'following' | 'followBack' | 'follow';
+
+/** Following, Follow back (they follow you), or Follow. */
+export function followState(state: AppState, me: string, userId: string): FollowState {
+  if (state.users[me]?.following.includes(userId)) return 'following';
+  if ((state.followers ?? []).includes(userId)) return 'followBack';
+  return 'follow';
+}
+export const FOLLOW_LABEL: Record<FollowState, string> = { following: 'Following', followBack: 'Follow back', follow: 'Follow' };
+
 export function FollowButton({ userId, compact }: { userId: string; compact?: boolean }) {
-  const me = useMe();
-  const { actions } = useStore();
-  const on = me.following.includes(userId);
+  const { state, actions } = useStore();
+  const st = followState(state, state.meId!, userId);
+  const on = st === 'following';
   return (
     <SmallPill
-      label={on ? 'Following' : 'Follow'}
+      label={FOLLOW_LABEL[st]}
       tone={on ? 'quiet' : 'primary'}
       icon={compact ? undefined : on ? Check : UserPlus}
       onPress={() => {
@@ -155,17 +165,6 @@ export function FollowButton({ userId, compact }: { userId: string; compact?: bo
       }}
     />
   );
-}
-
-/** Friend state: Add friend, Requested, Accept (they asked you) or Friends. */
-export function FriendButton({ userId }: { userId: string }) {
-  const { state, actions } = useStore();
-  const me = state.meId!;
-  const f = state.friendships.find((x) => (x.requesterId === me && x.addresseeId === userId) || (x.requesterId === userId && x.addresseeId === me));
-  if (f?.status === 'accepted') return <SmallPill label="Friends" tone="quiet" icon={UserCheck} onPress={() => router.push(`/profile/${userId}`)} />;
-  if (f?.status === 'pending' && f.requesterId === me) return <SmallPill label="Requested" tone="quiet" onPress={() => actions.removeFriend(userId)} />;
-  if (f?.status === 'pending') return <SmallPill label="Accept" tone="accent" onPress={() => actions.respondFriendRequest(userId, true)} />;
-  return <SmallPill label="Add friend" tone="quiet" onPress={() => actions.sendFriendRequest(userId)} />;
 }
 
 // ---------------------------------------------------------------- people
@@ -207,7 +206,6 @@ export function PersonTile({ p }: { p: PersonCard }) {
       </MonoLabel>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 'auto' }}>
         <FollowButton userId={p.id} />
-        <FriendButton userId={p.id} />
       </View>
     </Pressable>
   );

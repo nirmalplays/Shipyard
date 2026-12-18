@@ -3,7 +3,7 @@
 // notifications, squads (openings, applications, tasks, links, endorsements) and projects.
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { routeUrl, supabase } from '../lib/supabase';
-import type { AppState, Comment, Conversation, Friendship, Message, Notification, Post, PostMedia, Project, Squad, User, Win } from './types';
+import type { AppState, Comment, Conversation, Message, Notification, Post, PostMedia, Project, Squad, User, Win } from './types';
 
 type Row = Record<string, any>;
 
@@ -39,7 +39,6 @@ export function mapProfile(r: Row): User {
     lastSeenAt: r.last_seen_at ? t(r.last_seen_at) : undefined,
     showOnline: r.show_online ?? true,
     whoCanDm: r.who_can_dm ?? 'everyone',
-    whoCanFriend: r.who_can_friend ?? 'everyone',
     searchable: r.searchable ?? true,
     showCollege: r.show_college ?? true,
     showCertScores: !!r.show_cert_scores,
@@ -77,7 +76,6 @@ export function profileRow(u: User) {
     avatar_path: u.avatarPath ?? null,
     // title is server-owned (badges / mentor / equipped cosmetics): never sent from the client.
     who_can_dm: u.whoCanDm ?? 'everyone',
-    who_can_friend: u.whoCanFriend ?? 'everyone',
     show_online: u.showOnline ?? true,
     searchable: u.searchable ?? true,
     show_college: u.showCollege ?? true,
@@ -167,7 +165,7 @@ function check<T>(res: { data: T | null; error: { message: string } | null }): T
 
 export type CloudSlices = Pick<
   AppState,
-  'users' | 'conversations' | 'messages' | 'posts' | 'wins' | 'notifications' | 'blocked' | 'waitlists' | 'threads' | 'friendships'
+  'users' | 'conversations' | 'messages' | 'posts' | 'wins' | 'notifications' | 'blocked' | 'waitlists' | 'threads' | 'followers'
 > & { hasProfile: boolean };
 
 /** One member's posts (newest first) with comments and my votes / saves: profile Posts tab. */
@@ -204,7 +202,7 @@ async function withExtras(posts: Row[], me: string): Promise<Post[]> {
 
 /** Loads everything the signed-in user can see. */
 export async function loadCloud(uid: string): Promise<CloudSlices> {
-  const [profiles, follows, blocks, myMembers, publicConvs, posts, comments, wins, notifications, waitlist, threads, myThreads, myVotes, mySaves, friendships, myPrivate] =
+  const [profiles, follows, blocks, myMembers, publicConvs, posts, comments, wins, notifications, waitlist, threads, myThreads, myVotes, mySaves, myFollowers, myPrivate] =
     await Promise.all([
       supabase.from('profiles').select('*').then(check<Row[]>),
       supabase.from('follows').select('*').eq('follower_id', uid).then(check<Row[]>),
@@ -220,7 +218,7 @@ export async function loadCloud(uid: string): Promise<CloudSlices> {
       supabase.from('thread_members').select('*').eq('user_id', uid).then(check<Row[]>),
       supabase.from('post_votes').select('*').eq('user_id', uid).then(check<Row[]>),
       supabase.from('post_saves').select('*').eq('user_id', uid).then(check<Row[]>),
-      supabase.from('friendships').select('*').or(`requester_id.eq.${uid},addressee_id.eq.${uid}`).then(check<Row[]>),
+      supabase.from('follows').select('follower_id').eq('following_id', uid).then(check<Row[]>),
       // Your real college (profiles.college is blanked for everyone when "Show my college" is off).
       supabase.from('profile_private').select('college').eq('id', uid).maybeSingle(),
     ]);
@@ -299,7 +297,7 @@ export async function loadCloud(uid: string): Promise<CloudSlices> {
       const m = myThreads.find((x) => x.thread_id === th.id);
       return { id: th.id, slug: th.slug, name: th.name, description: th.description, rules: th.rules, createdBy: th.created_by ?? undefined, official: !!th.official, memberCount: th.member_count, joined: !!m && !m.banned, myRole: m?.role, createdAt: t(th.created_at) };
     }),
-    friendships: friendships.map((fr) => ({ requesterId: fr.requester_id, addresseeId: fr.addressee_id, status: fr.status, createdAt: t(fr.created_at) })),
+    followers: myFollowers.map((f) => f.follower_id),
   };
 }
 
@@ -448,10 +446,8 @@ export const cloud = {
   deleteComment: (id: string) => supabase.from('comments').delete().eq('id', id).select('id'),
   postWin: (w: Win) => supabase.from('wins').insert({ id: w.id, user_id: w.userId, type: w.type, text: w.text }),
   cheerWin: (win: string) => supabase.rpc('toggle_win_cheer', { win }),
-  follow: (me: string, other: string, on: boolean) =>
-    on
-      ? supabase.from('follows').insert({ follower_id: me, following_id: other })
-      : supabase.from('follows').delete().eq('follower_id', me).eq('following_id', other),
+  followUser: (other: string) => supabase.rpc('follow_user', { p_to: other }),
+  unfollowUser: (other: string) => supabase.rpc('unfollow_user', { p_to: other }),
   block: (me: string, other: string, on: boolean) =>
     on
       ? supabase.from('blocks').insert({ blocker_id: me, blocked_id: other })
@@ -505,9 +501,6 @@ export const cloud = {
   // ---- v1: presence, friends, requests, Harbors, votes, games, media ----
   heartbeat: () => supabase.rpc('heartbeat'),
   onlineCount: (conv?: string) => supabase.rpc('online_count', { p_conv: conv ?? null }),
-  sendFriendRequest: (to: string) => supabase.rpc('send_friend_request', { p_to: to }),
-  respondFriendRequest: (from: string, accept: boolean) => supabase.rpc('respond_friend_request', { p_from: from, p_accept: accept }),
-  removeFriend: (other: string) => supabase.rpc('remove_friend', { p_other: other }),
   respondMessageRequest: (conv: string, accept: boolean) => supabase.rpc('respond_message_request', { p_conv: conv, p_accept: accept }),
   createThread: (slug: string, name: string, description: string, rules: string) =>
     supabase.rpc('create_thread', { p_slug: slug, p_name: name, p_description: description, p_rules: rules }),
@@ -555,7 +548,6 @@ export interface RealtimeHandlers {
   win: (w: Win) => void;
   notification: (n: Notification) => void;
   profile: (u: User) => void;
-  friendship: (f: Friendship, removed: boolean) => void;
   /** Any change to squads/tasks/projects: the store refetches the build slice (debounced). */
   build: () => void;
 }
@@ -630,13 +622,5 @@ export function subscribe(uid: string, h: RealtimeHandlers, onStatus?: (status: 
       h.notification(mapNotification(e.new as Row)),
     )
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, (e) => h.profile(mapProfile(e.new as Row)))
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, (e) => {
-      const r = (e.new as Row)?.requester_id ? (e.new as Row) : (e.old as Row);
-      if (!r?.requester_id || (r.requester_id !== uid && r.addressee_id !== uid)) return;
-      h.friendship(
-        { requesterId: r.requester_id, addresseeId: r.addressee_id, status: r.status, createdAt: t(r.created_at) },
-        e.eventType === 'DELETE',
-      );
-    })
     .subscribe((status) => onStatus?.(status));
 }

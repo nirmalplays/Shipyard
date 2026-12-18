@@ -8,6 +8,7 @@ import { ActivityIndicator, Pressable, ScrollView, Switch, Text, TextInput, View
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ContentPage } from '../components/admin/ContentPage';
 import { ControlsPage, NotifyPage } from '../components/admin/ControlsPage';
+import { MentorsPage } from '../components/admin/MentorsPage';
 import { RolesPage } from '../components/admin/RolesPage';
 import { TeamPage, type StaffRole } from '../components/admin/TeamPage';
 import { ConsoleNav, MemberLink, type Tab } from '../components/admin/kit';
@@ -102,6 +103,7 @@ const ALL_NAV: { group: string; items: { key: Tab; label: string; hint: string }
     group: 'People',
     items: [
       { key: 'members', label: 'Members', hint: 'Every account. Filter, sort, open a record to warn, mute, suspend, ban, reset a profile, change roles or delete.' },
+      { key: 'mentors', label: 'Mentors', hint: 'Review mentor applications topic by topic, see every mentor and their record, and all 1:1 bookings.' },
       { key: 'roles', label: 'Roles & ambassadors', hint: 'Approve campus ambassadors, grant any role and its verified mark, see who holds what. 50 sign-ups from a link = automatic ambassador.' },
       { key: 'reports', label: 'Reports queue', hint: 'Reported posts, messages, profiles and listings, grouped by item. Oldest first.' },
       { key: 'appeals', label: 'Appeals', hint: 'Members asking you to review a removal, strike or ban.' },
@@ -169,6 +171,7 @@ function Console({ role }: { role: StaffRole }) {
     <>
       {tab === 'overview' ? <OverviewTab onOpen={setTab} stats={stats} /> : null}
       {tab === 'members' ? <MembersPage onOpen={setMember} /> : null}
+      {tab === 'mentors' ? <MentorsPage /> : null}
       {tab === 'roles' ? <RolesPage /> : null}
       {tab === 'reports' ? <ReportsTab onChanged={refreshStats} /> : null}
       {tab === 'appeals' ? <AppealsTab onChanged={refreshStats} /> : null}

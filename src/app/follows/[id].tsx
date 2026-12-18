@@ -5,6 +5,7 @@ import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Button, Empty, Header } from '../../components/ui';
 import { followList, FollowPerson } from '../../data/social';
+import { FOLLOW_LABEL, followState } from '../../components/ExploreCards';
 import { useStore } from '../../data/store';
 import { haptic } from '../../theme/haptics';
 import { c, type, weight } from '../../theme/tokens';
@@ -17,7 +18,6 @@ export default function Follows() {
   const meId = state.meId!;
   const [tab, setTab] = useState<Tab>(initial === 'following' ? 'following' : 'followers');
   const u = state.users[id];
-  const me = state.users[meId];
 
   const key = id + ':' + tab;
   const [res, setRes] = useState<{ key: string; list: FollowPerson[] } | null>(null);
@@ -75,7 +75,7 @@ export default function Follows() {
           ListEmptyComponent={<Empty title={tab === 'followers' ? 'No followers yet' : 'Not following anyone yet'} />}
           renderItem={({ item: p }) => {
             const isMe = p.id === meId;
-            const follows = me?.following.includes(p.id);
+            const st = followState(state, meId, p.id);
             return (
               <Pressable onPress={() => router.push(`/profile/${p.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 }}>
                 <Avatar name={p.name} userId={p.id} size={44} />
@@ -90,9 +90,9 @@ export default function Follows() {
                 </View>
                 {isMe ? null : (
                   <Button
-                    title={follows ? 'Following' : 'Follow'}
+                    title={FOLLOW_LABEL[st]}
                     small
-                    variant={follows ? 'secondary' : 'primary'}
+                    variant={st === 'following' ? 'secondary' : 'primary'}
                     onPress={() => {
                       haptic('tick');
                       actions.follow(p.id);
