@@ -80,6 +80,7 @@ export function BotsPage() {
               </View>
             </View>
           ))}
+          <NumberSetting label="Posts per day, all bots together (8 AM to midnight)" value={Number(s.posts_per_day_total ?? 30)} onSave={(n) => setSetting('posts_per_day_total', n)} />
           <NumberSetting label="Pool counts as quiet after (min)" value={Number(s.pool_quiet_minutes ?? 25)} onSave={(n) => setSetting('pool_quiet_minutes', n)} />
           <NumberSetting label="Quiet-member tags per day" value={Number(s.reengage_per_day ?? 5)} onSave={(n) => setSetting('reengage_per_day', n)} />
         </View>
@@ -199,7 +200,7 @@ function BotDetail({ bot, onChanged }: { bot: BotRow; onChanged: () => void }) {
 
       <Panel title="Posting">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <Text style={[type.footnote, { color: c.sub }]}>Posts per day</Text>
+          <Text style={[type.footnote, { color: c.sub }]}>Share of the daily posts (weight, 0 = never posts)</Text>
           {[0, 1, 2, 3, 4, 6, 8].map((n) => (
             <Pressable
               key={n}

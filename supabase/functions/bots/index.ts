@@ -146,16 +146,35 @@ async function tick() {
     if (bot) queue.push({ bot_id: c.bot, kind: 'comment', post_id: c.post, target_user: c.user, meta: { gen: 'comment_reply', parent: c.comment }, send_at: later(delay(bot, 120, 30 * 60)) });
   }
 
-  // Posts: about posts_per_day per bot, spread over the bot's waking hours, never two within 3 h.
+  // Posts: a daily total (setting posts_per_day_total, default 30) spread evenly over 8 AM - midnight IST.
+  // Each tick checks whether we're behind the even pace; if so one awake bot posts, the one furthest below its
+  // share (bot weight = posts_per_day, 0 = never posts). At least 20 min between posts across all bots.
   const now = Date.now();
-  for (const b of bots) {
-    if (!b.posts_per_day || !awake(b)) continue;
-    if (b.last_post_at && now - Date.parse(b.last_post_at) < 3 * 3600_000) continue;
-    const [s, e] = b.persona.active ?? [9, 24];
-    const ticks = Math.max(1, (e - s) * 30);
-    if (Math.random() < b.posts_per_day / ticks) {
-      queue.push({ bot_id: b.user_id, kind: 'post', meta: { gen: 'post' }, send_at: later(rnd(0, 240)) });
-      await db.from('bot_accounts').update({ last_post_at: new Date().toISOString() }).eq('user_id', b.user_id);
+  {
+    const total = Math.max(0, Math.min(200, Number(S.posts_per_day_total ?? 30)));
+    const { hour: h } = istNow();
+    const startH = 8, endH = 24;
+    if (total && h >= startH && h < endH) {
+      const istMidnight = new Date(Date.parse(istNow().date + 'T00:00:00+05:30')).toISOString();
+      const { data: today } = await db.from('bot_outbox').select('bot_id, send_at, sent_at').eq('kind', 'post').eq('cancelled', false).gte('send_at', istMidnight);
+      const rows = (today ?? []) as Row[];
+      const due = Math.floor(total * (h - startH) / (endH - startH)) + 1;
+      const lastAt = Math.max(0, ...rows.map((r) => Date.parse(r.send_at as string)));
+      const pending = rows.some((r) => !r.sent_at);
+      if (rows.length < due && rows.length < total && !pending && now - lastAt > 20 * 60_000) {
+        const count = new Map<string, number>();
+        for (const r of rows) count.set(r.bot_id as string, (count.get(r.bot_id as string) ?? 0) + 1);
+        const weightSum = bots.reduce((x, b) => x + (b.posts_per_day || 0), 0) || 1;
+        const cands = bots.filter((b) => b.posts_per_day > 0 && awake(b))
+          .map((b) => ({ b, gap: (total * b.posts_per_day) / weightSum - (count.get(b.user_id) ?? 0) + Math.random() * 0.5 }))
+          .filter((x) => (count.get(x.b.user_id) ?? 0) < 30)
+          .sort((x, y) => y.gap - x.gap);
+        if (cands.length) {
+          const b = cands[0].b;
+          queue.push({ bot_id: b.user_id, kind: 'post', meta: { gen: 'post' }, send_at: later(rnd(30, 300)) });
+          await db.from('bot_accounts').update({ last_post_at: new Date().toISOString() }).eq('user_id', b.user_id);
+        }
+      }
     }
   }
   // Comments on fresh posts by real members (roughly one an hour at most).
