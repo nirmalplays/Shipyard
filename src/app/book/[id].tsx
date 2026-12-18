@@ -1,11 +1,13 @@
-// Book a 1:1 with a mentor, Calendly-style: pick topic + length, a day, then one of the mentor's free times (busy times
-// are shown locked). Booking a free time is confirmed at once. "None of these work?" suggests up to 3 other times
-// for the mentor to accept. Also used to move a booking (?move=<id>) or propose new times for one (?propose=<id>).
+// Request a 1:1 with a mentor: pick topic + length, a day, then one of the mentor's free times (from their set hours,
+// specific dates or open calendar; taken and held times are shown locked). The time is held until the mentor confirms
+// it, suggests another time or declines. "None of these work?" suggests up to 3 other times. Also used to ask to move
+// a booking (?move=<id>) or suggest new times for one (?propose=<id>).
 import { router, useLocalSearchParams } from 'expo-router';
-import { CalendarClock, ChevronLeft, Lock, Plus, Star, X } from 'lucide-react-native';
+import { CalendarClock, ChevronLeft, Clock3, Lock, Plus, Star, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { CalendarPicker, DayMark, TimeGrid } from '../../components/CalendarPicker';
 import { KAV } from '../../components/KAV';
 import { Sheet } from '../../components/Sheet';
 import { Avatar, Button, Empty, Icon, MonoLabel } from '../../components/ui';
@@ -23,11 +25,13 @@ import {
 } from '../../data/booking';
 import { useStore } from '../../data/store';
 import { haptic } from '../../theme/haptics';
-import { c, mono, sig, type, weight } from '../../theme/tokens';
+import { c, sig, type, weight } from '../../theme/tokens';
 
 const SUGGEST_TIMES = Array.from({ length: 36 }, (_, i) => 6 * 60 + i * 30); // 6:00 AM .. 11:30 PM
 
 export default function BookMentor() {
+  const { width: winW } = useWindowDimensions();
+  const wide = winW >= 1000;
   const { id, move, propose, minutes: minParam } = useLocalSearchParams<{ id: string; move?: string; propose?: string; minutes?: string }>();
   const { showToast } = useStore();
   const [av, setAv] = useState<Availability | null>(null);
@@ -40,7 +44,8 @@ export default function BookMentor() {
   const [link, setLink] = useState('');
   const [suggest, setSuggest] = useState(!!propose);
   const [times, setTimes] = useState<string[]>([]);
-  const [sDay, setSDay] = useState(1);
+  const [sDay, setSDay] = useState(() => dayKey(new Date(Date.now() + 86400_000)));
+  const [range] = useState(() => ({ today: dayKey(new Date()), last: dayKey(new Date(Date.now() + 59 * 86400_000)) }));
   const [sMin, setSMin] = useState(19 * 60);
   const [review, setReview] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -77,6 +82,11 @@ export default function BookMentor() {
     return [...m.values()];
   }, [av]);
   const activeDay = day && days.some((d) => d.key === day) ? day : days.find((d) => d.free)?.key ?? days[0]?.key ?? null;
+  const dayMarks = useMemo(() => {
+    const m: Record<string, DayMark> = {};
+    for (const d of days) m[d.key] = d.free ? { note: `${d.free} free`, tone: 'good' } : { note: 'Full', tone: 'bad', disabled: true };
+    return m;
+  }, [days]);
   const slots = (av?.grid ?? []).filter((s) => dayKey(s.at) === activeDay);
 
   if (error) {
@@ -113,22 +123,22 @@ export default function BookMentor() {
       if (mode === 'move' && pick) {
         await moveBooking(move!, pick);
         haptic('success');
-        showToast(`Moved to ${fmtWhen(pick)}. ${first} was told.`);
+        showToast(`Asked to move it to ${fmtWhen(pick)}. ${first} confirms it.`);
         router.back();
       } else if (mode === 'propose') {
         await proposeBookingTimes(propose!, times);
         haptic('success');
-        showToast(`Sent. ${first} picks one or keeps the original time.`);
+        showToast(`Sent. ${first} picks one.`);
         router.back();
       } else if (suggest) {
         const bid = await suggestMentorTimes({ mentor: id, times, minutes: minutes ?? 30, topic: topic!, agenda: agenda.trim(), link: link.trim() });
         haptic('success');
-        showToast(`Request sent. ${first} picks a time or declines within 48 h.`);
+        showToast(`Request sent. ${first} confirms a time or suggests another within 48 h.`);
         router.replace(`/booking/${bid}`);
       } else if (pick) {
         const bid = await bookMentor({ mentor: id, at: pick, minutes: minutes ?? 30, topic: topic!, agenda: agenda.trim(), link: link.trim() });
         haptic('success');
-        showToast(`Booked! ${fmtWhen(pick)} with ${first}.`);
+        showToast(`Requested ${fmtWhen(pick)}. The time is held until ${first} confirms.`);
         router.replace(`/booking/${bid}`);
       }
     } catch (e) {
@@ -143,9 +153,8 @@ export default function BookMentor() {
   };
 
   const addSuggested = () => {
-    const d = new Date();
-    d.setDate(d.getDate() + sDay);
-    d.setHours(Math.floor(sMin / 60), sMin % 60, 0, 0);
+    const [y, mo, dd] = sDay.split('-').map(Number);
+    const d = new Date(y, mo - 1, dd, Math.floor(sMin / 60), sMin % 60, 0, 0);
     if (d.getTime() < Date.now() + 2 * 3600_000) return showToast('Pick a time at least 2 hours from now.');
     const iso = d.toISOString();
     if (times.includes(iso)) return;
@@ -165,16 +174,42 @@ export default function BookMentor() {
   });
   const chipText = (on: boolean) => [type.footnote, weight(on ? 600 : 500), { color: on ? c.bg : c.tx }];
 
-  return (
-    <Shell>
-      <KAV style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 16, width: '100%', maxWidth: 720, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
+  const agendaEl = (
+    <>
+          {mode === 'book' ? (
+            <View style={{ gap: 8 }}>
+              <MonoLabel>WHAT DO YOU WANT HELP WITH?</MonoLabel>
+              <TextInput
+                value={agenda}
+                onChangeText={setAgenda}
+                placeholder="e.g. Review my resume for SDE internships, or debug my Flask login"
+                placeholderTextColor={c.faint}
+                multiline
+                maxLength={600}
+                style={[type.body, { minHeight: 90, color: c.tx, backgroundColor: c.s2, borderRadius: 14, padding: 12, textAlignVertical: 'top' }]}
+              />
+              <TextInput
+                value={link}
+                onChangeText={setLink}
+                placeholder="Link for them to look at first (optional, https://...)"
+                placeholderTextColor={c.faint}
+                autoCapitalize="none"
+                keyboardType="url"
+                style={[type.body, { height: 46, color: c.tx, backgroundColor: c.s2, borderRadius: 14, paddingHorizontal: 12 }]}
+              />
+            </View>
+          ) : null}
+    </>
+  );
+  // Calendly-style: on wide screens three columns (who + what | month | that day's times); stacked on phones.
+  const left = (
+    <>
           {/* Mentor */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Avatar userId={id} name={name} size={56} />
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <Text style={[type.title, { color: c.tx }]} numberOfLines={1}>
-                {mode === 'move' ? 'Move your 1:1' : mode === 'propose' ? 'Suggest new times' : `1:1 with ${first}`}
+                {mode === 'move' ? 'Move your 1:1' : mode === 'propose' ? 'Suggest other times' : `1:1 with ${first}`}
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 {av.rating?.count ? (
@@ -231,6 +266,16 @@ export default function BookMentor() {
             </>
           ) : null}
 
+      {wide ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Icon as={Clock3} size={15} color={c.sub} />
+          <Text style={[type.footnote, { color: c.sub }]}>{minutes ?? 30} min · video call in the app</Text>
+        </View>
+      ) : null}
+      {wide ? agendaEl : null}
+    </>
+  );
+  const right = <>
           {/* Free times */}
           {!suggest ? (
             <View style={{ gap: 10 }}>
@@ -244,30 +289,20 @@ export default function BookMentor() {
                 </View>
               ) : (
                 <>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                    {days.map((d) => {
-                      const on = d.key === activeDay;
-                      const full = !d.free;
-                      return (
-                        <Pressable
-                          key={d.key}
-                          onPress={() => {
-                            haptic('tick');
-                            setDay(d.key);
-                            setPick(null);
-                          }}
-                          accessibilityRole="radio"
-                          accessibilityState={{ checked: on }}
-                          accessibilityLabel={`${fmtDay(d.date)}, ${full ? 'fully booked' : `${d.free} free`}`}
-                          style={{ width: 64, paddingVertical: 10, borderRadius: 18, alignItems: 'center', gap: 2, backgroundColor: on ? c.tx : c.s1, borderWidth: 0.5, borderColor: on ? c.tx : c.bd, opacity: full && !on ? 0.5 : 1 }}
-                        >
-                          <Text style={[type.caption, { color: on ? c.bg : c.sub }]}>{d.date.toLocaleDateString([], { weekday: 'short' })}</Text>
-                          <Text style={{ fontFamily: mono, fontSize: 20, color: on ? c.bg : c.tx, ...weight(600) }}>{d.date.getDate()}</Text>
-                          <Text style={[type.caption, { fontSize: 10, color: on ? c.bg : full ? c.danger : sig.openToWork }]}>{full ? 'Full' : `${d.free} free`}</Text>
-                        </Pressable>
-                      );
-                    })}
-                  </ScrollView>
+                  {wide ? null : (
+                  <CalendarPicker
+                    value={activeDay}
+                    onPick={(k) => {
+                      setDay(k);
+                      setPick(null);
+                    }}
+                    min={days[0]?.key}
+                    max={days[days.length - 1]?.key}
+                    marks={dayMarks}
+                    onlyMarked
+                  />
+                  )}
+                  {activeDay ? <Text style={[type.callout, weight(600), { color: c.tx }]}>{fmtDay(activeDay + 'T12:00:00')}</Text> : null}
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {slots.map((s) => {
                       const on = pick === s.at;
@@ -299,7 +334,7 @@ export default function BookMentor() {
                         >
                           {s.busy ? <Icon as={Lock} size={13} color={c.faint} /> : null}
                           <Text style={[type.callout, weight(600), { color: on ? '#FFFFFF' : s.busy ? c.faint : c.tx, textDecorationLine: s.busy ? 'line-through' : 'none' }]}>{fmtTime(s.at)}</Text>
-                          {s.busy ? <Text style={[type.caption, { color: c.faint }]}>Busy</Text> : null}
+                          {s.busy ? <Text style={[type.caption, { color: c.faint }]}>Taken</Text> : null}
                         </Pressable>
                       );
                     })}
@@ -317,30 +352,12 @@ export default function BookMentor() {
             <View style={{ gap: 10 }}>
               <MonoLabel>SUGGEST UP TO 3 TIMES</MonoLabel>
               <Text style={[type.footnote, { color: c.sub }]}>
-                {mode === 'propose' ? 'They pick one, or keep the original time.' : `${first} picks one or declines. Requests expire after 48 hours.`}
+                {mode === 'propose' ? 'They pick one. The times are held for you meanwhile.' : `${first} confirms one or suggests another. Requests expire after 48 hours.`}
               </Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                {Array.from({ length: 21 }, (_, i) => {
-                  const d = new Date();
-                  d.setDate(d.getDate() + i);
-                  return (
-                    <Pressable key={i} onPress={() => setSDay(i)} style={chip(sDay === i)} accessibilityRole="radio" accessibilityState={{ checked: sDay === i }}>
-                      <Text style={chipText(sDay === i)}>{i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : fmtDay(d)}</Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                {SUGGEST_TIMES.map((m) => {
-                  const d = new Date(2000, 0, 1, Math.floor(m / 60), m % 60);
-                  return (
-                    <Pressable key={m} onPress={() => setSMin(m)} style={chip(sMin === m)} accessibilityRole="radio" accessibilityState={{ checked: sMin === m }}>
-                      <Text style={chipText(sMin === m)}>{fmtTime(d)}</Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-              <Button title="Add this time" icon={Plus} small variant="neutral" onPress={addSuggested} disabled={times.length >= 3} style={{ alignSelf: 'flex-start' }} />
+              {wide ? null : <CalendarPicker value={sDay} onPick={setSDay} min={range.today} max={range.last} />}
+              <Text style={[type.callout, weight(600), { color: c.tx }]}>{fmtDay(sDay + 'T12:00:00')}: pick a time</Text>
+              <TimeGrid options={SUGGEST_TIMES} value={sMin} onPick={setSMin} />
+              <Button title={`Add ${fmtDay(sDay + 'T12:00:00')}, ${fmtTime(new Date(2000, 0, 1, Math.floor(sMin / 60), sMin % 60))}`} icon={Plus} small variant="neutral" onPress={addSuggested} disabled={times.length >= 3} style={{ alignSelf: 'flex-start' }} />
               {times.map((t) => (
                 <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd }}>
                   <Icon as={CalendarClock} size={16} color={c.ac} />
@@ -358,30 +375,47 @@ export default function BookMentor() {
             </View>
           )}
 
-          {mode === 'book' ? (
-            <View style={{ gap: 8 }}>
-              <MonoLabel>WHAT DO YOU WANT HELP WITH?</MonoLabel>
-              <TextInput
-                value={agenda}
-                onChangeText={setAgenda}
-                placeholder="e.g. Review my resume for SDE internships, or debug my Flask login"
-                placeholderTextColor={c.faint}
-                multiline
-                maxLength={600}
-                style={[type.body, { minHeight: 90, color: c.tx, backgroundColor: c.s2, borderRadius: 14, padding: 12, textAlignVertical: 'top' }]}
+    </>;
+
+  return (
+    <Shell>
+      <KAV style={{ flex: 1 }}>
+        {wide ? (
+          <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 140, width: '100%', maxWidth: 1180, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
+            <View style={{ flexDirection: 'row', gap: 0, borderRadius: 22, borderWidth: 0.5, borderColor: c.bd, backgroundColor: c.s1, overflow: 'hidden' }}>
+              <View style={{ width: 320, padding: 24, gap: 16, borderRightWidth: 0.5, borderRightColor: c.bd }}>{left}</View>
+              <View style={{ flex: 1, minWidth: 0, padding: 24, gap: 16, borderRightWidth: 0.5, borderRightColor: c.bd }}>
+          <View style={{ gap: 10 }}>
+            <MonoLabel>{suggest ? 'PICK A DAY' : 'SELECT A DATE'}</MonoLabel>
+            {suggest ? (
+              <CalendarPicker value={sDay} onPick={setSDay} min={range.today} max={range.last} />
+            ) : av.paused || !av.set_up || !days.length ? (
+              <Text style={[type.footnote, { color: c.sub }]}>No open days to show.</Text>
+            ) : (
+              <CalendarPicker
+                value={activeDay}
+                onPick={(k) => {
+                  setDay(k);
+                  setPick(null);
+                }}
+                min={days[0]?.key}
+                max={days[days.length - 1]?.key}
+                marks={dayMarks}
+                onlyMarked
               />
-              <TextInput
-                value={link}
-                onChangeText={setLink}
-                placeholder="Link for them to look at first (optional, https://...)"
-                placeholderTextColor={c.faint}
-                autoCapitalize="none"
-                keyboardType="url"
-                style={[type.body, { height: 46, color: c.tx, backgroundColor: c.s2, borderRadius: 14, paddingHorizontal: 12 }]}
-              />
+            )}
+          </View>
+              </View>
+              <View style={{ width: 300, padding: 24, gap: 16 }}>{right}</View>
             </View>
-          ) : null}
-        </ScrollView>
+          </ScrollView>
+        ) : (
+          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 16, width: '100%', maxWidth: 720, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
+            {left}
+            {right}
+            {agendaEl}
+          </ScrollView>
+        )}
 
         {/* Sticky action */}
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: 22, backgroundColor: c.bg, borderTopWidth: 0.5, borderTopColor: c.bd }}>
@@ -395,7 +429,7 @@ export default function BookMentor() {
               />
             ) : (
               <Button
-                title={pick ? `${mode === 'move' ? 'Move to' : 'Book'} ${fmtDay(pick)}, ${fmtTime(pick)}` : 'Pick a time'}
+                title={pick ? `${mode === 'move' ? 'Ask for' : 'Request'} ${fmtDay(pick)}, ${fmtTime(pick)}` : 'Pick a time'}
                 disabled={!canSubmitBook}
                 onPress={() => (mode === 'move' ? submit() : setReview(true))}
                 loading={busy && mode === 'move'}
@@ -408,7 +442,7 @@ export default function BookMentor() {
         </View>
       </KAV>
 
-      <Sheet visible={review} onClose={() => setReview(false)} title="Confirm your 1:1">
+      <Sheet visible={review} onClose={() => setReview(false)} title="Request this 1:1">
         {pick ? (
           <View style={{ paddingHorizontal: 20, paddingBottom: 20, gap: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -428,9 +462,9 @@ export default function BookMentor() {
               “{agenda.trim()}”
             </Text>
             <Text style={[type.caption, { color: c.sub }]}>
-              Confirmed instantly. You&apos;ll get reminders, and a Join button opens the video room 10 minutes before. Cancel or move it from the booking page.
+              {first} confirms it or suggests another time. Until then the time is held for you, and you can talk it through in the booking&apos;s chat. Once confirmed you get reminders, and a Join button opens the video room 10 minutes before.
             </Text>
-            <Button title="Confirm booking" loading={busy} onPress={submit} />
+            <Button title="Send request" loading={busy} onPress={submit} />
           </View>
         ) : null}
       </Sheet>

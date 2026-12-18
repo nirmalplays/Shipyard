@@ -380,6 +380,15 @@ export default function SkillCheck() {
                   : 'Not verified yet (70% needed). Your score is private. You can retake this topic in 14 days.'}
               </Text>
             ) : null}
+            {result.mode === 'skill' && result.topics.some((t) => t.pct >= 70) ? (
+              <View style={{ padding: 14, borderRadius: 18, backgroundColor: c.s1, borderWidth: 0.5, borderColor: c.bd, gap: 8 }}>
+                <Text style={[type.callout, weight(600), { color: c.tx }]}>
+                  You&apos;re now a 1:1 mentor for {result.topics.filter((t) => t.pct >= 70).map((t) => topicName(t.topic)).join(', ')}.
+                </Text>
+                <Text style={[type.footnote, { color: c.sub }]}>Set when you&apos;re free and students can start requesting sessions.</Text>
+                <Button title="Set my 1:1 hours" small variant="neutral" onPress={() => router.push('/mentor-settings')} style={{ alignSelf: 'flex-start' }} />
+              </View>
+            ) : null}
             {result.pods?.length ? (
               <Text style={[type.footnote, { color: c.sub }]}>
                 You have a seat in the {result.pods.map((p) => topicName(p.topic)).join(', ')} Pod{result.pods.length === 1 ? '' : 's'}: a class of up to 50 active learners each.

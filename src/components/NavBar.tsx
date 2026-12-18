@@ -1,5 +1,5 @@
 // Navigation (docs/design/screens/TabBar.dc.html + Web.dc.html).
-// Phone: icon-only bottom bar (Home, Harbors, Create, Learn, Play). Chats live in the Inbox (top right of
+// Phone: icon-only bottom bar (Home, Explore, Create, Clips, Mentors, Learn, Play). Chats live in the Inbox (top right of
 // Home); Settings in Profile. Desktop: left sidebar with the wordmark, sections and "Your spaces".
 import { router, usePathname } from 'expo-router';
 import React from 'react';
@@ -54,7 +54,7 @@ export function Badge({ n, style }: { n: number; style?: object }) {
 }
 
 // ---------------------------------------------------------------- tab icons (drawn to match the design)
-type TabName = 'index' | 'threads' | 'clips' | 'learn' | 'play';
+type TabName = 'index' | 'threads' | 'clips' | 'mentors' | 'learn' | 'play';
 function TabIcon({ name, active }: { name: TabName; active: boolean }) {
   const color = active ? c.tx : c.faint;
   const fill = active ? color : 'none';
@@ -81,6 +81,16 @@ function TabIcon({ name, active }: { name: TabName; active: boolean }) {
         <Path d="M12 9.2v5.6l4.4-2.8z" fill={active ? c.bg : color} stroke={active ? c.bg : color} strokeWidth={1.2} strokeLinejoin="round" />
       </Svg>
     );
+  if (name === 'mentors')
+    return (
+      <Svg {...p}>
+        {/* A person with a small calendar tab: mentors and 1:1 booking. */}
+        <Circle cx={9.5} cy={8} r={3.6} fill={fill} stroke={color} strokeWidth={1.6} />
+        <Path d="M3 20c.6-3.6 3.3-5.6 6.5-5.6 1.4 0 2.7.4 3.7 1.1" fill="none" stroke={color} strokeWidth={1.6} strokeLinecap="round" />
+        <Rect x={14} y={13.5} width={7.5} height={7} rx={1.6} fill={fill} stroke={color} strokeWidth={1.6} />
+        <Path d="M14 16h7.5M16.2 12.4v2M19.3 12.4v2" stroke={active ? c.bg : color} strokeWidth={1.4} strokeLinecap="round" />
+      </Svg>
+    );
   if (name === 'learn')
     return (
       <Svg {...p}>
@@ -95,7 +105,7 @@ function TabIcon({ name, active }: { name: TabName; active: boolean }) {
   );
 }
 
-const TAB_LABEL: Record<TabName, string> = { index: 'Home', threads: 'Explore', clips: 'Clips', learn: 'Learn', play: 'Play' };
+const TAB_LABEL: Record<TabName, string> = { index: 'Home', threads: 'Explore', clips: 'Clips', mentors: 'Mentors', learn: 'Learn', play: 'Play' };
 
 /** Subset of expo-router's BottomTabBarProps (SDK 58: tabs switch via navigateToTab). */
 interface TabBarProps {
@@ -120,7 +130,7 @@ export function NavBar({ state, navigateToTab, wide }: TabBarProps & { wide: boo
       accessibilityRole="tab"
       accessibilityLabel={TAB_LABEL[name]}
       accessibilityState={{ selected: active === name }}
-      style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
+      style={{ width: 44, height: 48, alignItems: 'center', justifyContent: 'center' }}
     >
       <TabIcon name={name} active={active === name} />
     </Pressable>
@@ -151,6 +161,7 @@ export function NavBar({ state, navigateToTab, wide }: TabBarProps & { wide: boo
           </Svg>
         </PressableScale>
         {tab('clips')}
+        {tab('mentors')}
         {tab('learn')}
         {tab('play')}
       </View>
@@ -164,6 +175,7 @@ const SIDEBAR = [
   { label: 'Feed', href: '/', match: (p: string) => p === '/' || p.startsWith('/post') },
   { label: 'Explore', href: '/threads', match: (p: string) => p.startsWith('/threads') || p.startsWith('/thread/') || p.startsWith('/explore') || p === '/search' },
   { label: 'Clips', href: '/clips', match: (p: string) => p === '/clips' },
+  { label: 'Mentors', href: '/mentors', match: (p: string) => p.startsWith('/mentor') || p.startsWith('/book') || p.startsWith('/booking') },
   { label: 'Learn', href: '/learn', match: (p: string) => p.startsWith('/learn') },
   { label: 'Jobs & Build', href: '/build', match: (p: string) => p.startsWith('/build') || p.startsWith('/squad') || p.startsWith('/project') || p.startsWith('/opportunities') },
   { label: 'Internships', href: '/internships', match: (p: string) => p.startsWith('/internships') },

@@ -1,5 +1,6 @@
-// Mentor role + Calendly-style 1:1 booking (0116). Mentors set weekly hours; students book a free time (confirmed at
-// once, the time locks) or suggest other times; sessions run in a private in-app video room.
+// Mentor role + 1:1 booking (0116, 0118). Mentors share set hours (weekly + specific dates) or an open calendar;
+// students request a free time (held until the mentor answers). The mentor accepts, suggests another time or declines,
+// and each booking has its own scheduling chat. Sessions run in a private in-app video room.
 import { supabase } from '../lib/supabase';
 
 async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
@@ -23,7 +24,12 @@ export interface TeachTopic {
   source: 'certified' | 'approved';
   pct: number | null;
 }
+export type MentorMode = 'hours' | 'open';
 export interface MentorSettings {
+  mode: MentorMode;
+  /** Open-calendar daily window, minutes after midnight. */
+  open_start: number;
+  open_end: number;
   tz: string;
   lengths: number[];
   notice_hours: number;
@@ -35,6 +41,12 @@ export interface MentorSettings {
 }
 export interface HourBlock {
   dow: number;
+  start: number;
+  end: number;
+}
+export interface DateBlock {
+  /** YYYY-MM-DD */
+  day: string;
   start: number;
   end: number;
 }
@@ -57,13 +69,14 @@ export interface MentorStanding {
   application: MentorApplication | null;
   settings: MentorSettings | null;
   hours: HourBlock[];
+  dates: DateBlock[];
   days_off: string[];
   /** Proposed times waiting for my answer. */
   requests: number;
   completed: number;
 }
 export const myMentorStanding = () => rpc<MentorStanding>('my_mentor_standing');
-export const saveMentorSettings = (p: Partial<MentorSettings> & { hours?: HourBlock[]; days_off?: string[] }) => rpc<void>('save_mentor_settings', { p });
+export const saveMentorSettings = (p: Partial<MentorSettings> & { hours?: HourBlock[]; dates?: DateBlock[]; days_off?: string[] }) => rpc<void>('save_mentor_settings', { p });
 
 export const submitMentorApplication = (a: { topics: string[]; experience: string; links: MentorApplication['links']; why: string; hours: number }) =>
   rpc<string>('submit_mentor_application', { p_topics: a.topics, p_experience: a.experience, p_links: a.links, p_why: a.why, p_hours: a.hours });
@@ -80,6 +93,7 @@ export interface Availability {
   tz: string;
   lengths: number[];
   minutes: number;
+  mode: MentorMode;
   paused: boolean;
   set_up: boolean;
   notice_hours: number;
@@ -118,6 +132,8 @@ export interface Booking {
   no_show_by: 'mentor' | 'learner' | null;
   created_at: string;
   joined: boolean;
+  /** The mentor opened the scheduling chat (only then can the student write). */
+  chat_open: boolean;
   rated: boolean;
 }
 export const myBookings = () => rpc<Booking[]>('my_bookings');
@@ -127,6 +143,16 @@ export const declineBookingTimes = (id: string, reason = '') => rpc<void>('decli
 export const proposeBookingTimes = (id: string, times: string[]) => rpc<void>('propose_booking_times', { p_id: id, p_times: times });
 export const moveBooking = (id: string, at: string) => rpc<void>('move_booking', { p_id: id, p_at: at });
 export const cancelBooking = (id: string, reason = '') => rpc<void>('cancel_booking', { p_id: id, p_reason: reason });
+export interface BookingMessage {
+  id: number;
+  /** null = a system line ("X requested Sat 7:00 PM"). */
+  sender_id: string | null;
+  body: string;
+  at: string;
+}
+export const bookingMessages = (id: string) => rpc<BookingMessage[]>('booking_messages_list', { p_id: id });
+export const openBookingChat = (id: string) => rpc<void>('open_booking_chat', { p_id: id });
+export const sendBookingMessage = (id: string, body: string) => rpc<number>('send_booking_message', { p_id: id, p_body: body });
 export const finishBooking = (id: string, outcome: 'completed' | 'no_show') => rpc<void>('finish_booking', { p_id: id, p_outcome: outcome });
 
 /** Proposed times are waiting for this person to answer. */
@@ -140,7 +166,7 @@ export function roomOpen(b: Booking, now = Date.now()) {
 export const sessionRoom = (b: Booking) => `booking_${b.id}`;
 
 export const STATUS_LABEL: Record<BookingStatus, string> = {
-  pending: 'Waiting for the mentor',
+  pending: 'Waiting for an answer',
   confirmed: 'Confirmed',
   declined: 'Declined',
   expired: 'Expired',

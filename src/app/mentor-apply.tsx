@@ -123,10 +123,18 @@ export default function MentorApply() {
               </View>
               <Text style={[type.footnote, { color: c.sub }]}>{st.topics.map((t) => t.name).join(', ')}</Text>
               <Button title="Set your 1:1 hours" small variant="neutral" onPress={() => router.push('/mentor-settings')} style={{ alignSelf: 'flex-start' }} />
-              <Text style={[type.caption, { color: c.sub }]}>Score 70%+ on another Skill Check to add it automatically, or apply below for topics without a Skill Check score.</Text>
+              <Text style={[type.caption, { color: c.sub }]}>Score 70%+ on another topic&apos;s mentor test to add it instantly, or apply below.</Text>
+              <Button title="Take another mentor test" small variant="secondary" onPress={() => router.push({ pathname: '/skill-check', params: { mode: 'skill', from: 'mentor' } })} style={{ alignSelf: 'flex-start' }} />
             </View>
           ) : (
-            <Text style={[type.footnote, { color: c.sub }]}>Shortcut: score 70%+ on a Skill Check and you become a mentor for that topic straight away.</Text>
+            <View style={{ padding: 16, borderRadius: 20, backgroundColor: c.ac + '12', borderWidth: 1, borderColor: c.ac + '44', gap: 8 }}>
+              <Text style={[type.callout, weight(600), { color: c.tx }]}>Fastest way: take the mentor test</Text>
+              <Text style={[type.footnote, { color: c.sub }]}>
+                Pick a topic and take its Skill Check: 20 questions, a fixed mix of easy, medium and hard. Score 70% or more and you&apos;re a mentor for that topic instantly, no review needed.
+              </Text>
+              <Button title="Take the mentor test" small onPress={() => router.push({ pathname: '/skill-check', params: { mode: 'skill', from: 'mentor' } })} style={{ alignSelf: 'flex-start' }} />
+              <Text style={[type.caption, { color: c.sub }]}>Or apply below and the team reviews your experience.</Text>
+            </View>
           )}
 
           {app && !showForm ? (

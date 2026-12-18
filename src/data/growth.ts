@@ -123,7 +123,7 @@ export interface RankedMentor {
   /** The next free 30-minute start, if they've set hours. */
   next_free?: string | null;
   /** Topics approved by application (beyond certified ones). */
-  approved?: string[];
+  approved?: { topic: string; name: string }[];
   /** pct is null unless the mentor shows their scores. */
   certs: { topic: string; name: string; pct: number | null }[];
 }
