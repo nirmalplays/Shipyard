@@ -82,8 +82,8 @@ export default function Learn() {
         <View style={{ borderRadius: 22, padding: 18, backgroundColor: sig.violet, gap: 8 }}>
           {me.skillLevel ? (
             <>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <Text style={{ fontSize: 26, letterSpacing: -0.8, color: '#FFFFFF', ...weight(400) }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                <Text style={{ flex: 1, minWidth: 0, fontSize: 26, letterSpacing: -0.8, color: '#FFFFFF', ...weight(400) }}>
                   {me.skillLevel} · {me.skillStack}
                 </Text>
                 <MonoLabel color="rgba(255,255,255,0.75)">{me.mentorStatus === 'mentor' ? 'Mentor' : me.mentorStatus === 'submentor' ? 'Sub-mentor' : 'Learner'}</MonoLabel>

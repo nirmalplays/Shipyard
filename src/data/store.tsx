@@ -9,7 +9,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { AppState as RNAppState, Platform } from 'react-native';
 import { cloudConfigured, supabase } from '../lib/supabase';
 import { unregisterPush } from '../lib/push';
-import { cloud, fetchConversation, fetchMessagesSince, fetchUserPosts, loadBuild, loadCloud, subscribe } from './cloud';
+import { cloud, fetchConversation, fetchDeletedSince, fetchMessagesSince, fetchUserPosts, loadBuild, loadCloud, subscribe } from './cloud';
 import { eraseMemberFiles } from './privacy';
 import { placeNewMember } from './placement';
 import { REP } from './rep';
@@ -63,6 +63,11 @@ function toggle(list: string[], id: string) {
 /** A picture/voice note whose upload finished after we first saw the message. */
 function mediaArrived(have: Message, fresh: Message): boolean {
   return !!fresh.media?.path && !have.media?.path && !have.media?.uri;
+}
+
+/** A message that was unsent / deleted or edited on the server since we cached it. */
+function msgChanged(have: Message, fresh: Message): boolean {
+  return (!!fresh.deletedAt && !have.deletedAt) || (fresh.editedAt ?? 0) !== (have.editedAt ?? 0);
 }
 
 function presenceOnly(cur: User, next: User): boolean {
@@ -197,6 +202,23 @@ function useStoreValue() {
     setMode(m);
   }, []);
   const update = useCallback((fn: Updater) => setState((s) => (s ? fn(s) : s)), []);
+  // Drop cached messages that were unsent / deleted while the live connection was down (last 3 days).
+  const syncDeletedRef = useRef<(convIds: string[]) => void>(() => {});
+  useEffect(() => {
+    syncDeletedRef.current = (convIds) => {
+      fetchDeletedSince(convIds, Date.now() - 3 * 86_400_000)
+        .then((gone) => {
+          if (!gone.length) return;
+          const byId = new Map(gone.map((g) => [g.id, g.deletedAt]));
+          update((st) =>
+            st.messages.some((m) => byId.has(m.id) && !m.deletedAt)
+              ? { ...st, messages: st.messages.map((m) => (byId.has(m.id) && !m.deletedAt ? { ...m, deletedAt: byId.get(m.id)!, body: '' } : m)) }
+              : st,
+          );
+        })
+        .catch(() => {});
+    };
+  }, [update]);
   const isCloud = () => modeRef.current === 'cloud';
 
   // ---------------------------------------------------------------- cloud session
@@ -261,12 +283,13 @@ function useStoreValue() {
           .then((fresh) =>
             update((st) => {
               const have = new Map(st.messages.map((m) => [m.id, m]));
-              const add = fresh.filter((m) => !st.blocked.includes(m.senderId) && (!have.has(m.id) || mediaArrived(have.get(m.id)!, m)));
+              const add = fresh.filter((m) => !st.blocked.includes(m.senderId) && (!have.has(m.id) || mediaArrived(have.get(m.id)!, m) || msgChanged(have.get(m.id)!, m)));
               if (!add.length) return st;
               return { ...st, messages: add.reduce((acc, m) => upsertById(acc, m), st.messages) };
             }),
           )
           .catch(() => {});
+        syncDeletedRef.current(s.conversations.map((c) => c.id));
       };
       catchUpRef.current = catchUp;
 
@@ -795,6 +818,12 @@ function useStoreValue() {
         return url;
       },
       /** Signed URL for a private chat-media file (cloud), or the local URI (demo). */
+      /** Unsend my message: hidden right away here, then removed for everyone. */
+      async unsend(id: string) {
+        const { error } = await supabase.rpc('unsend_message', { p_id: id });
+        if (error) throw new Error(error.message);
+        update((st) => ({ ...st, messages: st.messages.map((m) => (m.id === id ? { ...m, deletedAt: Date.now(), body: '' } : m)) }));
+      },
       /** Pulls in any messages the live connection missed (opening a chat, a notification tap). */
       syncMessages() {
         catchUpRef.current();
@@ -820,12 +849,13 @@ function useStoreValue() {
           .then((fresh) =>
             update((st) => {
               const have = new Map(st.messages.map((m) => [m.id, m]));
-              const add = fresh.filter((m) => !st.blocked.includes(m.senderId) && (!have.has(m.id) || mediaArrived(have.get(m.id)!, m)));
+              const add = fresh.filter((m) => !st.blocked.includes(m.senderId) && (!have.has(m.id) || mediaArrived(have.get(m.id)!, m) || msgChanged(have.get(m.id)!, m)));
               if (!add.length) return st;
               return { ...st, messages: add.reduce((acc, m) => upsertById(acc, m), st.messages) };
             }),
           )
           .catch(() => {});
+        syncDeletedRef.current([conversationId]);
       },
       async mediaUrl(media: MediaInfo): Promise<string | null> {
         if (media.uri) return media.uri;

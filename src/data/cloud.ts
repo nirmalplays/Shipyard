@@ -591,6 +591,18 @@ export async function fetchMessagesSince(convIds: string[], sinceMs: number): Pr
   return ((data ?? []) as Row[]).map(mapMessage);
 }
 
+/** Messages deleted / unsent since `sinceMs` (by deletion time) in these conversations, so caught-up clients drop them. */
+export async function fetchDeletedSince(convIds: string[], sinceMs: number): Promise<{ id: string; deletedAt: number }[]> {
+  if (!convIds.length) return [];
+  const { data } = await supabase
+    .from('messages')
+    .select('id, deleted_at')
+    .in('conversation_id', convIds)
+    .gte('deleted_at', new Date(sinceMs).toISOString())
+    .limit(1000);
+  return ((data ?? []) as Row[]).map((r) => ({ id: String(r.id), deletedAt: Date.parse(String(r.deleted_at)) }));
+}
+
 export function subscribe(uid: string, h: RealtimeHandlers, onStatus?: (status: string) => void): RealtimeChannel {
   let ch = supabase.channel(`app-${uid}`);
   for (const table of BUILD_TABLES) ch = ch.on('postgres_changes', { event: '*', schema: 'public', table }, () => h.build());

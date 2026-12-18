@@ -11,6 +11,7 @@ const CHAIN: P[] = [
   { name: 'groq2-oss', url: GROQ, key: K2, model: 'openai/gpt-oss-120b', extra: { reasoning_effort: 'low' } },
   { name: 'groq1-20b', url: GROQ, key: K1, model: 'openai/gpt-oss-20b', extra: { reasoning_effort: 'low' } },
   { name: 'groq2-20b', url: GROQ, key: K2, model: 'openai/gpt-oss-20b', extra: { reasoning_effort: 'low' } },
+  { name: 'nvidia-ultra', url: NV, key: KN, model: 'nvidia/nemotron-3-ultra-550b-a55b' },
   { name: 'nvidia', url: NV, key: KN, model: 'qwen/qwen4-35b-a3b' },
   { name: 'nvidia-glm', url: NV, key: KN, model: 'z-ai/glm-5.3-flash' },
 ].filter((p) => !!p.key);

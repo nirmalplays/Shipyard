@@ -18,7 +18,7 @@ import { WinComposer } from '../../components/WinComposer';
 import { cloud } from '../../data/cloud';
 import { CallKind, placeCall } from '../../data/calls';
 import * as Clipboard from 'expo-clipboard';
-import { editMessage, hideMessage, loadHiddenMessages, unsendMessage } from '../../data/social';
+import { editMessage, hideMessage, loadHiddenMessages } from '../../data/social';
 import { useStore } from '../../data/store';
 import { useTyping } from '../../lib/typing';
 import { GifPicker } from '../../components/GifPicker';
@@ -142,6 +142,13 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
   // Highlighted only if it was unread when you opened the chat: once you've read it, next time it looks normal.
   const highlight = useMemo(() => new Set(messages.filter((m) => pointsAtMe.has(m.id) && m.createdAt > readAt).map((m) => m.id)), [messages, pointsAtMe, readAt]);
   const [jumpedTo, setJumpedTo] = useState<Set<string>>(() => new Set());
+  // A tagged message counts as seen once it has been on screen (scrolled past or already visible), like WhatsApp's "@".
+  // FlatList needs these to stay the same object for the list's lifetime.
+  const [onViewable] = useState(() => ({ viewableItems }: { viewableItems: { item: { id?: string } }[] }) => {
+    const ids = viewableItems.map((v) => v.item?.id).filter((x): x is string => !!x);
+    if (ids.length) setJumpedTo((s) => (ids.every((x) => s.has(x)) ? s : new Set([...s, ...ids])));
+  });
+  const [viewability] = useState(() => ({ itemVisiblePercentThreshold: 50, minimumViewTime: 250 }));
   const pendingMentions = messages.filter((m) => pointsAtMe.has(m.id) && m.createdAt > readAt && !jumpedTo.has(m.id));
   // Scrolled up: a "back to latest" button (WhatsApp / Instagram), with a count of messages that arrived meanwhile.
   const [awaySince, setAwaySince] = useState(0);
@@ -431,6 +438,8 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
           maxToRenderPerBatch={24}
           keyboardShouldPersistTaps="handled"
           onScroll={onListScroll}
+          onViewableItemsChanged={onViewable}
+          viewabilityConfig={viewability}
           scrollEventThrottle={100}
           contentContainerStyle={{ paddingHorizontal: Platform.OS === 'web' ? 24 : 14, paddingTop: 10, paddingBottom: 6, width: '100%' }}
           onScrollToIndexFailed={(info) => {
@@ -560,7 +569,7 @@ export function ChatView({ id, embedded }: { id: string; embedded?: boolean }) {
                   ...(canEdit ? [{ label: 'Edit', onPress: () => { setEditing(selected); setEditText(selected.body); } }] : []),
                   ...(isPool || conv.kind !== 'dm' ? [{ label: 'Reply in thread', onPress: () => setThread(selected) }] : []),
                   ...(mine && live
-                    ? [{ label: 'Unsend', destructive: true, onPress: () => unsendMessage(selected.id).catch((e) => flash(e instanceof Error ? e.message : String(e))) }]
+                    ? [{ label: 'Unsend', destructive: true, onPress: () => actions.unsend(selected.id).catch((e) => flash(e instanceof Error ? e.message : String(e))) }]
                     : []),
                   ...(mode === 'cloud'
                     ? [

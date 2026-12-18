@@ -7,7 +7,7 @@
 // Auth: header x-bots-secret must equal the BOTS_SECRET function secret (the same value is in vault as bots_secret).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { llm, parseJson, resetLlm, used, type Msg } from './llm.ts';
-import { awake, goingOffline, humanise, istNow, minutesToWake, preferFor, replyDelaySec, system, who, type Bot } from './persona.ts';
+import { awake, chatSystem, goingOffline, humanise, istNow, minutesToWake, preferFor, replyDelaySec, system, who, type Bot } from './persona.ts';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const SECRET = Deno.env.get('BOTS_SECRET') ?? '';
@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
   started = Date.now();
   const action = new URL(req.url).searchParams.get('action') ?? 'tick';
   try {
-    const out = action === 'collect' ? await collect() : action === 'chatter' ? await forceChatter() : action === 'test' ? await test(await req.json()) : await tick();
+    const out = action === 'collect' ? await collect() : action === 'pool' ? await watch() : action === 'chatter' ? await forceChatter() : action === 'test' ? await test(await req.json()) : await tick();
     return json({ ok: true, ...out, llm: used });
   } catch (e) {
     return json({ ok: false, error: (e as Error).message, llm: used }, 500);
@@ -101,11 +101,13 @@ function msgText(m: Row) {
 }
 
 // ---------------------------------------------------------------- tick
-async function tick() {
+async function tick(fast = false) {
   const S = await settings();
   if (S.enabled === false) return { skipped: 'off' };
   const bots = await loadBots();
   const byId = new Map(bots.map((b) => [b.user_id, b]));
+  const online = fast ? [] : await keepOnline(bots);
+  const instant = new Set(((S.instant_users as string[]) ?? []).map(String));
   const { data: inbox, error } = await db.rpc('_bots_inbox');
   if (error) throw new Error(error.message);
   const mark: Row[] = [];
@@ -115,18 +117,18 @@ async function tick() {
   for (const f of inbox.follows) {
     const bot = byId.get(f.bot);
     mark.push({ kind: 'follow', ref: `${f.user}:${f.bot}`, bot: f.bot });
-    if (bot) queue.push({ bot_id: f.bot, kind: 'follow', target_user: f.user, send_at: later(delay(bot, 90, 25 * 60)) });
+    if (bot) queue.push({ bot_id: f.bot, kind: 'follow', target_user: f.user, send_at: later(delay(bot, 90, 25 * 60)), _key: `follow|${f.user}:${f.bot}` });
   }
   for (const f of inbox.friends) {
     const bot = byId.get(f.bot);
     mark.push({ kind: 'friend', ref: `${f.user}:${f.bot}`, bot: f.bot });
-    if (bot) queue.push({ bot_id: f.bot, kind: 'follow', target_user: f.user, meta: { friend: true }, send_at: later(delay(bot, 60, 15 * 60)) });
+    if (bot) queue.push({ bot_id: f.bot, kind: 'follow', target_user: f.user, meta: { friend: true }, send_at: later(delay(bot, 60, 15 * 60)), _key: `friend|${f.user}:${f.bot}` });
   }
   if (S.dm_replies !== false) {
     for (const d of inbox.dms) {
       const bot = byId.get(d.bot);
       mark.push({ kind: 'dm', ref: d.msg, bot: d.bot });
-      if (bot) queue.push({ bot_id: d.bot, kind: 'dm', conversation_id: d.conv, target_user: d.user, meta: { gen: 'dm' }, send_at: later(replyDelaySec(bot)) });
+      if (bot) queue.push({ bot_id: d.bot, kind: 'dm', conversation_id: d.conv, target_user: d.user, meta: { gen: 'dm' }, send_at: later(instant.has(d.user) ? rnd(3, 10) : replyDelaySec(bot)), _key: `dm|${d.msg}` });
     }
   }
   for (const m of inbox.mentions) {
@@ -137,20 +139,63 @@ async function tick() {
     seen.add(key);
     queue.push({
       bot_id: m.bot, kind: m.kind === 'pool' ? 'pool' : 'chat', conversation_id: m.conv, reply_to_id: m.msg, target_user: m.user,
-      meta: { gen: 'reply', msg: m.msg }, send_at: later(replyDelaySec(bot)),
+      meta: { gen: 'reply', msg: m.msg }, send_at: later(instant.has(m.user) ? rnd(3, 10) : rnd(10, 70)), _key: `mention|${m.msg}:${m.bot}`,
     });
+  }
+  // A real member spoke while bots were mid-conversation: drop the rest of that scripted conversation right away.
+  {
+    const { data: open } = await db.from('bot_outbox').select('id, meta, created_at').eq('kind', 'pool').is('sent_at', null).eq('cancelled', false).not('meta->>session', 'is', null);
+    const sessions = new Map<string, string>();
+    for (const r of (open ?? []) as Row[]) {
+      const sid = (r.meta as Row).session as string;
+      if (!sessions.has(sid) || (r.created_at as string) < sessions.get(sid)!) sessions.set(sid, r.created_at as string);
+    }
+    for (const [sid, since] of sessions) {
+      const { data: hm } = await db.from('messages').select('sender_id').eq('conversation_id', 'pool').gt('created_at', since).is('deleted_at', null).limit(60);
+      if (((hm ?? []) as Row[]).some((h) => !byId.has(h.sender_id as string) && !['system', 'bot'].includes(h.sender_id as string))) {
+        await db.from('bot_outbox').update({ cancelled: true }).eq('meta->>session', sid).is('sent_at', null);
+      }
+    }
+  }
+  // Untagged replies: a member writes in the Pool within 5 min of a bot's message (and isn't tagging anyone):
+  // the last bot that spoke answers.
+  {
+    const { data: recent } = await db.from('messages').select('id, sender_id, body, created_at').eq('conversation_id', 'pool').is('deleted_at', null)
+      .gte('created_at', new Date(Date.now() - 15 * 60_000).toISOString()).order('created_at');
+    const list = (recent ?? []) as Row[];
+    const isBot = (id: string) => byId.has(id);
+    for (let i = 0; i < list.length; i++) {
+      const m = list[i];
+      const sid = m.sender_id as string;
+      if (isBot(sid) || sid === 'system' || sid === 'bot') continue;
+      if (/@[a-z0-9_.]{3,}/i.test(String(m.body ?? ''))) continue; // tags are handled as mentions
+      let lastBot: Row | null = null;
+      for (let j = i - 1; j >= 0; j--) {
+        if (isBot(list[j].sender_id as string)) { lastBot = list[j]; break; }
+      }
+      if (!lastBot || Date.parse(m.created_at as string) - Date.parse(lastBot.created_at as string) > 5 * 60_000) continue;
+      // Only the member's newest message, and not if a bot already answered after it.
+      if (list.slice(i + 1).some((x) => isBot(x.sender_id as string) || x.sender_id === sid)) continue;
+      const b = byId.get(lastBot.sender_id as string)!;
+      const { count: busy } = await db.from('bot_outbox').select('id', { count: 'exact', head: true }).eq('kind', 'pool').is('sent_at', null).eq('cancelled', false);
+      if ((busy ?? 0) > 0) continue; // one bot at a time
+      mark.push({ kind: 'mention', ref: `${m.id}:${b.user_id}`, bot: b.user_id });
+      if (seen.has(b.user_id + 'pool')) continue;
+      seen.add(b.user_id + 'pool');
+      queue.push({ bot_id: b.user_id, kind: 'pool', conversation_id: 'pool', target_user: sid, meta: { gen: 'reply', msg: m.id }, send_at: later(instant.has(sid) ? rnd(3, 10) : rnd(10, 60)), _key: `mention|${m.id}:${b.user_id}` });
+    }
   }
   for (const c of inbox.comments) {
     const bot = byId.get(c.bot);
     mark.push({ kind: 'comment', ref: c.comment, bot: c.bot });
-    if (bot) queue.push({ bot_id: c.bot, kind: 'comment', post_id: c.post, target_user: c.user, meta: { gen: 'comment_reply', parent: c.comment }, send_at: later(delay(bot, 120, 30 * 60)) });
+    if (bot) queue.push({ bot_id: c.bot, kind: 'comment', post_id: c.post, target_user: c.user, meta: { gen: 'comment_reply', parent: c.comment }, send_at: later(delay(bot, 120, 30 * 60)), _key: `comment|${c.comment}` });
   }
 
   // Posts: a daily total (setting posts_per_day_total, default 30) spread evenly over 8 AM - midnight IST.
   // Each tick checks whether we're behind the even pace; if so one awake bot posts, the one furthest below its
   // share (bot weight = posts_per_day, 0 = never posts). At least 20 min between posts across all bots.
   const now = Date.now();
-  {
+  if (!fast) {
     const total = Math.max(0, Math.min(200, Number(S.posts_per_day_total ?? 30)));
     const { hour: h } = istNow();
     const startH = 8, endH = 24;
@@ -179,16 +224,22 @@ async function tick() {
   }
   // Comments on fresh posts by real members (roughly one an hour at most).
   for (const t of inbox.post_targets) {
-    if (Math.random() > 0.12) continue;
+    if (fast || Math.random() > 0.12) continue;
     const cands = bots.filter((b) => awake(b) && b.user_id !== t.author);
     if (!cands.length) continue;
     const b = pick(cands);
     queue.push({ bot_id: b.user_id, kind: 'comment', post_id: t.id, target_user: t.author, meta: { gen: 'comment' }, send_at: later(rnd(180, 40 * 60)) });
   }
 
-  if (mark.length) await db.rpc('_bots_mark', { p_items: mark });
-  if (queue.length) {
-    const { error: qe } = await db.from('bot_outbox').insert(queue.map((q) => ({ meta: {}, ...q })));
+  let fresh = new Set<string>();
+  if (mark.length) {
+    const { data: m } = await db.rpc('_bots_mark', { p_items: mark });
+    fresh = new Set(((m ?? []) as unknown[]).map((x) => (typeof x === 'string' ? x : String(Object.values(x as Row)[0]))));
+  }
+  // Only queue what this run newly claimed (a concurrent run may have taken the rest).
+  const toQueue = queue.filter((q) => !q._key || fresh.has(q._key as string)).map(({ _key, ...q }) => ({ meta: {}, body: '', conversation_id: null, post_id: null, target_user: null, reply_to_id: null, ...q }));
+  if (toQueue.length) {
+    const { error: qe } = await db.from('bot_outbox').insert(toQueue);
     if (qe) throw new Error('queue: ' + qe.message);
   }
 
@@ -199,7 +250,7 @@ async function tick() {
   const quietFor = inbox.pool_last ? (now - Date.parse(inbox.pool_last)) / 60000 : 1e9;
   // Silent spells: about one hour in five the bots leave the Pool alone, so it doesn't feel scripted.
   const silentHour = hashN(istNow().date + Math.floor(hour)) % 5 === 0;
-  if (S.pool_chatter !== false && !silentHour && inbox.pool_pending === 0 && inbox.chatter_today < 14 && (hour >= 9 || hour < 1) && quietFor > quietMin && Math.random() < 0.3) {
+  if (!fast && S.pool_chatter !== false && !silentHour && inbox.pool_pending === 0 && inbox.chatter_today < 14 && (hour >= 9 || hour < 1) && quietFor > quietMin && Math.random() < 0.3) {
     chatted = await chatter(bots, inbox, S).catch(() => 0);
   }
   // Join in when real members are talking in the Pool (not tagged): one bot, now and then.
@@ -212,19 +263,75 @@ async function tick() {
     const cands = bots.filter((b) => awake(b) && !(b.busy_until && Date.parse(b.busy_until) > now));
     if (humans.length >= 2 && !botsSpoke && cands.length) {
       const b = pick(cands);
-      await db.from('bot_outbox').insert({ bot_id: b.user_id, kind: 'pool', conversation_id: 'pool', meta: { gen: 'join' }, send_at: later(rnd(30, 240)) });
+      await db.from('bot_outbox').insert({ bot_id: b.user_id, kind: 'pool', conversation_id: 'pool', meta: { gen: 'join' }, send_at: later(rnd(20, 90)) });
       chatted++;
     }
   }
 
   const sent = await sendDue(byId);
-  return { queued: queue.length, chatter: chatted, sent };
+  return { queued: toQueue.length, chatter: chatted, sent, online: online.length };
 }
 
 function hashN(s: string) {
   let h = 2166136261;
   for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   return h >>> 0;
+}
+
+/** Keep 3-4 bots showing as online at all times (presence = seen in the last 3 min). The set rotates every ~45 min,
+ *  awake bots first; at night the night owls (latest active hours) cover. */
+async function keepOnline(bots: BotX[]) {
+  if (!bots.length) return [];
+  const { date, hour } = istNow();
+  const slot = Math.floor((hour * 60) / 45);
+  const shuffled = [...bots].sort((a, b) => hashN(date + slot + a.user_id) - hashN(date + slot + b.user_id));
+  const order = [...shuffled.filter((b) => awake(b)), ...shuffled.filter((b) => !awake(b)).sort((a, b) => (b.persona.active?.[1] ?? 24) - (a.persona.active?.[1] ?? 24))];
+  const on = order.slice(0, 3 + (hashN(date + slot) % 2));
+  const at = new Date().toISOString();
+  await db.from('presence').upsert(on.map((b) => ({ user_id: b.user_id, last_seen_at: at })), { onConflict: 'user_id' });
+  await db.from('profiles').update({ last_seen_at: at }).in('id', on.map((b) => b.user_id));
+  return on.map((b) => b.user_id);
+}
+
+/** Pool watcher: started by a member's Pool message. Polls for ~95 s so tags and replies get answered within ~2 min. */
+async function watch() {
+  const end = Date.now() + 95_000;
+  let queued = 0, sent = 0, rounds = 0;
+  while (Date.now() < end && timeLeft() > 25_000) {
+    const r = await tick(true);
+    if ('queued' in r) {
+      queued += r.queued as number;
+      sent += r.sent as number;
+    } else break;
+    rounds++;
+    await sleep(4000);
+  }
+  return { watch: rounds, queued, sent };
+}
+
+function agoText(iso: string) {
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
+}
+/** The live Pool as text (oldest first, with times), and minutes since the last message. */
+async function poolContext(limit = 14) {
+  const { data } = await db.from('messages').select('sender_id, type, body, code, media, created_at').eq('conversation_id', 'pool').is('deleted_at', null)
+    .not('type', 'in', '(welcome,system)').order('created_at', { ascending: false }).limit(limit);
+  const msgs = ((data ?? []) as Row[]).reverse();
+  const nm = await names(msgs.map((m) => m.sender_id as string));
+  const text = msgs.map((m) => `[${agoText(m.created_at as string)}] ${nm.get(m.sender_id as string)?.name ?? 'someone'}: ${msgText(m).slice(0, 300)}`).join('\n');
+  const quietMin = msgs.length ? (Date.now() - Date.parse(msgs[msgs.length - 1].created_at as string)) / 60000 : 1e9;
+  return { text: text || '(no messages yet)', quietMin };
+}
+/** Quality gate: would a real person reading this chat find the new message(s) natural and on-context? */
+async function makesSense(context: string, candidate: string, who: string) {
+  try {
+    const out = await llm([{ role: 'user', content: `You review messages before they're posted in a student group chat.\nChat so far (oldest first):\n${context}\n\nNew message(s) from ${who}:\n${candidate}\n\nAnswer ok=true only if ALL hold: it clearly follows from the chat (responds to what was said, or, if the chat had been quiet, opens naturally with a greeting / check-in before any topic), it is understandable English (an occasional Indian slang word is fine, whole sentences in another language are not unless the people talking used that language), it is not random, not a non-sequitur, not repetitive, not weird. Output only JSON: {"ok": true|false, "why": "<short>"}` }], { max: 200, temp: 0, prefer: 'gpt-oss-120b' });
+    const j = parseJson<{ ok: boolean }>(out);
+    return j ? j.ok === true : true;
+  } catch {
+    return true;
+  }
 }
 
 // ---------------------------------------------------------------- chatter
@@ -247,17 +354,26 @@ async function chatter(bots: Bot[], inbox: Row, S: Record<string, unknown>) {
   const reCands = (inbox.reengage as Row[]) ?? [];
   const target = S.reengage !== false && Number(inbox.reengaged_today) < Number(S.reengage_per_day ?? 3) && reCands.length && Math.random() < 0.5 ? reCands[0] : null;
   const sn = await snippets(cast[0], 8);
+  const ctx = await poolContext(12);
+  const entry = ctx.quietMin > 20
+    ? `The Pool has been quiet for ${Math.round(ctx.quietMin)} minutes. The FIRST message must enter naturally like a person would: a casual greeting or check-in to the group (e.g. "heyy anyone around?", "hii guys, what's everyone up to", "yo pool's so quiet today 😭"), then the others respond to that, and only then does the topic come up naturally. Never open with a random statement out of nowhere.`
+    : 'People were just talking: the first message must react to or continue the latest messages above, then it can drift to the topic naturally.';
   const prompt = `Write a short, realistic group chat moment in "The Pool", the main group chat of Shipyard (an app for Indian CS students and devs).
+What was said in the Pool recently (oldest first, with times):
+${ctx.text}
+
+${entry}
 People talking:
 ${cast.map((b) => `- ${b.persona.first}: ${who(b)}`).join('\n')}
 Topic to drift into: ${topic}.
 ${target ? `Somewhere in the middle, one of them tags @${target.username} (${target.name}, into ${target.role || 'coding'}${(target.stack as string[])?.length ? ', ' + (target.stack as string[]).slice(0, 3).join('/') : ''}) in a natural friendly way: why they've gone so quiet, where they've been, or asking their opinion on the topic. Write the tag exactly as @${target.username}. Only one tag.\n` : ''}
-Rules: 4 to 8 messages total. Real WhatsApp rhythm: short, mostly lowercase, no full stops, slang and language mixing that fits each person, banter, reactions like "lol", "nooo", "😭". Someone can send two texts in a row. Don't open with "hey guys". Not cringe, not wholesome-ad-like, no hashtags.
+Flow: one bot slides in (greeting or picking up the earlier thread), another bot joins in naturally, they talk for a while like friends, then it winds down or drifts on. Rules: 4 to 8 messages total. It must read as one coherent conversation: every message clearly responds to the previous one, a stranger can follow it. Real WhatsApp rhythm: short, mostly lowercase, no full stops, light slang (bro, lol, fr, ngl), banter, reactions like "lol", "nooo", "😭". Write in casual English; at most an occasional single Hindi/Tamil word, never whole sentences in another language. Someone can send two texts in a row. Not cringe, not wholesome-ad-like, no hashtags.
 Style reference (rhythm only, never reuse names or content):
 ${sn.join('\n---\n')}
 Output only JSON: [{"who": "<first name>", "text": "<message>"}]`;
-  const lines = parseJson<{ who: string; text: string }[]>(await llm([{ role: 'user', content: prompt }], { max: 900 }));
+  const lines = parseJson<{ who: string; text: string }[]>(await llm([{ role: 'user', content: prompt }], { max: 1200, prefer: 'gpt-oss' }));
   if (!Array.isArray(lines) || lines.length < 2) return 0;
+  if (!(await makesSense(ctx.text, lines.map((l) => `${l.who}: ${l.text}`).join('\n'), 'the group'))) return 0;
   const session = crypto.randomUUID();
   let t = rnd(5, 40);
   const rows: Row[] = [];
@@ -285,7 +401,9 @@ async function forceChatter() {
 }
 
 // ---------------------------------------------------------------- send
+let byIdGlobal = new Map<string, Bot>();
 async function sendDue(byId: Map<string, Bot>) {
+  byIdGlobal = byId;
   const { data: due } = await db.from('bot_outbox').select('*').is('sent_at', null).eq('cancelled', false).lte('send_at', new Date().toISOString()).order('send_at').limit(12);
   let sent = 0;
   for (const o of (due ?? []) as Row[]) {
@@ -365,11 +483,28 @@ async function perform(bot: Bot, o: Row): Promise<{ ref?: string | null; body?: 
   throw new Error('unknown kind ' + o.kind);
 }
 
+/** Shows "<name> is typing" in the open chat (same Realtime broadcast the app uses), for ms milliseconds. */
+async function typeFor(bot: Bot, conv: string, ms: number) {
+  const url = Deno.env.get('SUPABASE_URL') + '/realtime/v1/api/broadcast';
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  const end = Date.now() + ms;
+  while (true) {
+    fetch(url, {
+      method: 'POST',
+      headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: [{ topic: `typing:${conv}`, event: 'typing', payload: { uid: bot.user_id }, private: false }] }),
+    }).catch(() => {});
+    const left = end - Date.now();
+    if (left <= 0) break;
+    await sleep(Math.min(2400, left));
+  }
+}
+
 /** Send lines as separate texts with typing-like gaps. Returns the first message id. */
 async function say(bot: Bot, conv: string, lines: string[], replyTo: string | null) {
   let first: string | null = null;
   for (let i = 0; i < lines.length; i++) {
-    if (i > 0) await sleep(Math.min(7000, 1200 + lines[i].length * 70));
+    await typeFor(bot, conv, Math.min(6500, 1400 + lines[i].length * 65));
     const { data, error } = await db.from('messages')
       .insert({ conversation_id: conv, sender_id: bot.user_id, type: 'text', body: lines[i].slice(0, 2000), reply_to_id: i === 0 ? replyTo : null })
       .select('id').single();
@@ -406,24 +541,41 @@ async function replyInChat(bot: Bot, conv: string, mode: 'dm' | 'group' | 'join'
     if (!conv_.length || conv_[conv_.length - 1].role !== 'user') return [];
     if (conv_[0].role === 'assistant') conv_.unshift({ role: 'user', content: '(chat started)' });
     const mem = await memoryOf(bot, other);
-    return humanise(await llm([{ role: 'system', content: system(bot, sn, where, mem, extra) }, ...conv_], { max: 600, prefer: preferFor(conv_[conv_.length - 1].content, bot) }), bot);
+    const dmText = conv_.slice(-12).map((m) => `${m.role === 'assistant' ? bot.persona.first : o?.name ?? 'them'}: ${m.content}`).join('\n');
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const lines = humanise(await llm([{ role: 'system', content: chatSystem(bot, where, mem, extra) }, ...conv_], { max: 1500, prefer: 'nemotron-3-ultra' }), bot).slice(0, 2);
+      if (lines.length && (await makesSense(dmText, lines.join('\n'), bot.persona.first))) return lines;
+    }
+    return [];
   }
   const target = msgs.find((m) => m.id === replyTo) ?? msgs[msgs.length - 1];
   const tw = who_.get(target.sender_id as string);
   const { data: c } = await db.from('conversations').select('kind, title').eq('id', conv).single();
   const where = c?.kind === 'pool' ? 'You\'re in The Pool, the big group chat everyone on Shipyard is in.' : `You're in the group chat "${c?.title ?? ''}".`;
-  const transcript = msgs.map((m) => `${m.sender_id === bot.user_id ? bot.persona.first + ' (you)' : who_.get(m.sender_id as string)?.name ?? 'someone'}: ${msgText(m).slice(0, 400)}`).join('\n');
+  const transcript = msgs.filter((m) => !['welcome', 'system'].includes(m.type as string))
+    .map((m) => `[${agoText(m.created_at as string)}] ${m.sender_id === bot.user_id ? bot.persona.first + ' (you)' : who_.get(m.sender_id as string)?.name ?? 'someone'}: ${msgText(m).slice(0, 400)}`).join('\n');
   const user = mode === 'join'
-    ? `Recent messages (oldest first):\n${transcript}\n\nJump into this conversation naturally like a friend in the group would: react, add your take, or share a short story / experience of your own that fits. One or two short texts. Don't greet everyone.`
-    : `Recent messages (oldest first):\n${transcript}\n\n${tw?.name ?? 'Someone'} tagged or replied to you: "${msgText(target).slice(0, 500)}"\nWrite your reply to them (you can use their name or not).`;
+    ? `Recent messages (oldest first):\n${transcript}\n\nJump into this conversation naturally like a friend in the group would. Respond to the LATEST messages (especially anything a real person just asked or said: answer them directly), react, add your take, or share a short story / experience of your own that fits. Stay on what's actually being discussed. One or two short texts. Don't greet everyone.`
+    : `Chat (oldest first, with times):\n${transcript}\n\n${tw?.name ?? 'Someone'} ${replyTo ? 'tagged or replied to you' : 'is talking to you'}: "${msgText(target).slice(0, 500)}"\nWrite your reply to them.`;
   const mem = await memoryOf(bot);
-  return humanise(await llm([{ role: 'system', content: system(bot, sn, where, mem, extra) }, { role: 'user', content: user }], { max: 600, prefer: preferFor(msgText(target), bot) }), bot);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const lines = humanise(await llm([{ role: 'system', content: chatSystem(bot, where, mem, extra) }, { role: 'user', content: user }], { max: 1500, prefer: 'nemotron-3-ultra' }), bot).slice(0, 2);
+    if (lines.length && (await makesSense(transcript, lines.join('\n'), bot.persona.first))) return lines;
+  }
+  return []; // nothing sensible: say nothing rather than nonsense
 }
 
 async function opener(bot: Bot) {
   const sn = await snippets(bot);
-  const user = `Say something in The Pool to start a casual conversation, about ${pick(SEEDS)} or whatever's on your mind. One or two short texts.`;
-  return humanise(await llm([{ role: 'system', content: system(bot, sn, 'You\'re in The Pool, the big group chat everyone on Shipyard is in.') }, { role: 'user', content: user }], { max: 400 }), bot);
+  const ctx = await poolContext(12);
+  const user = `Recent Pool messages (oldest first, with times):\n${ctx.text}\n\n${ctx.quietMin > 20
+    ? `It's been quiet for ${Math.round(ctx.quietMin)} min. Enter like a person: a casual greeting / check-in to the group first (e.g. "heyy anyone around?"), maybe followed by what you're up to or a light question about ${pick(SEEDS)}.`
+    : 'People are talking right now: respond to the latest messages naturally.'} One or two short texts.`;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const lines = humanise(await llm([{ role: 'system', content: system(bot, sn, 'You\'re in The Pool, the big group chat everyone on Shipyard is in.') }, { role: 'user', content: user }], { max: 400, prefer: 'gpt-oss' }), bot).slice(0, 2);
+    if (lines.length && (await makesSense(ctx.text, lines.join('\n'), bot.persona.first))) return lines;
+  }
+  return [];
 }
 
 const CHILL = [
@@ -551,13 +703,20 @@ async function writeComment(bot: Bot, postId: string, parent: string | null) {
 }
 
 // ---------------------------------------------------------------- test
-async function test(b: { username: string; history: { from: 'them' | 'me'; text: string }[]; prefer?: string; post?: boolean }) {
+async function test(b: { username: string; history: { from: 'them' | 'me'; text: string }[]; prefer?: string; post?: boolean; group?: { name: string; text: string }[] }) {
   const bot = (await loadBots(true)).find((x) => x.username === b.username);
   if (!bot) throw new Error('no such bot');
   if (b.post) return { post: await writePost(bot) };
+  if (b.group) {
+    const transcript = b.group.map((g) => `${g.name}: ${g.text}`).join('\n');
+    const last = b.group[b.group.length - 1];
+    const user = `Recent messages (oldest first):\n${transcript}\n\n${last.name} tagged or replied to you: "${last.text}"\nWrite your reply to them (you can use their name or not).`;
+    const raw = await llm([{ role: 'system', content: chatSystem(bot, 'You\'re in The Pool, the big group chat everyone on Shipyard is in.', await memoryOf(bot)) }, { role: 'user', content: user }], { max: 1500, prefer: b.prefer ?? 'nemotron-3-ultra' });
+    return { raw, lines: humanise(raw, bot).slice(0, 2) };
+  }
   const conv: Msg[] = b.history.map((h) => ({ role: h.from === 'me' ? 'assistant' : 'user', content: h.text }));
   const sn = await snippets(bot);
-  const raw = await llm([{ role: 'system', content: system(bot, sn, 'You\'re in a private DM with someone from the app.') }, ...conv], { max: 600, prefer: b.prefer ?? preferFor(conv[conv.length - 1].content, bot) });
+  const raw = await llm([{ role: 'system', content: chatSystem(bot, 'You\'re in a private DM with someone from the app.', await memoryOf(bot)) }, ...conv], { max: 1500, prefer: b.prefer ?? 'nemotron-3-ultra' });
   return { raw, lines: humanise(raw, bot) };
 }
 
