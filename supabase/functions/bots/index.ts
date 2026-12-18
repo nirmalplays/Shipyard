@@ -685,7 +685,7 @@ async function perform(bot: Bot, o: Row): Promise<{ ref?: string | null; body?: 
     }
     case 'post': {
       const p: PostOut = meta.write === false && o.body ? { type: 'text', body: o.body as string, link: null } : await writePost(bot);
-      const { data, error } = await db.from('posts').insert({ author_id: bot.user_id, type: p.type, body: p.body, link: p.link, code: p.code ?? null, lang: p.lang ?? null, thread_id: p.thread_id ?? null, link_meta: p.link_meta ?? null }).select('id').single();
+      const { data, error } = await db.from('posts').insert({ author_id: bot.user_id, type: p.type, title: p.title ?? null, body: p.body, link: p.link, code: p.code ?? null, lang: p.lang ?? null, thread_id: p.thread_id ?? null, link_meta: p.link_meta ?? null }).select('id').single();
       if (error) throw new Error(error.message);
       await db.from('bot_accounts').update({ last_post_at: new Date().toISOString() }).eq('user_id', bot.user_id);
       await db.rpc('_bots_touch', { p_bot: bot.user_id });
@@ -822,7 +822,7 @@ const CHILL = [
   'a small win (bug fixed, contest, project progress)', 'a hot take about tech or college life', 'late night thoughts while coding',
   'asking people for recommendations (resources, tools, laptops, music to code to)', 'placement / internship season feelings', 'food and coding',
 ];
-type PostOut = { type: string; body: string; link: string | null; code?: string | null; lang?: string | null; thread_id?: string | null; link_meta?: Row | null };
+type PostOut = { type: string; title?: string | null; body: string; link: string | null; code?: string | null; lang?: string | null; thread_id?: string | null; link_meta?: Row | null };
 type Harbor = { id: string; slug: string; name: string };
 /** Pick the Harbor that best fits a topic: a clear match goes there 65% of the time, otherwise 25% to one of the bot's Harbors. */
 function harborFor(bot: Bot, topic: string): string | null {
@@ -867,13 +867,13 @@ async function writePost(bot: Bot): Promise<PostOut> {
   const { data: recent } = await db.from('posts').select('body').order('created_at', { ascending: false }).limit(25);
   const seen = ((recent ?? []) as Row[]).map((r) => String(r.body ?? '').slice(0, 140)).join('\n- ');
   let best: { out: PostOut; score: number; notes: string } | null = null;
-  const media = Math.random() < 0.7; // most posts carry an image (meme / project / article card)
+  const media = Math.random() < 0.3; // some posts carry an image (meme / GitHub project card); most are stories, questions, takes
   for (let attempt = 0; attempt < 4; attempt++) {
     let out = await draftPost(bot, media && attempt < 3 ? 'share' : attempt === 3 ? 'any' : 'text');
     let j = await judgePost(bot, out, seen);
     if (j.score >= 6 && j.score < 8 && j.notes) {
       try {
-        const fixed = (await llm([{ role: 'user', content: `Rewrite this Shipyard feed post by ${bot.persona.first} (a ${bot.persona.year} ${bot.persona.degree} student) using the editor's notes. Keep the same topic, facts, casual student voice and format (keep any code block exactly valid). Make the FIRST line a scroll-stopping hook. No hashtags, no "thread 🧵", no AI-sounding phrases.\nEditor's notes: ${j.notes}\nPost:\n<<<\n${out.body}\n>>>\nOutput only the new post text (without the code block).` }], { max: 900, temp: 0.6, prefer: 'gpt-oss-120b' })).replace(/^<<<\n?|\n?>>>$/g, '').trim();
+        const fixed = (await llm([{ role: 'user', content: `Rewrite this Shipyard feed post by ${bot.persona.first} (a ${bot.persona.year} ${bot.persona.degree} student) using the editor's notes. Keep the same topic, facts, casual student voice and format (keep any code block exactly valid). Make the FIRST line a scroll-stopping hook. No hashtags, no "thread 🧵", no AI-sounding phrases.\nEditor's notes: ${j.notes}\nPost:\n<<<\n${out.title ? 'TITLE: ' + out.title + '\n' : ''}${out.body}\n>>>\nOutput only the new post text (without the code block).` }], { max: 900, temp: 0.6, prefer: 'gpt-oss-120b' })).replace(/^<<<\n?|\n?>>>$/g, '').trim();
         if (fixed.length > 20) {
           const cand = { ...out, body: fixed.split(/\n+/).map((l) => l.trim().replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/, '').replace(/\s*—\s*/g, ', ')).filter(Boolean).slice(0, 10).join('\n') };
           const j2 = await judgePost(bot, cand, seen);
@@ -889,7 +889,8 @@ async function writePost(bot: Bot): Promise<PostOut> {
 
 async function judgePost(bot: Bot, out: PostOut, seen: string): Promise<{ score: number; notes: string }> {
   try {
-    const raw = await llm([{ role: 'user', content: `You are the toughest editor of Shipyard, an app for Indian CS students. Score this feed post 1-10 for whether it deserves to be in the feed.\nAuthor: ${bot.persona.first}, ${bot.persona.year} ${bot.persona.degree} student.\nPost:\n<<<\n${out.body}${out.code ? '\n```' + (out.lang ?? '') + '\n' + out.code + '\n```' : ''}${out.link ? `\n[shared card: "${out.link_meta?.title ?? ''}"${out.link_meta?.credit ? ' via ' + out.link_meta.credit : ''}${out.link_meta?.image ? ', with its image' : ''}${out.link_meta?.about ? '; what the source says: ' + out.link_meta.about : '; no description available'}]` : ''}\n>>>\nRecent posts already in the feed (penalise repeats of the same idea):\n- ${seen}\n\nFor a shared card (meme, project, article): the card itself is the content, so judge whether the shared item sounds worth a click for CS students and whether the caption is a good short reaction (a one-line funny caption on a meme is perfect; don't demand teaching).\nJudge: (1) HOOK: would the first line make a student stop scrolling? (2) VALUE: is it genuinely interesting, useful, funny or relatable, not generic filler? (3) CORRECT: every technical claim and code is right, nothing invented. (4) HUMAN: sounds like a real student, not an AI or LinkedIn cringe (no "unlock", "game-changer", "dive into", "let's", emoji spam, hashtags). (5) FRESH: not a repeat of recent posts. (6) For shares: the caption must not claim anything about the item beyond its title and description; guessing or inventing details = score 4 or lower; a caption with several alternative options = score 2. Any wrong fact or broken code = score 3 or lower.\nOutput JSON only: {"score": <1-10>, "notes": "<what to fix, one or two sentences>"}` }], { max: 400, temp: 0.1, prefer: 'gpt-oss-120b' });
+    const raw = await llm([{ role: 'user', content: `You are the toughest editor of Shipyard, an app for Indian CS students. Score this feed post 1-10 for whether it deserves to be in the feed.\nAuthor: ${bot.persona.first}, ${bot.persona.year} ${bot.persona.degree} student.\nPost:\n<<<\n${out.body}${out.code ? '\n```' + (out.lang ?? '') + '\n' + out.code + '\n```' : ''}${out.link ? `\n[shared card: "${out.link_meta?.title ?? ''}"${out.link_meta?.credit ? ' via ' + out.link_meta.credit : ''}${out.link_meta?.image ? ', with its image' : ''}${out.link_meta?.about ? '; what the source says: ' + out.link_meta.about : '; no description available'}]` : ''}\n>>>\nRecent posts already in the feed (penalise repeats of the same idea):\n- ${seen}\n\nFor a shared card (meme, project, article): the card itself is the content, so judge whether the shared item sounds worth a click for CS students and whether the caption is a good short reaction (a one-line funny caption on a meme is perfect; don't demand teaching).\nFor text posts the bar is the best of r/developersIndia / r/Btechtards: a clear specific title, a detailed body with concrete personal details, and it makes complete sense to ANY student in one read. Too technical / jargon-heavy, vague, generic advice, or confusing = score 4 or lower.
+Judge: (1) HOOK: would the first line make a student stop scrolling? (2) VALUE: is it genuinely interesting, useful, funny or relatable, not generic filler? (3) CORRECT: every technical claim and code is right, nothing invented. (4) HUMAN: sounds like a real student, not an AI or LinkedIn cringe (no "unlock", "game-changer", "dive into", "let's", emoji spam, hashtags). (5) FRESH: not a repeat of recent posts. (6) For shares: the caption must not claim anything about the item beyond its title and description; guessing or inventing details = score 4 or lower; a caption with several alternative options = score 2. Any wrong fact or broken code = score 3 or lower.\nOutput JSON only: {"score": <1-10>, "notes": "<what to fix, one or two sentences>"}` }], { max: 400, temp: 0.1, prefer: 'gpt-oss-120b' });
     const j = parseJson<{ score: number; notes: string }>(raw);
     return { score: Math.max(0, Math.min(10, Number(j?.score ?? 0))), notes: String(j?.notes ?? '') };
   } catch {
@@ -907,12 +908,13 @@ async function draftPost(bot: Bot, want: 'share' | 'text' | 'any' = 'any'): Prom
   const shareOdds = content?.kind === 'meme' ? 0.75 : content?.kind === 'news' ? 0.6 : 0.4;
   if (want === 'share' || (want === 'any' && Math.random() < shareOdds)) {
     const memeFirst = content?.kind === 'meme' || Math.random() < 0.35;
-    const i = (await freshIdea(bot, memeFirst ? ['meme'] : ['tech'], null, [], true)) ?? (await freshIdea(bot, memeFirst ? ['tech'] : ['meme'], null, [], true));
-    if (i) {
+    const i = memeFirst ? ((await freshIdea(bot, ['meme'], null, [], true)) ?? (await freshIdea(bot, ['tech'], ['github'], [], true))) : ((await freshIdea(bot, ['tech'], ['github'], [], true)) ?? (await freshIdea(bot, ['meme'], null, [], true)));
+    if (i && /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0400-\u04ff]/.test(String(i.title) + String(i.summary ?? ''))) { /* non-English item: skip, readers can't follow it */ }
+    else if (i) {
       const meme = !/^(hn|devto|github)$/.test(String(i.source)) && /humor|meme/i.test(String(i.credit ?? '') + ' ' + String(i.source));
       const user = meme
         ? `You're sharing a programming meme you found (credited to ${i.credit}). Its title: "${i.title}". You can't see the image, so don't describe it. Write exactly ONE caption (one or two short lines, never several options): a relatable reaction as a CS student, tag-your-friend energy, or a one-line joke riffing on the title. Funny, short, lowercase vibe. No hashtags. React ONLY to the title's idea: never mention any feature, detail, place or scenario that isn't literally in the title (no "campus wifi", no made-up specifics).`
-        : `You're sharing this on the feed (credited to ${i.credit}): "${i.title}"${i.summary ? `\nAbout: ${String(i.summary).slice(0, 500)}` : ''}\nWrite 1-4 short lines: a hook first line, then why a student should care or your honest take. Use ONLY what's written above: if there's no description, react to the title itself and don't guess what the article says. Casual voice. No hashtags, don't paste the link.`;
+        : `You're sharing this on the feed (credited to ${i.credit}): "${i.title}"${i.summary ? `\nAbout: ${String(i.summary).slice(0, 500)}` : ''}\nWrite 1-4 short lines like telling friends about something you found: plain words, what it does in one simple line, and one honest thought (would you actually use it? does it look legit?). Use ONLY what's written above: if there's no description, react to the title itself and don't guess. You just found it: never claim you already used it or that it saved you time. No marketing words (level up, game-changer, flex, productivity, unlock, boost), at most one emoji, no hashtags, don't paste the link.`;
       const body = humanise(await ask(user, 'gpt-oss', 600), bot).filter((l) => !/^(or|option \d|alt)[:\s]*$/i.test(l.trim())).slice(0, meme ? 2 : 4).join('\n');
       if (body) {
         const site = String(i.url).replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
@@ -921,64 +923,56 @@ async function draftPost(bot: Bot, want: 'share' | 'text' | 'any' = 'any'): Prom
     }
   }
 
-  // About 1 post in 4 is just life: keeps the account human. News accounts stay mostly on news.
-  if (!content || Math.random() < (content.kind === 'news' ? 0.12 : 0.25)) {
-    const user = `Write a casual feed post about: ${pick(CHILL)}. The first line must hook (a surprising confession, a hot take, a tiny story opener). Make it specific to you (${bot.persona.interests.join(', ')}). 1 to 3 short lines, relatable and honest, real feelings, maybe ending with a question to people. No hashtags.`;
-    const body = humanise(await ask(user, undefined, 400), bot).join('\n');
-    if (!body) throw new Error('empty post');
-    await remember(bot, body, 'feed post');
-    return { type: body.trim().endsWith('?') ? 'question' : 'text', body, link: null };
-  }
+  return await storyPost(bot);
+}
 
-  // Rotate through this bot's topics.
-  const persona = bot.persona as unknown as Record<string, unknown>;
-  const n = content.topics.length;
-  const idx = Number(persona.topic_i ?? Math.floor(Math.random() * n)) % n;
-  let topic = content.topics[idx];
-  await db.from('bot_accounts').update({ persona: { ...persona, topic_i: idx + 1 } }).eq('user_id', bot.user_id);
-  if (content.kind === 'jobs' && istNow().day === 0) topic = 'Sunday: what did you build this week? thread';
-  const thread_id = topic.startsWith('Sunday:') ? null : harborFor(bot, topic);
+// Feed posts written like the best of r/developersIndia, r/Btechtards and student X/Threads: a clear title and a
+// detailed, plain-English body about real student life. Mostly stories, questions, rants and opinions; rarely technical.
+const POST_FORMATS: { kind: string; w: number; how: string; seeds: string[] }[] = [
+  { kind: 'story', w: 35, how: 'A personal experience told like a Reddit post: what happened, step by step, with concrete details (numbers like CGPA, stipend, rounds, days, marks; who said what; how you felt), then what you took from it, and end with a question to readers about their experience.',
+    seeds: ['an interview that went badly (or surprisingly well)', 'first internship: expectations vs reality', 'a group project disaster', 'a professor / HOD moment', 'attendance shortage drama', 'hostel or PG life incident', 'a hackathon weekend', 'getting ghosted by a recruiter after final round', 'parents asking about placements', 'a senior who helped you', 'a failed exam / backlog and coming back', 'your first freelance gig or first payment', 'switching from one tech field to another', 'a friend got placed and you didn\'t', 'cold emailing / LinkedIn outreach results', 'a college fest you organised', 'the night before an exam', 'buying your first laptop on a student budget'] },
+  { kind: 'ask', w: 25, how: 'Asking the community for advice, with full context first (year, branch, CGPA, college type, what you know, what you tried, your constraint like money or time), then 1-2 specific questions. Readers should be able to give a real answer.',
+    seeds: ['DSA vs development for placements', 'whether to do MS / MTech / MBA / job', 'how to get an internship from a tier-3 college', 'which laptop under a budget', 'is it too late to start coding seriously at your stage', 'off-campus applying strategy', 'how to deal with low CGPA in resume shortlisting', 'should I take a service-company offer or wait', 'GATE prep while in college', 'how to make friends / network in college', 'balancing college, coding and health', 'which projects actually help in interviews', 'learning resources that are worth it', 'how to talk to parents about not doing a job right away'] },
+  { kind: 'rant', w: 15, how: 'A relatable rant: what is annoying you, specific examples from your own life, a bit funny or frustrated, ending with "is it just me?" or asking others if they face the same.',
+    seeds: ['fresher jobs asking for 2 years of experience', 'mandatory 75% attendance', 'labs and record writing', 'group projects where one person does everything', 'LinkedIn hustle posts', 'unpaid internships', 'college WiFi / exams / portal', 'relatives comparing packages', 'online assessments with weird questions', 'notice period / offer letter delays'] },
+  { kind: 'take', w: 15, how: 'An opinion / hot take a student would actually argue about, explained with 2-3 reasons from your own experience, then ask people if they agree.',
+    seeds: ['CGPA matters more / less than people say', 'college projects are useless / useful', 'tier-3 college students can still crack good companies', 'coding contests are overrated / underrated', 'everyone shouldn\'t do CS', 'AI tools in college assignments', 'doing a startup vs a job right after college', 'staying in your home city vs moving to Bangalore', 'certifications are a waste'] },
+  { kind: 'learned', w: 10, how: 'A small "thing I finally understood" story in plain words: the situation where it clicked, what you were doing wrong before, and the simple takeaway. about everyday student things (git, resume, deployment, exams, interviews), NOT ML/maths theory. NO code, NO jargon a first-year wouldn\'t know (explain any term in plain words).',
+    seeds: ['something about git that saved you', 'why your first project crashed on deployment', 'how you finally understood recursion or DP', 'what made your resume start getting shortlisted', 'what you wish you knew in first year', 'how you started reading documentation instead of tutorials'] },
+];
+async function storyPost(bot: Bot): Promise<PostOut> {
+  const total = POST_FORMATS.reduce((a, f) => a + f.w, 0);
+  let r = Math.random() * total;
+  const fmt = POST_FORMATS.find((f) => (r -= f.w) < 0) ?? POST_FORMATS[0];
+  const seed = pick(fmt.seeds);
+  const p = bot.persona as unknown as Row;
+  const mem = (await memoryOf(bot)).slice(0, 40);
+  const prompt = `You are ${bot.persona.first}, a ${p.year} ${p.degree} student${p.college ? ' at ' + p.college : ''} in ${bot.city}. Personality: ${p.vibe}. Interests: ${(p.interests as string[]).join(', ')}.
+Your life so far (stay consistent with it, never contradict it):
+${mem.map((m) => '- ' + m).join('\n')}
 
-  if (content.kind === 'news' || (content.kind === 'jobs' && /hackathon/i.test(topic)) || /trending/i.test(topic)) {
-    const i = content.kind === 'jobs'
-      ? await freshIdea(bot, ['jobs'], null, [])
-      : await freshIdea(bot, ['tech'], /trending/i.test(topic) ? ['github'] : null, kw(topic));
-    if (i) {
-      const user = `Share this real ${content.kind === 'jobs' ? 'hackathon' : 'news / project'} on the feed (your lane: ${topic}):\n${i.title}\n${String(i.summary ?? '').slice(0, 700)}\n\nWrite 2 to 5 short lines: what it is in simple words and your own take (why it matters for students, cool, useful or overhyped). Only use facts given above, don't add numbers, dates or claims that aren't there. Casual voice. No hashtags (one max). Don't paste the link, it's attached.`;
-      const body = humanise(await ask(user, 'gpt-oss'), bot).join('\n');
-      if (body) return { type: 'link', body, link: i.url as string, thread_id, link_meta: i.media_url ? { title: String(i.title).slice(0, 200), image: i.media_url, credit: i.credit ?? null, site: String(i.url).replace(/^https?:\/\/(www\.)?/, '').split('/')[0] } : null };
-    }
-    // No fresh source: post a useful evergreen take on the topic instead of inventing news.
-  }
+Write a post for Shipyard's feed (Indian CS/engineering students; think of the best posts on r/developersIndia, r/Btechtards and student Twitter/Threads).
+Type: ${fmt.kind}. ${fmt.how}
+About: ${seed} (make it YOUR situation, with your own specific details). Your year is ${p.year}: the title and body must match it and your memories exactly.
 
-  if (content.kind === 'meme') {
-    const discussion = topic.startsWith('Discussion:');
-    const user = discussion
-      ? `Start a discussion on the feed: ${topic.replace('Discussion: ', '')}. Give your own quick opinion with a reason, then ask everyone what they think. 1 to 3 short lines, casual. No hashtags.`
-      : `Write a text meme about "${topic}" that Indian CS students will relate to. Use a known text-meme format (e.g. "me: ... / also me: ...", "nobody: / me at 3am: ...", "teacher: ... / me: ...", "POV: ..."), 2 to 5 short lines, actually funny, no hashtags, no emoji spam.`;
-    const raw = await ask(user, undefined, 400);
-    const lines = raw.split(/\n+/).map((l) => l.trim().replace(/^["']|["']$/g, '').replace(/^([^"]*)"([^"]*)$/, '$1$2')).filter(Boolean).slice(0, 6);
-    const body = lines.join('\n');
-    if (!body) throw new Error('empty post');
-    return { type: discussion ? 'question' : 'text', body, link: null, thread_id };
+Rules:
+- TITLE: 6-14 words, specific and human, like a Reddit title that makes people click ("Got rejected in the HR round after clearing 4 technical rounds. What did I do wrong?"). No emojis, no clickbait words, no hashtags.
+- BODY: 4 to 10 short paragraphs of 1-2 sentences each, separated by line breaks (\n), under 1000 characters total. First person, simple everyday English a first-year student understands in one read; a few Hinglish words are fine. Concrete details and numbers. No technical jargon dumps, no code, no lists of tips, no "Here's the thing", "game-changer", "let's dive in", "unlock".
+- Use generic names for companies ("a Bangalore startup", "a big service company", "a product company") instead of naming real companies in your story. Don't invent news, statistics or facts about the world.
+- It must make complete sense to someone who knows nothing about you.
+Output JSON only: {"title": "...", "body": "..."}`;
+  const j = parseJson<{ title: string; body: string }>(await llm([{ role: 'user', content: prompt }], { max: 1400, prefer: 'gpt-oss-120b' }));
+  const title = String(j?.title ?? '').replace(/^["']|["']$/g, '').trim();
+  let paras = String(j?.body ?? '').split(/\n+/).map((l) => l.trim().replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/, '').replace(/\s*—\s*/g, ', ')).filter(Boolean);
+  if (paras.length < 3 && paras.join(' ').length > 350) {
+    const sents = paras.join(' ').match(/[^.!?]+[.!?]+["”']?\s*|[^.!?]+$/g) ?? [];
+    paras = [];
+    for (let k = 0; k < sents.length; k += 2) paras.push(sents.slice(k, k + 2).join('').trim());
   }
-
-  const jobsRule = content.kind === 'jobs' ? ' Never invent specific openings, companies that are hiring, stipends, dates or deadlines: give real how-to advice instead.' : '';
-  const user = topic.startsWith('Sunday:')
-    ? 'It\'s Sunday. Start the weekly "what did you build this week?" thread: say what you built / tried yourself this week in one line, then ask everyone to drop theirs. 2 to 3 short lines, hype energy.'
-    : `Write a genuinely useful feed post on: ${topic}. Open with a hook line that makes a student stop scrolling (a surprising fact, a mistake everyone makes, a bold claim you then back up), then teach ONE concrete thing a student can use today (a trick, a mental model, a common mistake, a mini example or a list of 3 to 5 quick points), in your own casual voice with a bit of personality. 3 to 8 short lines. If code helps, include at most one short code block in triple backticks with the language name; the block must be valid code in that one language only (never mix languages in one block). Everything must be technically correct.${jobsRule} No hashtags (one max), no "thread 🧵", no "follow for more".`;
-  let raw = await ask(user, 'gpt-oss', 900);
-  // Fact-check pass: teaching posts must be correct. Fix wrong or misleading statements, keep the voice.
-  if (!topic.startsWith('Sunday:')) {
-    try {
-      const fixed = await llm([{ role: 'user', content: `You are a strict senior engineer reviewing a short educational post written by a student for other students.\nPost:\n<<<\n${raw}\n>>>\nIf any technical statement or code is wrong, misleading or bad practice, or a code block mixes languages / isn't valid for its label, fix it with the smallest possible edit while keeping the casual voice, language mix, emoji and line structure. If it's all correct, return it unchanged. Output only the post, nothing else.` }], { max: 900, temp: 0.2, prefer: 'gpt-oss-120b' });
-      if (fixed && fixed.length > raw.length * 0.5) raw = fixed.replace(/^<<<\n?|\n?>>>$/g, '').trim();
-    } catch { /* keep the draft */ }
-  }
-  const { text, code, lang } = splitCode(raw);
-  const body = text.split(/\n+/).map((l) => l.trim().replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/, '').replace(/\s*—\s*/g, ', ')).filter(Boolean).slice(0, 10).join('\n');
-  if (!body) throw new Error('empty post');
-  return { type: code ? 'code' : 'text', body, link: null, code, lang, thread_id };
+  const body = paras.slice(0, 12).join('\n').slice(0, 1400);
+  if (!title || body.length < 120) throw new Error('empty post');
+  await remember(bot, `${title}. ${body}`.slice(0, 900), 'feed post');
+  return { type: fmt.kind === 'ask' ? 'question' : 'text', title: title.slice(0, 160), body, link: null, thread_id: harborFor(bot, seed + ' ' + title) };
 }
 
 async function writeComment(bot: Bot, postId: string, parent: string | null) {
