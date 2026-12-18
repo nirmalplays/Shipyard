@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
   started = Date.now();
   const action = new URL(req.url).searchParams.get('action') ?? 'tick';
   try {
-    const out = action === 'collect' ? await collect() : action === 'pool' ? await watch() : action === 'chatter' ? await forceChatter() : action === 'test' ? await test(await req.json()) : await tick();
+    const out = action === 'collect' ? await collect() : action === 'pool' ? await watch() : action === 'chatter' ? await forceChatter() : action === 'backstory' ? await backstory((await req.json().catch(() => ({}))).username) : action === 'test' ? await test(await req.json()) : await tick();
     return json({ ok: true, ...out, llm: used });
   } catch (e) {
     return json({ ok: false, error: (e as Error).message, llm: used, errs }, 500);
@@ -71,21 +71,66 @@ function delay(bot: Bot, a: number, b: number) {
   const wake = minutesToWake(bot);
   return wake ? wake * 60 + rnd(60, 40 * 60) : rnd(a, b);
 }
-async function memoryOf(bot: Bot, user?: string | null) {
-  let q = db.from('bot_memory').select('fact, about_user').eq('bot_id', bot.user_id).order('id', { ascending: false }).limit(40);
-  if (user) q = q.or(`about_user.is.null,about_user.eq.${user}`);
-  else q = q.is('about_user', null);
-  const { data } = await q;
-  return ((data ?? []) as Row[]).slice(0, 25).reverse().map((m) => String(m.fact));
+const STOP = new Set(['what', 'when', 'where', 'which', 'with', 'your', 'have', 'that', 'this', 'there', 'they', 'from', 'about', 'like', 'just', 'were', 'been', 'will', 'would', 'could', 'should', 'yeah', 'okay']);
+function words(t: string) {
+  return new Set(t.toLowerCase().replace(/[^a-z0-9\u0900-\u0dff ]/g, ' ').split(/\s+/).filter((w) => w.length > 3 && !STOP.has(w)));
 }
-/** Remember what the bot just claimed about itself (stories, plans, likes) so later chats stay consistent. */
-async function remember(bot: Bot, said: string, context: string, user?: string | null) {
-  if (said.length < 12) return;
+/** What the bot remembers right now: everything it knows about this person, the backstory / past stories that match
+ *  what is being talked about, and its latest stories (so it doesn't contradict itself). */
+async function memoryOf(bot: Bot, user?: string | null, query = ''): Promise<string[]> {
+  const { data } = await db.from('bot_memory').select('id, fact, about_user, kind').eq('bot_id', bot.user_id)
+    .or(user ? `about_user.is.null,about_user.eq.${user}` : 'about_user.is.null').order('id', { ascending: false }).limit(500);
+  const rows = (data ?? []) as Row[];
+  const out: string[] = [];
+  const add = (r: Row) => { const f = String(r.fact); if (!out.includes(f)) out.push(f); };
+  rows.filter((r) => user && r.about_user === user).slice(0, 15).forEach(add); // about this person + what you told them
+  const q = words(query);
+  if (q.size) {
+    rows.filter((r) => !r.about_user)
+      .map((r) => ({ r, n: [...words(String(r.fact))].filter((w) => q.has(w)).length }))
+      .filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 10).forEach((x) => add(x.r));
+  }
+  rows.filter((r) => !r.about_user && r.kind === 'said').slice(0, 6).forEach(add);
+  rows.filter((r) => r.kind === 'core').reverse().forEach(add); // the whole life story, always
+  return out.slice(0, 70);
+}
+/** After a bot speaks, note what it claimed about its life (and to whom) and anything the other person shared about
+ *  themselves, so nothing is lost between chats. */
+async function remember(bot: Bot, said: string, context: string, user?: string | null, conv?: string | null) {
+  if (said.length < 6) return;
   try {
-    const out = await llm([{ role: 'user', content: `${bot.persona.first} just said this in a chat:\n"${said}"\n(context: ${context.slice(0, 600)})\n\nList any NEW personal facts or stories ${bot.persona.first} claimed about their own life (events, plans, family, friends, likes, things that happened), each as a short third-person note like "went to a hackathon in Kochi last weekend". Ignore opinions about the topic, tech explanations and greetings. Output only a JSON array of strings, [] if none.` }], { max: 300, temp: 0.2, prefer: '20b' });
-    const facts = (parseJson<string[]>(out) ?? []).filter((f) => typeof f === 'string' && f.length > 5).slice(0, 3);
-    if (facts.length) await db.from('bot_memory').insert(facts.map((f) => ({ bot_id: bot.user_id, fact: f.slice(0, 300), about_user: user ?? null })));
+    let recent = '';
+    let theirName = 'them';
+    if (conv) {
+      const { data: rm } = await db.from('messages').select('sender_id, body').eq('conversation_id', conv).is('deleted_at', null).order('created_at', { ascending: false }).limit(6);
+      const who_ = await names(((rm ?? []) as Row[]).map((m) => m.sender_id as string));
+      recent = ((rm ?? []) as Row[]).reverse().map((m) => `${m.sender_id === bot.user_id ? bot.persona.first : who_.get(m.sender_id as string)?.name ?? 'someone'}: ${String(m.body ?? '').slice(0, 300)}`).join('\n');
+      if (user) theirName = who_.get(user)?.name ?? (await names([user])).get(user)?.name ?? 'them';
+    }
+    const out = await llm([{ role: 'user', content: `Chat (${context}):\n${recent || bot.persona.first + ': ' + said}\n\n${bot.persona.first} just said: "${said}"\n\nExtract notes worth remembering. Output JSON {"me": [...], "them": [...]}.\n- "me": NEW personal facts or stories ${bot.persona.first} claimed about their own life (events, plans, family, friends, likes, things that happened), short third-person notes${user ? ` ending with "(told ${theirName})"` : ''}.\n- "them": facts ${theirName} shared about themselves (name, city, college year, what they study, plans, problems, likes, things they asked for help with), as short notes starting with "${theirName}".\nIgnore greetings, opinions about tech, explanations. Use [] when nothing.` }], { max: 400, temp: 0.2, prefer: '20b' });
+    const j = parseJson<{ me?: string[]; them?: string[] }>(out) ?? {};
+    const ok = (a?: string[]) => (Array.isArray(a) ? a : []).filter((f) => typeof f === 'string' && f.length > 5).slice(0, 4);
+    const rows = [
+      ...ok(j.me).map((f) => ({ bot_id: bot.user_id, fact: f.slice(0, 300), about_user: null, kind: 'said' })),
+      ...(user ? ok(j.them).map((f) => ({ bot_id: bot.user_id, fact: f.slice(0, 300), about_user: user, kind: 'user' })) : []),
+    ];
+    if (rows.length) await db.from('bot_memory').insert(rows);
   } catch { /* memory is best-effort */ }
+}
+/** One-time life story per bot: ~30 concrete, consistent memories they can draw on when asked about their life. */
+async function backstory(only?: string) {
+  const out: Record<string, number> = {};
+  for (const bot of await loadBots()) {
+    if (only && bot.username !== only) continue;
+    const { count } = await db.from('bot_memory').select('id', { count: 'exact', head: true }).eq('bot_id', bot.user_id).eq('kind', 'core');
+    if ((count ?? 0) >= 10) continue;
+    const p = bot.persona;
+    const raw = await llm([{ role: 'user', content: `Create a detailed, realistic life backstory for a fictional Indian college student, as 30 short first-hand memory notes in third person.\n\nWho: ${bot.name}, ${p.gender === 'f' ? 'female' : 'male'}, ${p.year} ${p.degree}, studies in ${bot.city}, from a ${p.mother_tongue}-speaking family, speaks ${(p.languages ?? ['English', 'Hindi']).join(', ')}. Personality: ${p.vibe}. Into: ${p.interests.join(', ')}.\n\nCover: hometown and the house they grew up in, parents' jobs, siblings, a pet or no pet, school days, how they got into coding, their first laptop, best friends (first names only) and a story with them, hostel or home life now, favourite food spots (generic like "the dosa stall near the bus stop"), a trip they took, a funny embarrassing moment, a hackathon or project story, an internship or placement worry, a crush or breakup story kept light, a habit, a fear, what they do on weekends, a recent small event this week.\nRules: plausible and specific, consistent with each other, no real college names, no real celebrities or brands as personal contacts, nothing sexual. Output only a JSON array of 30 strings, each like "${p.first} ...".` }], { max: 2500, temp: 0.9, prefer: 'gpt-oss-120b' });
+    const facts = (parseJson<string[]>(raw) ?? []).filter((f) => typeof f === 'string' && f.length > 8).slice(0, 34);
+    if (facts.length) await db.from('bot_memory').insert(facts.map((f) => ({ bot_id: bot.user_id, fact: f.slice(0, 300), about_user: null, kind: 'core' })));
+    out[bot.username] = facts.length;
+  }
+  return { backstory: out };
 }
 async function names(ids: string[]) {
   const { data } = await db.from('profiles').select('id, name, username, role').in('id', [...new Set(ids)]);
@@ -450,7 +495,7 @@ async function perform(bot: Bot, o: Row): Promise<{ ref?: string | null; body?: 
       if (!lines.length) return { body: '' };
       const ref = await say(bot, o.conversation_id as string, lines, null);
       if (offline || busy) await db.from('bot_accounts').update({ busy_until: new Date(Date.now() + (offline ? minutesToWakeAfter(bot) : rnd(25, 120)) * 60_000).toISOString() }).eq('user_id', bot.user_id);
-      await remember(bot, lines.join(' '), 'DM', o.target_user as string);
+      await remember(bot, lines.join(' '), 'DM', o.target_user as string, o.conversation_id as string);
       return { ref, body: lines.join('\n') };
     }
     case 'pool':
@@ -462,7 +507,7 @@ async function perform(bot: Bot, o: Row): Promise<{ ref?: string | null; body?: 
       else lines = [o.body as string];
       if (!lines.length) return { body: '' };
       const ref = await say(bot, o.conversation_id as string, lines, (o.reply_to_id as string) ?? null);
-      if (meta.gen) await remember(bot, lines.join(' '), 'group chat');
+      if (meta.gen) await remember(bot, lines.join(' '), 'group chat', (o.target_user as string) ?? null, o.conversation_id as string);
       return { ref, body: lines.join('\n') };
     }
     case 'post': {
@@ -546,7 +591,7 @@ async function replyInChat(bot: Bot, conv: string, mode: 'dm' | 'group' | 'join'
     }
     if (!conv_.length || conv_[conv_.length - 1].role !== 'user') return [];
     if (conv_[0].role === 'assistant') conv_.unshift({ role: 'user', content: '(chat started)' });
-    const mem = await memoryOf(bot, other);
+    const mem = await memoryOf(bot, other, conv_.slice(-3).map((m) => m.content).join(' '));
     const dmText = conv_.slice(-12).map((m) => `${m.role === 'assistant' ? bot.persona.first : o?.name ?? 'them'}: ${m.content}`).join('\n');
     for (let attempt = 0; attempt < 2; attempt++) {
       const lines = humanise(await llm([{ role: 'system', content: chatSystem(bot, where, mem, extra) }, ...conv_], { max: 1500, prefer: 'nemotron-3-ultra' }), bot).slice(0, 2);
@@ -563,7 +608,7 @@ async function replyInChat(bot: Bot, conv: string, mode: 'dm' | 'group' | 'join'
   const user = mode === 'join'
     ? `Recent messages (oldest first):\n${transcript}\n\nJump into this conversation naturally like a friend in the group would. Respond to the LATEST messages (especially anything a real person just asked or said: answer them directly), react, add your take, or share a short story / experience of your own that fits. Stay on what's actually being discussed. One or two short texts. Don't greet everyone.`
     : `Chat (oldest first, with times):\n${transcript}\n\n${tw?.name ?? 'Someone'} ${replyTo ? 'tagged or replied to you' : 'is talking to you'}: "${msgText(target).slice(0, 500)}"\nWrite your reply to them.`;
-  const mem = await memoryOf(bot);
+  const mem = await memoryOf(bot, target.sender_id as string, msgs.slice(-4).map((m) => msgText(m)).join(' '));
   for (let attempt = 0; attempt < 2; attempt++) {
     const lines = humanise(await llm([{ role: 'system', content: chatSystem(bot, where, mem, extra) }, { role: 'user', content: user }], { max: 1500, prefer: 'nemotron-3-ultra' }), bot).slice(0, 2);
     if (lines.length && (await makesSense(transcript, lines.join('\n'), bot.persona.first))) return lines;
@@ -717,12 +762,12 @@ async function test(b: { username: string; history: { from: 'them' | 'me'; text:
     const transcript = b.group.map((g) => `${g.name}: ${g.text}`).join('\n');
     const last = b.group[b.group.length - 1];
     const user = `Recent messages (oldest first):\n${transcript}\n\n${last.name} tagged or replied to you: "${last.text}"\nWrite your reply to them (you can use their name or not).`;
-    const raw = await llm([{ role: 'system', content: chatSystem(bot, 'You\'re in The Pool, the big group chat everyone on Shipyard is in.', await memoryOf(bot)) }, { role: 'user', content: user }], { max: 1500, prefer: b.prefer ?? 'nemotron-3-ultra' });
+    const raw = await llm([{ role: 'system', content: chatSystem(bot, 'You\'re in The Pool, the big group chat everyone on Shipyard is in.', await memoryOf(bot, null, b.group!.map((g) => g.text).join(' '))) }, { role: 'user', content: user }], { max: 1500, prefer: b.prefer ?? 'nemotron-3-ultra' });
     return { raw, lines: humanise(raw, bot).slice(0, 2) };
   }
   const conv: Msg[] = b.history.map((h) => ({ role: h.from === 'me' ? 'assistant' : 'user', content: h.text }));
   const sn = await snippets(bot);
-  const raw = await llm([{ role: 'system', content: chatSystem(bot, conv.filter((m) => m.role === 'assistant').length < 3 ? 'Someone from the app just messaged you in DMs. You have NEVER talked to them before: they\'re a stranger. Treat it like a first chat with a new person: greet back simply, maybe ask their name, where they\'re from or what they study. Friendly but not overly familiar: no "did you eat", no pet names, no pretending you know them.' : 'You\'re in a private DM with someone from the app; you\'ve chatted a few times.', await memoryOf(bot)) }, ...conv], { max: 1500, prefer: b.prefer ?? 'nemotron-3-ultra' });
+  const raw = await llm([{ role: 'system', content: chatSystem(bot, conv.filter((m) => m.role === 'assistant').length < 3 ? 'Someone from the app just messaged you in DMs. You have NEVER talked to them before: they\'re a stranger. Treat it like a first chat with a new person: greet back simply, maybe ask their name, where they\'re from or what they study. Friendly but not overly familiar: no "did you eat", no pet names, no pretending you know them.' : 'You\'re in a private DM with someone from the app; you\'ve chatted a few times.', await memoryOf(bot, null, conv.slice(-3).map((m) => m.content).join(' '))) }, ...conv], { max: 1500, prefer: b.prefer ?? 'nemotron-3-ultra' });
   return { raw, lines: humanise(raw, bot) };
 }
 

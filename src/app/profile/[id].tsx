@@ -18,6 +18,8 @@ import { Sheet } from '../../components/Sheet';
 import { FOLLOW_LABEL, followState } from '../../components/ExploreCards';
 import { Button, Empty, Icon, MonoLabel, Tile, useWide } from '../../components/ui';
 import { WinComposer } from '../../components/WinComposer';
+import { MediaViewer } from '../../components/MediaViewer';
+import { useAvatarSource } from '../../data/avatars';
 import { builderId } from '../../data/rep';
 import { BadgeItem, loadActivityDays, loadBadgeBoard, loadRewardProfile, nextStreakMilestone, rankPath, RewardProfile, useFlair } from '../../data/rewards';
 import { followCounts } from '../../data/social';
@@ -46,6 +48,9 @@ export default function Profile() {
   const u = state.users[id];
   const cloud = mode === 'cloud';
   const [tab, setTab] = useState<Tab>('Posts');
+  // Tap the profile photo to see it full screen (pinch / double-tap to zoom), like Instagram and WhatsApp.
+  const photo = useAvatarSource(id);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const [sheet, setSheet] = useState<null | 'status' | 'menu' | 'report' | 'win'>(null);
   const [error, setError] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
@@ -163,9 +168,16 @@ export default function Profile() {
       <ProfileEffect art={flair?.effect?.art} width={cardW} height={cardH || 260} />
       <View style={{ paddingHorizontal: 16, paddingBottom: 16, marginTop: -40 }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-          <View style={{ borderRadius: 28, backgroundColor: c.s1, padding: 2 }}>
+          <Pressable
+            onPress={photo ? () => { haptic('tap'); setPhotoOpen(true); } : undefined}
+            disabled={!photo}
+            accessibilityRole="imagebutton"
+            accessibilityLabel={`View ${u.name}'s profile photo`}
+            style={{ borderRadius: 28, backgroundColor: c.s1, padding: 2 }}
+          >
             <AvatarWithFrame userId={u.id} name={u.name} size={78} square flair={flair} live />
-          </View>
+          </Pressable>
+          <MediaViewer media={photoOpen && photo ? { kind: 'image', url: photo.uri, name: `${u.name}.jpg` } : null} onClose={() => setPhotoOpen(false)} />
           <View style={{ flexDirection: 'row', gap: 6, paddingBottom: 4 }}>
             <RankPill rank={path.rank} />
             {flair?.pro || rp?.pro ? <ProTag /> : null}
