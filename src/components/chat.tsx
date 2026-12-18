@@ -584,6 +584,9 @@ export function Composer({
     haptic('tap');
     actions.sendMessage(conversationId, { body, tag, parentId, replyToId: replyTo?.id, ...extra });
     setText('');
+    // Android keyboards can re-commit the word being composed after a state-only clear, leaving the sent text in the box.
+    inputRef.current?.clear();
+    setTimeout(() => inputRef.current?.clear(), 30);
     onClearReply?.();
   };
 
