@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
   started = Date.now();
   const action = new URL(req.url).searchParams.get('action') ?? 'tick';
   try {
-    const out = action === 'collect' ? await collect() : action === 'pool' ? await watch() : action === 'chatter' ? await forceChatter() : action === 'backstory' ? await backstory((await req.json().catch(() => ({}))).username) : action === 'test' ? await test(await req.json()) : await tick();
+    const out = action === 'collect' ? await collect() : action === 'pool' ? await watch() : action === 'chatter' ? await forceChatter(await req.json().catch(() => ({}))) : action === 'backstory' ? await backstory((await req.json().catch(() => ({}))).username) : action === 'test' ? await test(await req.json()) : await tick();
     return json({ ok: true, ...out, llm: used });
   } catch (e) {
     return json({ ok: false, error: (e as Error).message, llm: used, errs }, 500);
@@ -210,20 +210,34 @@ async function tick(fast = false) {
   // Untagged replies: a member writes in the Pool within 5 min of a bot's message (and isn't tagging anyone):
   // the last bot that spoke answers.
   {
-    const { data: recent } = await db.from('messages').select('id, sender_id, body, created_at').eq('conversation_id', 'pool').is('deleted_at', null)
-      .gte('created_at', new Date(Date.now() - 15 * 60_000).toISOString()).order('created_at');
+    const { data: recent } = await db.from('messages').select('id, sender_id, body, created_at, reply_to_id').eq('conversation_id', 'pool').is('deleted_at', null)
+      .gte('created_at', new Date(Date.now() - 60 * 60_000).toISOString()).order('created_at');
     const list = (recent ?? []) as Row[];
     const isBot = (id: string) => byId.has(id);
+    const { data: fx } = await db.from('bot_handled').select('ref').eq('kind', 'focus').gte('created_at', new Date(Date.now() - 45 * 60_000).toISOString());
+    const focusUsers = new Set(((fx ?? []) as Row[]).map((r) => String(r.ref).split(':')[0]));
     for (let i = 0; i < list.length; i++) {
       const m = list[i];
       const sid = m.sender_id as string;
       if (isBot(sid) || sid === 'system' || sid === 'bot') continue;
       if (/@[a-z0-9_.]{3,}/i.test(String(m.body ?? ''))) continue; // tags are handled as mentions
+      if (Date.now() - Date.parse(m.created_at as string) > 15 * 60_000) continue;
+      const byMsg = new Map(list.map((x) => [x.id as string, x]));
+      const repliedTo = m.reply_to_id ? byMsg.get(m.reply_to_id as string) : null;
+      if (repliedTo && !isBot(repliedTo.sender_id as string)) continue; // talking to another member
+      // Who is this member talking with? A bot that answered them in the last hour (their back-and-forth), or else
+      // a bot that spoke in the 5 minutes before this message.
       let lastBot: Row | null = null;
       for (let j = i - 1; j >= 0; j--) {
-        if (isBot(list[j].sender_id as string)) { lastBot = list[j]; break; }
+        const x = list[j];
+        if (!isBot(x.sender_id as string)) continue;
+        const toThem = x.reply_to_id && byMsg.get(x.reply_to_id as string)?.sender_id === sid;
+        const justBefore = Date.parse(m.created_at as string) - Date.parse(x.created_at as string) <= (focusUsers.has(sid) ? 30 : 5) * 60_000;
+        if (toThem || justBefore) { lastBot = x; break; }
       }
-      if (!lastBot || Date.parse(m.created_at as string) - Date.parse(lastBot.created_at as string) > 5 * 60_000) continue;
+      if (!lastBot) continue;
+      // If they chatted with another member after the bot's message, this isn't for the bot.
+      if (list.slice(list.indexOf(lastBot) + 1, i).some((x) => x.sender_id !== sid && !isBot(x.sender_id as string) && byMsg.get(x.reply_to_id as string)?.sender_id === sid)) continue;
       // Only the member's newest message, and not if a bot already answered after it.
       if (list.slice(i + 1).some((x) => isBot(x.sender_id as string) || x.sender_id === sid)) continue;
       const b = byId.get(lastBot.sender_id as string)!;
@@ -333,7 +347,29 @@ async function tick(fast = false) {
       }
     }
   }
-  if (!fast && S.pool_chatter !== false && !silentHour && inbox.pool_pending === 0 && inbox.chatter_today < 14 && (hour >= 9 || hour < 1) && quietFor > quietMin && Math.random() < 0.3) {
+  // Someone is online and the Pool is quiet (only them, or a couple of people): make them the centre of attention and
+  // let the bots carry the conversation around them. Once per member per 6 hours, a capped number a day.
+  if (!fast && S.pool_focus !== false && (hour >= 8 || hour < 2) && inbox.pool_pending === 0) {
+    const people = await onlineHumans(bots);
+    if (people.length && people.length <= 3) {
+      const { data: rec } = await db.from('messages').select('sender_id').eq('conversation_id', 'pool').is('deleted_at', null).gte('created_at', new Date(now - 15 * 60_000).toISOString());
+      const humanMsgs = ((rec ?? []) as Row[]).filter((m) => !byId.has(m.sender_id as string) && !['system', 'bot'].includes(m.sender_id as string)).length;
+      const dayStart = new Date(now - ((now + 5.5 * 3600_000) % 86_400_000)).toISOString();
+      const { count: today } = await db.from('bot_handled').select('ref', { count: 'exact', head: true }).eq('kind', 'focus').gte('created_at', dayStart);
+      if (humanMsgs < 3 && (today ?? 0) < Number(S.pool_focus_per_day ?? 15)) {
+        for (const p of people.sort(() => Math.random() - 0.5)) {
+          const { data: lately } = await db.from('bot_handled').select('ref').eq('kind', 'focus').like('ref', `${p.id}:%`).gte('created_at', new Date(now - 6 * 3600_000).toISOString()).limit(1);
+          if (lately?.length) continue;
+          const ref = `${p.id}:${now}`;
+          await db.from('bot_handled').insert({ kind: 'focus', ref, bot_id: bots[0].user_id });
+          chatted = await chatter(bots, inbox, S, p).catch(() => 0);
+          if (!chatted) await db.from('bot_handled').delete().eq('kind', 'focus').eq('ref', ref);
+          break;
+        }
+      }
+    }
+  }
+  if (!fast && !chatted && S.pool_chatter !== false && !silentHour && inbox.pool_pending === 0 && inbox.chatter_today < 14 && (hour >= 9 || hour < 1) && quietFor > quietMin && Math.random() < 0.3) {
     chatted = await chatter(bots, inbox, S).catch(() => 0);
   }
   // Join in when real members are talking in the Pool (not tagged): one bot, now and then.
@@ -420,67 +456,114 @@ async function makesSense(context: string, candidate: string, who: string) {
 // ---------------------------------------------------------------- chatter
 const SEEDS = [
   'what everyone is eating tonight / mess food', 'placement and internship stress', 'a bug that ate their whole evening', 'weekend plans',
-  'exams / internals coming up', 'which laptop or keyboard to buy', 'some new AI tool everyone is talking about', 'last night\'s cricket match',
-  'the weather / rain', 'college fest happening', 'late night coding sessions', 'favourite VS Code theme or font', 'DSA vs development, what to focus on',
-  'a show or movie they are watching', 'chai vs coffee', 'leetcode contest this week', 'hackathon ideas', 'first salary / stipend plans',
-  'group project teammate who does nothing', 'a meme situation from class',
+  'exams / internals coming up', 'which laptop or keyboard to buy', 'an AI tool one of them actually used this week', 'cricket',
+  'the weather / rain', 'an upcoming college fest', 'late night coding sessions', 'favourite VS Code theme or font', 'DSA vs development, what to focus on',
+  'a show or movie they are watching', 'chai vs coffee', 'hackathon ideas', 'first salary / stipend plans',
+  'group project teammate who does nothing', 'something funny that happened in class', 'a side project they are stuck on', 'resume / portfolio struggles',
+  'sleep schedule being destroyed', 'hostel / PG life', 'commute to college', 'a teacher who gives surprise tests', 'learning a new language or framework',
 ];
-async function chatter(bots: Bot[], inbox: Row, S: Record<string, unknown>) {
-  const up = bots.filter((b) => awake(b)).sort(() => Math.random() - 0.5);
+let dryRun: string[] | null = null;
+/** Awake and not in a busy spell. */
+const free = (b: Bot) => awake(b) && !((b as BotX).busy_until && Date.parse((b as BotX).busy_until!) > Date.now());
+/** Recent bot lines in the Pool, so a new session never repeats an opener, a joke or a topic. */
+async function recentBotLines(bots: Bot[], n = 40) {
+  const { data } = await db.from('messages').select('body').eq('conversation_id', 'pool').in('sender_id', bots.map((b) => b.user_id)).is('deleted_at', null)
+    .order('created_at', { ascending: false }).limit(n);
+  return ((data ?? []) as Row[]).map((m) => String(m.body ?? '').slice(0, 90)).filter(Boolean);
+}
+const CHAT_RULES = `Rules: real WhatsApp rhythm, short, mostly lowercase, no full stops, banter and reactions ("lol", "nooo", "wait what", "😭"). Casual English; at most an occasional single Hindi word. Slang sparingly: "bro" at most ONCE in the whole conversation, same for "fr" and "ngl". Every message must clearly respond to the one before it, a stranger can follow it. Never invent facts, news, numbers, stats, releases or "studies"; only personal opinions, plans and small stories. Never say the Pool/chat is quiet or dead. Not cringe, not ad-like, no hashtags.`;
+
+/** A group chat moment in the Pool. With `focus`, the only real person around is made the centre of it: greeted by name
+ *  and asked about themselves, so they have an easy reason to reply. */
+async function chatter(bots: Bot[], inbox: Row, S: Record<string, unknown>, focus?: Row | null) {
+  const up = bots.filter(free).sort(() => Math.random() - 0.5);
   if (up.length < 2) return 0;
-  const cast = up.slice(0, Math.random() < 0.5 ? 2 : 3);
-  let topic = pick(SEEDS);
-  if (Math.random() < 0.4) {
-    const { data } = await db.from('bot_ideas').select('title, url').in('source', ['devto', 'github']).order('created_at', { ascending: false }).limit(15);
-    if (data?.length) topic = 'this tech news: ' + pick(data as Row[]).title;
-  }
+  const cast = up.slice(0, focus ? 2 : Math.random() < 0.5 ? 2 : 3);
+  const said = await recentBotLines(bots);
+  const topic = pick(SEEDS);
   const reCands = (inbox.reengage as Row[]) ?? [];
-  const target = S.reengage !== false && Number(inbox.reengaged_today) < Number(S.reengage_per_day ?? 3) && reCands.length && Math.random() < 0.5 ? reCands[0] : null;
-  const sn = await snippets(cast[0], 8);
+  const target = !focus && S.reengage !== false && Number(inbox.reengaged_today) < Number(S.reengage_per_day ?? 3) && reCands.length && Math.random() < 0.5 ? reCands[0] : null;
+  const sn = await snippets(cast[0], 6);
   const ctx = await poolContext(12);
-  const entry = ctx.quietMin > 20
-    ? `The Pool has been quiet for ${Math.round(ctx.quietMin)} minutes. The FIRST message must enter naturally like a person would: a casual greeting or check-in to the group (e.g. "heyy anyone around?", "hii guys, what's everyone up to", "yo pool's so quiet today 😭"), then the others respond to that, and only then does the topic come up naturally. Never open with a random statement out of nowhere.`
-    : 'People were just talking: the first message must react to or continue the latest messages above, then it can drift to the topic naturally.';
+  let body: string;
+  if (focus) {
+    const { data: mrows } = await db.from('bot_memory').select('fact').eq('bot_id', cast[0].user_id).eq('about_user', focus.id).order('id', { ascending: false }).limit(8);
+    const facts = ((mrows ?? []) as Row[]).map((r) => String(r.fact));
+    const about = [focus.role && `into ${focus.role}`, (focus.stack as string[])?.length && `uses ${(focus.stack as string[]).slice(0, 4).join(', ')}`, focus.college && `studies at ${focus.college}`, focus.bio && `bio: "${String(focus.bio).slice(0, 140)}"`].filter(Boolean).join('; ');
+    body = `${focus.name} (@${focus.username}) just opened the app and is the only real person around right now. Make THEM the centre of attention: the bots are happy to see them and pull them into the chat.
+What we know about ${focus.name}: ${about || 'not much yet'}.
+${facts.length ? `${cast[0].persona.first} remembers about them: ${facts.join(' | ')}\n` : ''}Flow: 2 to 4 messages. ${cast[0].persona.first} greets them warmly by tagging @${focus.username} exactly once (like a friend noticing them come online; in your own words, vary it, don't default to "ayy"), then asks them ONE easy, specific question they'd enjoy answering: about their day, what they're building or studying${focus.college ? ', their college' : ''}, or something from what we know/remember about them. ${cast[1].persona.first} reacts and adds a playful line or a second light question so it feels like two friends hyping them up. End on the question so ${focus.name} has an obvious reason to reply. IMPORTANT: ${focus.name} has NOT replied yet, so nobody reacts as if they answered (no "wow that sounds cool"). No shared history ("like last time", places you went together) unless it is in the memories above. Never claim they said, did or bragged about anything; only ask. Don't call them dead or ghosting. Don't interrogate, don't overdo the welcome, don't pretend to know things about them that aren't listed above.`;
+  } else {
+    const entry = ctx.quietMin > 20
+      ? 'The Pool had a gap. The FIRST message enters like a person would: a short casual line to the group that starts something (a question, a small rant, something that just happened to them), then the others respond.'
+      : 'People were just talking: the first message reacts to or continues the latest messages above, then it can drift naturally.';
+    body = `${entry}
+Topic to drift into: ${topic}.
+${target ? `Somewhere in the middle, one of them tags @${target.username} (${target.name}, into ${target.role || 'coding'}${(target.stack as string[])?.length ? ', ' + (target.stack as string[]).slice(0, 3).join('/') : ''}) in a natural friendly way, asking their opinion on the topic. Write the tag exactly as @${target.username}. Only one tag.\n` : ''}Flow: one slides in, another joins, they talk like friends, then it winds down. 4 to 7 messages. End with an open question or opinion anyone in the group could jump into.`;
+  }
   const prompt = `Write a short, realistic group chat moment in "The Pool", the main group chat of Shipyard (an app for Indian CS students and devs).
 What was said in the Pool recently (oldest first, with times):
 ${ctx.text}
 
-${entry}
 People talking:
 ${cast.map((b) => `- ${b.persona.first}: ${who(b)}`).join('\n')}
-Topic to drift into: ${topic}.
-${target ? `Somewhere in the middle, one of them tags @${target.username} (${target.name}, into ${target.role || 'coding'}${(target.stack as string[])?.length ? ', ' + (target.stack as string[]).slice(0, 3).join('/') : ''}) in a natural friendly way: why they've gone so quiet, where they've been, or asking their opinion on the topic. Write the tag exactly as @${target.username}. Only one tag.\n` : ''}
-Flow: one bot slides in (greeting or picking up the earlier thread), another bot joins in naturally, they talk for a while like friends, then it winds down or drifts on. Rules: 4 to 8 messages total. It must read as one coherent conversation: every message clearly responds to the previous one, a stranger can follow it. Real WhatsApp rhythm: short, mostly lowercase, no full stops, light slang (bro, lol, fr, ngl), banter, reactions like "lol", "nooo", "😭". Write in casual English; at most an occasional single Hindi/Tamil word, never whole sentences in another language. Someone can send two texts in a row. Not cringe, not wholesome-ad-like, no hashtags.
-Style reference (rhythm only, never reuse names or content):
+${body}
+${CHAT_RULES}
+${said.length ? `Already said by bots recently. Do NOT repeat or paraphrase any of these openers, jokes or topics:\n${said.slice(0, 30).map((s) => '- ' + s).join('\n')}\n` : ''}Style reference (rhythm only, never reuse names or content):
 ${sn.join('\n---\n')}
 Output only JSON: [{"who": "<first name>", "text": "<message>"}]`;
-  const lines = parseJson<{ who: string; text: string }[]>(await llm([{ role: 'user', content: prompt }], { max: 1200, prefer: 'gpt-oss' }));
-  if (!Array.isArray(lines) || lines.length < 2) return 0;
-  if (!(await makesSense(ctx.text, lines.map((l) => `${l.who}: ${l.text}`).join('\n'), 'the group'))) return 0;
+  const lines = parseJson<{ who: string; text: string }[]>(await llm([{ role: 'user', content: prompt }], { max: 1500, prefer: 'gpt-oss-120b' }));
+  if (!Array.isArray(lines) || lines.length < 2) { dryRun?.push('(no json)'); return 0; }
+  dryRun?.push(...lines.map((l) => `draft ${l.who}: ${l.text}`));
+  if (!(await makesSense(ctx.text + (focus ? `\n(${focus.name} @${focus.username} just came online and is the only one around: the bots greet them and pull them into the chat)` : ''), lines.map((l) => `${l.who}: ${l.text}`).join('\n'), 'the group'))) { dryRun?.push('(makesSense rejected)'); return 0; }
   const session = crypto.randomUUID();
-  let t = rnd(5, 40);
+  let t = focus ? rnd(8, 30) : rnd(5, 40);
   const rows: Row[] = [];
-  for (const l of lines.slice(0, 9)) {
+  for (const l of lines.slice(0, focus ? 4 : 8)) {
     const b = cast.find((c) => c.persona.first.toLowerCase() === String(l.who).toLowerCase().trim()) ?? null;
     const text = b ? humanise(String(l.text ?? ''), b).join(' ') : '';
     if (!b || !text) continue;
-    const tagged = target && text.includes('@' + target.username);
+    const tagTo = focus && text.includes('@' + focus.username) ? focus : target && text.includes('@' + target.username) ? target : null;
     rows.push({
       bot_id: b.user_id, kind: 'pool', conversation_id: 'pool', body: text.slice(0, 600), send_at: later(t),
-      meta: tagged ? { session, reengage: target!.id } : { session }, target_user: tagged ? target!.id : null,
+      meta: { session, ...(focus ? { focus: focus.id } : {}), ...(tagTo && !focus ? { reengage: tagTo.id } : {}) }, target_user: tagTo ? tagTo.id : null,
     });
-    t += rnd(12, 95) + text.length * 1.2;
+    t += rnd(10, 60) + text.length * 1.1;
   }
   if (rows.length < 2) return 0;
+  if (focus && !rows.some((r) => r.target_user === focus.id)) { dryRun?.push('(no tag survived)'); return 0; } // the whole point is pulling them in
+  if (dryRun) { dryRun.push(...rows.map((r) => `${bots.find((b) => b.user_id === r.bot_id)?.persona.first}: ${r.body}`)); return rows.length; }
   await db.from('bot_outbox').insert(rows);
   return rows.length;
 }
 
+const FOCUS_RULE = 'This member is the only real person in the Pool right now and the bots are keeping them company: they are the centre of attention. React to what they actually said with real interest, add a little of your own take or story, and keep it going with ONE light follow-up question to them when it fits (not every time, never an interview). Talk to them, not to the other bots.';
+/** Real members online right now (heartbeat in the last 3 min), not bots, not banned, not AI accounts. */
+async function onlineHumans(bots: Bot[]) {
+  const { data } = await db.from('presence').select('user_id, last_seen_at').gte('last_seen_at', new Date(Date.now() - 3 * 60_000).toISOString());
+  const botIds = new Set(bots.map((b) => b.user_id));
+  const ids = ((data ?? []) as Row[]).map((p) => p.user_id as string).filter((id) => !botIds.has(id) && !['system', 'bot'].includes(id));
+  if (!ids.length) return [];
+  const { data: profs } = await db.from('profiles').select('id, username, name, role, stack, college, bio, banned, is_ai').in('id', ids);
+  return ((profs ?? []) as Row[]).filter((p) => !p.banned && !p.is_ai && p.username);
+}
+/** Is a focus session (bots carrying the chat around this member) active? */
+async function focusActive(user: string) {
+  const { data } = await db.from('bot_handled').select('ref').eq('kind', 'focus').like('ref', `${user}:%`).gte('created_at', new Date(Date.now() - 45 * 60_000).toISOString()).limit(1);
+  return !!data?.length;
+}
+
 /** Admin / testing: start a Pool conversation now (queued with human gaps, sent by the next ticks). */
-async function forceChatter() {
+async function forceChatter(o: { username?: string; dry?: boolean } = {}) {
   const bots = await loadBots();
   const { data: inbox } = await db.rpc('_bots_inbox');
-  return { chatter: await chatter(bots, inbox, await settings()) };
+  let focus: Row | null = null;
+  if (o.username) focus = (await db.from('profiles').select('id, username, name, role, stack, college, bio').eq('username', o.username).maybeSingle()).data;
+  dryRun = o.dry ? [] : null;
+  const n = await chatter(bots, inbox, await settings(), focus);
+  const out = { chatter: n, lines: dryRun };
+  dryRun = null;
+  return out;
 }
 
 // ---------------------------------------------------------------- send
@@ -558,13 +641,20 @@ async function perform(bot: Bot, o: Row): Promise<{ ref?: string | null; body?: 
     case 'pool':
     case 'chat': {
       let lines: string[];
-      if (meta.gen === 'reply') lines = await replyInChat(bot, o.conversation_id as string, 'group', meta.msg as string);
-      else if (meta.gen === 'join') lines = await replyInChat(bot, o.conversation_id as string, 'join');
+      const focusUser = (meta.focus as string) ?? (o.target_user && meta.gen && (await focusActive(o.target_user as string)) ? (o.target_user as string) : null);
+      const fx = focusUser && meta.gen ? FOCUS_RULE : '';
+      if (meta.gen === 'reply') lines = await replyInChat(bot, o.conversation_id as string, 'group', meta.msg as string, fx);
+      else if (meta.gen === 'join') lines = await replyInChat(bot, o.conversation_id as string, 'join', undefined, fx);
       else if (meta.write) lines = await opener(bot);
       else lines = [o.body as string];
       if (!lines.length) return { body: '' };
       const ref = await say(bot, o.conversation_id as string, lines, (o.reply_to_id as string) ?? null);
       if (meta.gen) await remember(bot, lines.join(' '), 'group chat', (o.target_user as string) ?? null, o.conversation_id as string);
+      // Carrying the chat for someone who's alone in the Pool: now and then a second bot chimes in on what they said.
+      if (focusUser && meta.gen === 'reply' && Math.random() < 0.4) {
+        const other = [...byIdGlobal.values()].filter((b) => b.user_id !== bot.user_id && free(b));
+        if (other.length) await db.from('bot_outbox').insert({ bot_id: pick(other).user_id, kind: 'pool', conversation_id: 'pool', target_user: focusUser, meta: { gen: 'join', focus: focusUser }, send_at: later(rnd(40, 110)) });
+      }
       return { ref, body: lines.join('\n') };
     }
     case 'post': {
@@ -667,11 +757,17 @@ async function replyInChat(bot: Bot, conv: string, mode: 'dm' | 'group' | 'join'
   const tw = who_.get(target.sender_id as string);
   const { data: c } = await db.from('conversations').select('kind, title').eq('id', conv).single();
   const where = c?.kind === 'pool' ? 'You\'re in The Pool, the big group chat everyone on Shipyard is in.' : `You're in the group chat "${c?.title ?? ''}".`;
+  const byMsgId = new Map(msgs.map((m) => [m.id as string, m]));
+  const nameOf = (id: string) => (id === bot.user_id ? bot.persona.first + ' (you)' : who_.get(id)?.name ?? 'someone');
   const transcript = msgs.filter((m) => !['welcome', 'system'].includes(m.type as string))
-    .map((m) => `[${agoText(m.created_at as string)}] ${m.sender_id === bot.user_id ? bot.persona.first + ' (you)' : who_.get(m.sender_id as string)?.name ?? 'someone'}: ${msgText(m).slice(0, 400)}`).join('\n');
+    .map((m) => {
+      const rt = m.reply_to_id ? byMsgId.get(m.reply_to_id as string) : null;
+      const to = rt ? ` (replying to ${nameOf(rt.sender_id as string)}: "${msgText(rt).slice(0, 40)}")` : '';
+      return `${m.id === target?.id ? '>>> ' : ''}[${agoText(m.created_at as string)}] ${nameOf(m.sender_id as string)}${to}: ${msgText(m).slice(0, 400)}`;
+    }).join('\n');
   const user = mode === 'join'
     ? `Recent messages (oldest first):\n${transcript}\n\nJump into this conversation naturally like a friend in the group would. Respond to the LATEST messages (especially anything a real person just asked or said: answer them directly), react, add your take, or share a short story / experience of your own that fits. Stay on what's actually being discussed. One or two short texts. Don't greet everyone.`
-    : `Chat (oldest first, with times):\n${transcript}\n\n${tw?.name ?? 'Someone'} ${replyTo ? 'tagged or replied to you' : 'is talking to you'}: "${msgText(target).slice(0, 500)}"\nWrite your reply to them.`;
+    : `Group chat (oldest first). Lines marked "(replying to ...)" show who was talking to whom:\n${transcript}\n\nThe message marked >>> is from ${tw?.name ?? 'someone'} and is for you: "${msgText(target).slice(0, 500)}"\nReply to THAT message only. Other lines may be side conversations between other people: don't react to them, don't assume they're about you, don't bring up their secrets or jokes. If they just greeted or tagged you ("supp", "hi", "where are you all"), greet back simply and say what you're up to. If they asked you something, answer it directly. Write your reply.`;
   const mem = await memoryOf(bot, target.sender_id as string, msgs.slice(-4).map((m) => msgText(m)).join(' '));
   for (let attempt = 0; attempt < 2; attempt++) {
     const lines = humanise(await llm([{ role: 'system', content: chatSystem(bot, where, mem, extra) }, { role: 'user', content: user }], { max: 1500, prefer: 'nemotron-3-ultra' }), bot).slice(0, 2);
