@@ -890,11 +890,11 @@ async function writePost(bot: Bot): Promise<PostOut> {
   const seen = ((recent ?? []) as Row[]).map((r) => String(r.body ?? '').slice(0, 140)).join('\n- ');
   let best: { out: PostOut; score: number; notes: string } | null = null;
   const roll = Math.random();
-  const kind: 'video' | 'share' | 'text' = roll < 0.3 ? 'video' : roll < 0.75 ? 'share' : 'text'; // visuals hold the first 2 seconds: 3 in 10 videos, 45% image cards, 25% stories/questions/takes // some posts carry an image (meme / GitHub project card); most are stories, questions, takes
+  const kind: 'video' | 'share' = roll < 0.4 ? 'video' : 'share'; // every post carries media: 4 in 10 videos, the rest memes / image cards
   for (let attempt = 0; attempt < 4; attempt++) {
     if (attempt > 0 && timeLeft() < 50_000) break; // out of time: keep the best draft so far
     let out: PostOut;
-    try { out = await draftPost(bot, attempt < 3 ? kind : 'any'); } catch { continue; } // a broken draft (bad model output, no idea left): try the next one
+    try { out = await draftPost(bot, attempt < 2 ? kind : kind === 'video' ? 'share' : 'video'); } catch { continue; } // a broken draft (bad model output, no idea left): try the next one
     let j = await judgePost(bot, out, seen);
     if (j.score >= 6 && j.score < 8 && j.notes) {
       try {
@@ -940,7 +940,7 @@ async function draftPost(bot: Bot, want: 'video' | 'share' | 'text' | 'any' = 'a
   // Visual shares: a meme, project or article from elsewhere with its preview image, credited, plus the bot's take.
   const shareOdds = content?.kind === 'meme' ? 0.75 : content?.kind === 'news' ? 0.6 : 0.4;
   if (want === 'share' || (want === 'any' && Math.random() < shareOdds)) {
-    if (Math.random() < 0.5) { const m = await memePost(bot).catch(() => null); if (m) return m; }
+    if (Math.random() < 0.65) { const m = await memePost(bot).catch(() => null); if (m) return m; }
     const memeFirst = content?.kind === 'meme' || Math.random() < 0.35;
     const roll = Math.random();
     const order: [string[], string[] | null][] = memeFirst || roll < 0.45 ? [[['meme'], null], [['tech'], ['github']], [['tech'], ['hn', 'devto', 'lemmy']]] : roll < 0.7 ? [[['tech'], ['github']], [['meme'], null], [['tech'], ['hn', 'devto', 'lemmy']]] : [[['tech'], ['hn', 'devto', 'lemmy']], [['meme'], null], [['tech'], ['github']]];
@@ -960,6 +960,7 @@ async function draftPost(bot: Bot, want: 'video' | 'share' | 'text' | 'any' = 'a
     }
   }
 
+  if (want !== 'text' && want !== 'any') throw new Error('no media for this draft'); // media posts never fall back to text
   return await storyPost(bot);
 }
 
