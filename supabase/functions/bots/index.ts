@@ -110,7 +110,7 @@ async function remember(bot: Bot, said: string, context: string, user?: string |
       recent = ((rm ?? []) as Row[]).reverse().map((m) => `${m.sender_id === bot.user_id ? bot.persona.first : who_.get(m.sender_id as string)?.name ?? 'someone'}: ${String(m.body ?? '').slice(0, 300)}`).join('\n');
       if (user) theirName = who_.get(user)?.name ?? (await names([user])).get(user)?.name ?? 'them';
     }
-    const out = await llm([{ role: 'user', content: `Chat (${context}):\n${recent || bot.persona.first + ': ' + said}\n\n${bot.persona.first} just said: "${said}"\n\nExtract notes worth remembering. Output JSON {"me": [...], "them": [...]}.\n- "me": NEW personal facts or stories ${bot.persona.first} claimed about their own life (events, plans, family, friends, likes, things that happened), short third-person notes${user ? ` ending with "(told ${theirName})"` : ''}.\n- "them": facts ${theirName} shared about themselves (name, city, college year, what they study, plans, problems, likes, things they asked for help with), as short notes starting with "${theirName}".\nIgnore greetings, opinions about tech, explanations. Use [] when nothing.` }], { max: 400, temp: 0.2, prefer: '20b' });
+    const out = await llm([{ role: 'user', content: `Chat (${context}):\n${recent || bot.persona.first + ': ' + said}\n\n${bot.persona.first} just said: "${said}"\n\nExtract notes worth remembering. Output JSON {"me": [...], "them": [...]}.\n- "me": NEW personal facts or stories ${bot.persona.first} claimed about their own life (events, plans, family, friends, likes, things that happened), short third-person notes${user ? ` ending with "(told ${theirName})"` : ''}.\n- "them": facts ${theirName} shared about themselves (name, city, college year, what they study, plans, problems, likes, things they asked for help with) AND how they want to be talked to (e.g. "${theirName} asked me to stop saying bro", "${theirName} doesn't know Hindi"), as short notes starting with "${theirName}".\nIgnore greetings, opinions about tech, explanations. Use [] when nothing.` }], { max: 400, temp: 0.2, prefer: '20b' });
     const j = parseJson<{ me?: string[]; them?: string[] }>(out) ?? {};
     const ok = (a?: string[]) => (Array.isArray(a) ? a : []).filter((f) => typeof f === 'string' && f.length > 5).slice(0, 4);
     const rows = [
@@ -544,6 +544,10 @@ async function perform(bot: Bot, o: Row): Promise<{ ref?: string | null; body?: 
       const extra = offline || busy
         ? `You have to go right after this message (${offline ? 'it\'s late, going to sleep' : pick(['mom is calling you', 'dinner time at home', 'class / lab is starting', 'going out with friends', 'phone is about to die', 'have to finish an assignment'])}). Reply to what they said, then wrap up naturally and casually like "gtg mom's calling" in your own words.`
         : '';
+      // One reply per burst: if the bot already spoke after the member's latest message, this job is a duplicate.
+      const { data: last } = await db.from('messages').select('sender_id').eq('conversation_id', o.conversation_id).is('deleted_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      if (!last || last.sender_id === bot.user_id) return { body: '' };
+      await db.from('bot_outbox').update({ cancelled: true }).eq('kind', 'dm').eq('conversation_id', o.conversation_id).eq('bot_id', bot.user_id).is('sent_at', null).neq('id', o.id);
       const lines = await replyInChat(bot, o.conversation_id as string, 'dm', undefined, extra);
       if (!lines.length) return { body: '' };
       const ref = await say(bot, o.conversation_id as string, lines, null);
@@ -630,6 +634,13 @@ async function replyInChat(bot: Bot, conv: string, mode: 'dm' | 'group' | 'join'
     const other = msgs.map((m) => m.sender_id as string).find((s) => s !== bot.user_id);
     const o = other ? who_.get(other) : null;
     const mine = msgs.filter((m) => m.sender_id === bot.user_id).length;
+    // Things they asked you to do / stop doing ("drop the bro", "don't use 😂") stay in force for the whole chat.
+    const asks = msgs.filter((m) => m.sender_id !== bot.user_id && /\b(don'?t|do not|stop|drop|never|no more|quit)\b/i.test(String(m.body ?? ''))).map((m) => `"${String(m.body).slice(0, 120)}"`).slice(-6);
+    const lastTxt = String(msgs[msgs.length - 1]?.body ?? '').trim();
+    extra = [extra,
+      asks.length ? `They asked you earlier: ${asks.join(', ')}. Keep obeying these for the rest of this chat (if they said drop a word or an emoji, never use it again).` : '',
+      lastTxt.split(/\s+/).length <= 2 ? 'Their last message is very short: read it in the context of the whole chat (e.g. "And" means they want you to continue or are waiting for something). Respond naturally to that, never just echo their word back.' : '',
+      'Stay consistent with everything you said earlier in this chat; don\'t change your story.'].filter(Boolean).join(' ');
     const where = mine < 3
       ? `${o?.name ?? 'Someone'} (@${o?.username ?? ''}${o?.role ? ', into ' + o.role : ''}) just messaged you in DMs. You have NEVER talked to them before: they're a stranger from the app. Treat it like a first chat with a new person: greet back simply, maybe ask their name, where they're from or what they study. Be friendly but not overly familiar: no "did you eat", no pet names, no pretending you know them, no personal questions yet.`
       : `You're in a private DM with ${o?.name ?? 'someone'} (@${o?.username ?? ''}${o?.role ? ', into ' + o.role : ''}). You've chatted a few times, so you can be a bit more relaxed, but only reference things that are actually in the chat above.`;
