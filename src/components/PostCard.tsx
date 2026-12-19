@@ -2,7 +2,6 @@
 // violet vote pill, comment and share pills, bookmark. "column" = the vote column layout on thread pages.
 import { router } from 'expo-router';
 import { Bookmark, Ellipsis, MessageCircle, Send } from 'lucide-react-native';
-import { Image } from 'expo-image';
 import React, { useState } from 'react';
 import { Linking, Platform, Pressable, Share, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -12,12 +11,13 @@ import { useStore } from '../data/store';
 import type { Post } from '../data/types';
 import { haptic } from '../theme/haptics';
 import { c, type, weight } from '../theme/tokens';
+import { FitImage } from './FitImage';
 import { EditPostSheet } from './EditPostSheet';
 import { PostMediaView } from './PostMedia';
 import { ReportSheet } from './ReportSheet';
 import { Sheet } from './Sheet';
 import { AvatarWithFrame, NameWithFlair } from './Flair';
-import { Avatar, CodeBlock, Icon, MonoLabel, PressableScale, Tag, Tile, timeAgo } from './ui';
+import { Avatar, CodeBlock, Icon, MonoLabel, PressableScale, Tag, timeAgo } from './ui';
 import { MentionText } from './Mentions';
 import { YouTubeEmbed, youTubeId } from './YouTubeEmbed';
 
@@ -151,8 +151,8 @@ export function PostCard({ post, full, column, reason }: { post: Post; full?: bo
           accessibilityLabel={`${post.linkMeta.title ?? 'Link'}${post.linkMeta.credit ? `, via ${post.linkMeta.credit}` : ''}`}
           style={{ borderWidth: 0.5, borderColor: c.bd, borderRadius: 16, overflow: 'hidden', backgroundColor: c.s1 }}
         >
-          <Image source={{ uri: post.linkMeta.image }} style={{ width: '100%', aspectRatio: 1.4, maxHeight: 460, backgroundColor: c.s2 }} contentFit="cover" transition={150} />
-          <View style={{ padding: 12, gap: 3 }}>
+          <FitImage uri={post.linkMeta.image} width={post.linkMeta.w} height={post.linkMeta.h} />
+          <View style={{ paddingHorizontal: 14, paddingVertical: 11, gap: 2 }}>
             {post.linkMeta.title ? (
               <Text style={[type.footnote, weight(600), { color: c.tx }]} numberOfLines={2}>
                 {post.linkMeta.title}
@@ -263,38 +263,27 @@ export function PostCard({ post, full, column, reason }: { post: Post; full?: bo
   }
 
   return (
-    <View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10, gap: 8 }}>
-      {reason ? <MonoLabel style={{ fontSize: 10 }}>{reason}</MonoLabel> : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        {thread ? (
-          <Pressable onPress={() => router.push(`/thread/${thread.id}`)} accessibilityLabel={`Open t/${thread.name}`}>
-            <Tile seed={thread.id} title={thread.name} size={30} />
-          </Pressable>
-        ) : (
-          <AvatarWithFrame name={author.name} userId={author.id} size={26} onPress={() => router.push(`/profile/${author.id}`)} />
-        )}
+    <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12, gap: 10 }}>
+      {reason && !/^(From (someone|t\/)|Popular on|Matches your)/.test(reason) ? <Text style={[type.caption, weight(500), { color: c.sub }]}>{reason}</Text> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <AvatarWithFrame name={author.name} userId={author.id} size={36} onPress={() => router.push(`/profile/${author.id}`)} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          {thread ? (
-            <Text style={[type.footnote, weight(500), { color: c.tx }]} numberOfLines={1}>
-              t/{thread.name}
-              <Text style={[weight(400), { color: c.sub }]}> · {timeAgo(post.createdAt)}{post.editedAt ? ' · edited' : ''}</Text>
-            </Text>
-          ) : (
-            <View style={{ flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
-              <NameWithFlair userId={author.id} name={author.name} textStyle={[type.footnote, weight(500)]} />
-              <Text style={[type.footnote, { color: c.sub }]}> · {timeAgo(post.createdAt)}{post.editedAt ? ' · edited' : ''}</Text>
-            </View>
-          )}
-          <Pressable onPress={() => router.push(`/profile/${author.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            {thread ? <Avatar name={author.name} userId={author.id} size={16} /> : null}
-            <Text style={[type.caption, { color: c.sub }]} numberOfLines={1}>
-              {author.username}
-            </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
+            <NameWithFlair userId={author.id} name={author.name} textStyle={[type.callout, weight(600)]} />
+            <Text style={[type.footnote, { color: c.sub }]}> · {timeAgo(post.createdAt)}{post.editedAt ? ' · edited' : ''}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
             <RankDot rep={author.rep} />
-            <Text style={[type.caption, { color: c.sub, flexShrink: 1 }]} numberOfLines={1}>
-              {author.title || author.role}
-            </Text>
-          </Pressable>
+            {thread ? (
+              <Text onPress={() => router.push(`/thread/${thread.id}`)} accessibilityRole="link" style={[type.caption, weight(500), { color: c.ac, flexShrink: 1 }]} numberOfLines={1}>
+                t/{thread.name}
+              </Text>
+            ) : (
+              <Text style={[type.caption, { color: c.sub, flexShrink: 1 }]} numberOfLines={1}>
+                {author.title || author.role || `@${author.username}`}
+              </Text>
+            )}
+          </View>
         </View>
         {post.flair ? <Tag label={post.flair} /> : null}
         {thread && !thread.joined ? (
@@ -317,7 +306,8 @@ export function PostCard({ post, full, column, reason }: { post: Post; full?: bo
 
       <Pressable onPress={full ? undefined : open} style={{ gap: 4 }}>
         {post.title ? <Text style={[type.headline, { color: c.tx }]}>{post.title}</Text> : null}
-        <MentionText style={[post.title ? type.callout : type.body, { color: post.title ? c.sub : c.tx }]} numberOfLines={full ? undefined : 4} text={post.body} />
+        <MentionText style={[type.body, { lineHeight: 22, color: post.title ? c.sub : c.tx }]} numberOfLines={full ? undefined : 5} text={post.body} />
+        {!full && (post.body.length > 230 || post.body.split('\n').length > 5) ? <Text style={[type.footnote, weight(500), { color: c.sub }]}>Read more</Text> : null}
       </Pressable>
       {media}
 

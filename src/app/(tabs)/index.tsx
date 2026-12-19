@@ -1,5 +1,6 @@
 // Home feed (docs/design/screens/Main.dc.html): wordmark, search, inbox, stories with notes,
 // Hot / New / Top / Following, Reddit-style posts.
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { Search } from 'lucide-react-native';
 import { ClipsIcon } from '../../components/ClipsIcon';
@@ -20,6 +21,22 @@ import { useMe, useStore } from '../../data/store';
 import { Ranked, Sort, SORTS, sortPosts } from '../../data/feed';
 import { haptic } from '../../theme/haptics';
 import { c } from '../../theme/tokens';
+
+// Posts you've had on screen. Each refresh puts the ones you haven't seen first (newest on top), then everything else.
+const SEEN_KEY = 'shipyard-feed-seen';
+const seenIds = new Set<string>();
+let seenLoaded = false;
+const onViewable = ({ viewableItems }: { viewableItems: { item: { kind: string; id: string } }[] }) => {
+  let added = false;
+  for (const v of viewableItems) {
+    if (v.item.kind === 'post' && !seenIds.has(v.item.id)) {
+      seenIds.add(v.item.id);
+      added = true;
+    }
+  }
+  if (added && seenLoaded) AsyncStorage.setItem(SEEN_KEY, JSON.stringify([...seenIds].slice(-400))).catch(() => {});
+};
+const VIEWABILITY = { itemVisiblePercentThreshold: 50, minimumViewTime: 600 };
 
 function InboxIcon() {
   return (
@@ -54,14 +71,30 @@ export default function Home() {
     } catch {
       // keep what we have; the next refresh will try again
     } finally {
+      setSeen(new Set(seenIds));
       setNow(Date.now());
       setRound((r) => r + 1);
       setRefreshing(false);
     }
   };
-  // Keep the feed moving while it's open: re-rank (and re-shuffle) every 2 minutes.
+  // What had been seen at the last refresh: fixed until the next one, so posts don't move while you read.
+  const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set(seenIds));
+  useEffect(() => {
+    if (seenLoaded) return;
+    AsyncStorage.getItem(SEEN_KEY)
+      .then((v) => (JSON.parse(v ?? '[]') as string[]).forEach((id) => seenIds.add(id)))
+      .catch(() => {})
+      .finally(() => {
+        seenLoaded = true;
+        setSeen(new Set(seenIds));
+      });
+  }, []);
+  // Keep the feed moving while it's open: re-rank every 2 minutes, but only when you're at the top, never mid-scroll.
+  const offset = useRef(0);
   useEffect(() => {
     const t = setInterval(() => {
+      if (offset.current > 300) return;
+      setSeen(new Set(seenIds));
       setNow(Date.now());
       setRound((r) => r + 1);
     }, 120_000);
@@ -83,13 +116,14 @@ export default function Home() {
     const visible = state.posts.filter((p) => !state.blocked.includes(p.authorId) && !hidden.has(p.id) && !(p.pinned && p.id.startsWith('ann_')));
     if (sort === 'Hot' && ranks) {
       const order = new Map(ranks.map((r, i) => [r.id, i]));
-      // Posts that arrived after the last ranking (last 3 hours) go on top straight away, newest first.
-      const fresh = visible.filter((p) => !order.has(p.id) && now - p.createdAt < 3 * 3600_000).sort((a, b) => b.createdAt - a.createdAt);
-      return [...fresh, ...visible.filter((p) => order.has(p.id)).sort((a, b) => order.get(a.id)! - order.get(b.id)!)];
+      // New to you goes on top, newest first; posts you've already seen follow in ranked order.
+      const isNew = (p: (typeof visible)[number]) => !seen.has(p.id) && now - p.createdAt < 7 * 86_400_000;
+      const fresh = visible.filter(isNew).sort((a, b) => b.createdAt - a.createdAt);
+      return [...fresh, ...visible.filter((p) => !isNew(p) && order.has(p.id)).sort((a, b) => order.get(a.id)! - order.get(b.id)!)];
     }
     const joined = new Set(state.threads.filter((t) => t.joined).map((t) => t.id));
     return sortPosts(visible, sort, now, (p) => me.following.includes(p.authorId) || (!!p.threadId && joined.has(p.threadId)));
-  }, [state.posts, state.blocked, state.threads, state.feedFeedback, sort, now, me.following, ranks]);
+  }, [state.posts, state.blocked, state.threads, state.feedFeedback, sort, now, me.following, ranks, seen]);
   // Project of the Week: the admin's pick (or the week's best project post) sits under the announcements.
   const [spot, setSpot] = useState<{ post_id: string; note: string; picked: boolean } | null>(null);
   useEffect(() => {
@@ -197,6 +231,12 @@ export default function Home() {
       }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.sub} colors={[c.ac]} />}
       data={feed}
+      onViewableItemsChanged={onViewable}
+      viewabilityConfig={VIEWABILITY}
+      onScroll={(e) => {
+        offset.current = e.nativeEvent.contentOffset.y;
+      }}
+      scrollEventThrottle={64}
       keyExtractor={(x) => x.id}
       ListHeaderComponent={header}
       key={cols}
@@ -234,7 +274,7 @@ export default function Home() {
           </View>
         ) : undefined
       }
-      ItemSeparatorComponent={cols > 1 ? undefined : () => <View style={{ height: 6, backgroundColor: c.s1 }} />}
+      ItemSeparatorComponent={cols > 1 ? undefined : () => <View style={{ height: 0.5, backgroundColor: c.bd }} />}
       showsVerticalScrollIndicator={!wide}
       ListEmptyComponent={
         <Empty

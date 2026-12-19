@@ -7,6 +7,7 @@ import { Modal, Pressable, View } from 'react-native';
 import { publicUrl } from '../data/social';
 import type { PostMedia } from '../data/types';
 import { c } from '../theme/tokens';
+import { FitImage } from './FitImage';
 import { Icon } from './ui';
 
 export function PostVideo({ uri, height = 320, autoPlay = false }: { uri: string; height?: number; autoPlay?: boolean }) {
@@ -31,12 +32,15 @@ export function PostMediaView({ media, compact }: { media: PostMedia[]; compact?
   }
   const urls = media.map((m) => publicUrl(m.path)).filter(Boolean) as string[];
   const one = urls.length === 1;
-  const ratio = one && first.width && first.height ? Math.min(1.6, Math.max(0.6, first.height / first.width)) : 1;
   return (
     <>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, borderRadius: 14, overflow: 'hidden' }}>
-        {urls.map((u) => (
-          <Pressable key={u} onPress={() => setOpen(u)} style={{ width: one ? '100%' : '49.4%', aspectRatio: one ? 1 / ratio : 1, backgroundColor: c.s2 }} accessibilityRole="imagebutton" accessibilityLabel="Open photo">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, borderRadius: 16, overflow: 'hidden' }}>
+        {one ? (
+          <Pressable onPress={() => setOpen(urls[0])} style={{ width: '100%' }} accessibilityRole="imagebutton" accessibilityLabel="Open photo">
+            <FitImage uri={urls[0]} width={first.width} height={first.height} />
+          </Pressable>
+        ) : urls.map((u) => (
+          <Pressable key={u} onPress={() => setOpen(u)} style={{ width: '49.4%', aspectRatio: 1, backgroundColor: c.s2 }} accessibilityRole="imagebutton" accessibilityLabel="Open photo">
             <Image source={{ uri: u }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} />
           </Pressable>
         ))}

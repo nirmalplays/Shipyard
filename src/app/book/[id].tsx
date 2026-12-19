@@ -3,7 +3,7 @@
 // it, suggests another time or declines. "None of these work?" suggests up to 3 other times. Also used to ask to move
 // a booking (?move=<id>) or suggest new times for one (?propose=<id>).
 import { router, useLocalSearchParams } from 'expo-router';
-import { CalendarClock, ChevronLeft, Clock3, Lock, Plus, Star, X } from 'lucide-react-native';
+import { CalendarClock, ChevronLeft, Clock3, Plus, Star, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -321,10 +321,9 @@ export default function BookMentor() {
                             width: '31%',
                             minWidth: 96,
                             flexGrow: 1,
-                            height: 48,
+                            height: 52,
+                            paddingHorizontal: 6,
                             borderRadius: 14,
-                            flexDirection: 'row',
-                            gap: 6,
                             alignItems: 'center',
                             justifyContent: 'center',
                             backgroundColor: on ? c.ac : s.busy ? c.s2 : c.s1,
@@ -332,9 +331,8 @@ export default function BookMentor() {
                             borderColor: s.busy ? 'transparent' : c.ac + '55',
                           }}
                         >
-                          {s.busy ? <Icon as={Lock} size={13} color={c.faint} /> : null}
-                          <Text style={[type.callout, weight(600), { color: on ? '#FFFFFF' : s.busy ? c.faint : c.tx, textDecorationLine: s.busy ? 'line-through' : 'none' }]}>{fmtTime(s.at)}</Text>
-                          {s.busy ? <Text style={[type.caption, { color: c.faint }]}>Taken</Text> : null}
+                          <Text numberOfLines={1} style={[type.callout, weight(600), { color: on ? '#FFFFFF' : s.busy ? c.faint : c.tx }]}>{fmtTime(s.at)}</Text>
+                          {s.busy ? <Text style={[type.tiny, { color: c.faint }]}>Taken</Text> : null}
                         </Pressable>
                       );
                     })}
