@@ -26,7 +26,12 @@ type Activity = {
   id: number; bot_id: string; bot: string; username: string; kind: string; body: string; target: string | null; send_at: string; sent_at: string | null;
   cancelled: boolean; error: string | null; deleted: boolean; meta: Record<string, unknown>;
 };
-type Memory = { id: number; fact: string; at: string; about: string | null };
+type Memory = { id: number; fact: string; at: string; about: string | null; kind: string; facet: string | null; until: string | null };
+type Draft = { id: number; bot_id: string; bot: string; fact: string; until: string | null };
+type Quality = {
+  posts: number; posts_question: number; posts_words: number | null; posts_emoji: number; posts_skipped: number;
+  chats: number; chats_question: number; chats_words: number | null; chats_emoji: number; chats_skipped: number; rules: { rule: string; n: number }[];
+};
 
 const KIND: Record<string, string> = { post: 'Post', pool: 'Pool', chat: 'Group chat', dm: 'DM', comment: 'Comment' };
 const SWITCHES: { key: string; label: string; hint: string }[] = [
@@ -110,6 +115,9 @@ export function BotsPage() {
           </View>
         ) : null}
       </Panel>
+
+      <QualityStrip key={`q${tick}`} />
+      <MonthDrafts key={`m${tick}`} />
 
       <Panel title={`Bots · ${data.bots.length}`}>
         <Table<BotRow>
@@ -300,6 +308,132 @@ function BotDetail({ bot, onChanged }: { bot: BotRow; onChanged: () => void }) {
   );
 }
 
+const share = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '–');
+
+/** How the bots are writing: too many questions or emoji, or a jump in rejected drafts, means something regressed. */
+function QualityStrip() {
+  const { showToast } = useStore();
+  const [data, setData] = useState<Record<'today' | 'week', Quality> | null>(null);
+  const [span, setSpan] = useState<'today' | 'week'>('today');
+  useEffect(() => {
+    rpc<Record<'today' | 'week', Quality>>('admin_bots_quality')
+      .then(setData)
+      .catch((e) => showToast((e as Error).message));
+  }, [showToast]);
+  const q = data?.[span];
+  const stats: { label: string; value: string; bad?: boolean }[] = q
+    ? [
+        { label: 'Posts', value: String(q.posts) },
+        { label: 'Posts ending in ?', value: share(q.posts_question, q.posts), bad: q.posts >= 5 && q.posts_question / q.posts > 0.3 },
+        { label: 'Words per post', value: String(q.posts_words ?? '–') },
+        { label: 'Posts with emoji', value: share(q.posts_emoji, q.posts) },
+        { label: 'Posts skipped', value: String(q.posts_skipped) },
+        { label: 'Messages', value: String(q.chats) },
+        { label: 'Messages ending in ?', value: share(q.chats_question, q.chats), bad: q.chats >= 10 && q.chats_question / q.chats > 0.4 },
+        { label: 'Words per message', value: String(q.chats_words ?? '–') },
+        { label: 'Messages with emoji', value: share(q.chats_emoji, q.chats) },
+        { label: 'Chose not to reply', value: share(q.chats_skipped, q.chats + q.chats_skipped) },
+      ]
+    : [];
+  return (
+    <Panel title="How they're writing">
+      <Segments value={span} onChange={(v) => setSpan(v as 'today' | 'week')} options={[{ key: 'today', label: 'Today' }, { key: 'week', label: 'Last 7 days' }]} />
+      {!q ? <Loading /> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {stats.map((x) => (
+          <View key={x.label} style={{ padding: 10, borderRadius: 10, backgroundColor: c.s1, minWidth: 130, flexGrow: 1, flexBasis: 130 }}>
+            <Text style={[type.body, weight(600), { color: x.bad ? c.danger : c.tx }]}>{x.value}</Text>
+            <Text style={[type.caption, { color: c.sub }]}>{x.label}</Text>
+          </View>
+        ))}
+      </View>
+      {q?.rules.length ? (
+        <View style={{ gap: 2 }}>
+          <Text style={[type.caption, weight(600), { color: c.sub }]}>Why drafts were sent back</Text>
+          {q.rules.map((r) => (
+            <Text key={r.rule} style={[type.caption, { color: c.sub }]}>
+              {r.n} × {r.rule}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+    </Panel>
+  );
+}
+
+/** Once a month each bot's life moves on. Nothing here is used until it's approved. */
+function MonthDrafts() {
+  const { showToast } = useStore();
+  const [rows, setRows] = useState<Draft[]>([]);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    rpc<Draft[]>('admin_bot_drafts')
+      .then(setRows)
+      .catch((e) => showToast((e as Error).message));
+  }, [tick, showToast]);
+  const decide = (ids: number[], ok: boolean) =>
+    rpc('admin_bot_drafts_decide', { p_ids: ids, p_ok: ok })
+      .then(() => setTick((n) => n + 1))
+      .catch((e) => showToast((e as Error).message));
+  const bots = [...new Set(rows.map((r) => r.bot_id))];
+  return (
+    <Panel title="This month in their lives" right={rows.length ? <Pill label={`${bots.length} to approve`} tone="amber" /> : null}>
+      <Text style={[type.caption, { color: c.sub }]}>New facts are drafted on the 3rd of each month. Drop any you don&apos;t like, then approve the rest. They replace last month&apos;s.</Text>
+      {bots.map((id) => {
+        const mine = rows.filter((r) => r.bot_id === id);
+        return (
+          <View key={id} style={{ padding: 10, borderRadius: 10, backgroundColor: c.s1, gap: 6 }}>
+            <Text style={[type.footnote, weight(600), { color: c.tx }]}>{mine[0].bot}</Text>
+            {mine.map((r) => (
+              <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text style={[type.footnote, { color: c.tx, flex: 1 }]}>{r.fact}</Text>
+                <Button title="Drop" small variant="ghost" onPress={() => decide([r.id], false)} />
+              </View>
+            ))}
+            <Actions>
+              <Button title="Approve" small variant="secondary" onPress={() => decide(mine.map((r) => r.id), true)} />
+            </Actions>
+          </View>
+        );
+      })}
+      <Actions>
+        <Button
+          title="Draft new facts now"
+          small
+          variant="ghost"
+          onPress={() =>
+            rpc('admin_bots_month')
+              .then(() => showToast('Writing. Refresh in about two minutes.'))
+              .catch((e) => showToast((e as Error).message))
+          }
+        />
+      </Actions>
+    </Panel>
+  );
+}
+
+/** Why the bot said it: how it read the message, what its own checks sent back, and the judge's verdict on posts. */
+function Why({ meta }: { meta: Record<string, unknown> | null }) {
+  const m = meta ?? {};
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(String).filter(Boolean) : []);
+  const plan = m.plan as { shape?: string } | undefined;
+  const lines = [
+    m.they_mean ? `Understood: ${String(m.they_mean)}` : '',
+    m.skip ? `Didn't reply: ${String(m.skip)}` : '',
+    m.score ? `Judge: ${String(m.score)}/10${plan?.shape ? ` · ${plan.shape}` : ''}${list(m.flags).length ? ` · ${list(m.flags).join(', ')}` : ''}` : '',
+    ...list(m.slop).map((x) => `Sent back: ${x}`),
+  ].filter(Boolean);
+  return (
+    <>
+      {lines.map((l, i) => (
+        <Text key={i} style={[type.caption, { color: c.sub }]} numberOfLines={3}>
+          {l}
+        </Text>
+      ))}
+    </>
+  );
+}
+
 function ActivityLog({ bot, compact }: { bot?: string; compact?: boolean }) {
   const { showToast } = useStore();
   const [rows, setRows] = useState<Activity[] | null>(null);
@@ -340,7 +474,7 @@ function ActivityLog({ bot, compact }: { bot?: string; compact?: boolean }) {
       {!rows ? <Loading /> : null}
       {rows && !shown.length ? <Text style={[type.footnote, { color: c.sub }]}>Nothing here yet.</Text> : null}
       {shown.map((a) => {
-        const state = a.cancelled ? ['Cancelled', 'grey'] : a.error ? ['Failed', 'red'] : !a.sent_at ? ['Queued', 'amber'] : a.deleted ? ['Taken down', 'grey'] : ['Sent', 'green'];
+        const state = a.cancelled ? ['Cancelled', 'grey'] : a.error ? ['Failed', 'red'] : a.sent_at && a.meta?.skip ? ['Skipped', 'grey'] : !a.sent_at ? ['Queued', 'amber'] : a.deleted ? ['Taken down', 'grey'] : ['Sent', 'green'];
         return (
           <View key={a.id} style={{ padding: 10, borderRadius: 10, backgroundColor: c.s1, gap: 4 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -353,6 +487,7 @@ function ActivityLog({ bot, compact }: { bot?: string; compact?: boolean }) {
             <Text style={[type.footnote, { color: a.body ? c.tx : c.sub }]} numberOfLines={6}>
               {a.body || (a.sent_at ? '(no text)' : 'Written when it is sent')}
             </Text>
+            <Why meta={a.meta} />
             {a.error ? <Text style={[type.caption, { color: c.danger }]}>{a.error}</Text> : null}
             {!a.cancelled && !a.deleted ? (
               <Actions>
@@ -379,7 +514,7 @@ function MemoryList({ bot }: { bot: string }) {
   if (!rows) return <Loading />;
   return (
     <View style={{ gap: 6 }}>
-      <Text style={[type.caption, { color: c.sub }]}>Stories and facts this bot has made up about its life. It stays consistent with these. Remove anything you don&apos;t want it to keep.</Text>
+      <Text style={[type.caption, { color: c.sub }]}>Its life story, what it has said about itself, and what people told it. It stays consistent with these. Remove anything you don&apos;t want it to keep.</Text>
       {!rows.length ? <Text style={[type.footnote, { color: c.sub }]}>Nothing yet.</Text> : null}
       {rows.map((m) => (
         <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, borderRadius: 8, backgroundColor: c.s1 }}>
@@ -387,7 +522,9 @@ function MemoryList({ bot }: { bot: string }) {
             <Text style={[type.footnote, { color: c.tx }]}>{m.fact}</Text>
             <Text style={[type.caption, { color: c.sub }]}>
               {when(m.at)}
-              {m.about ? ` · told ${m.about}` : ''}
+              {m.facet ? ` · ${m.facet.replace('_', ' ')}` : ''}
+              {m.about ? ` · ${m.kind === 'user' ? 'about' : m.kind === 'rule' ? 'asked by' : m.kind} ${m.about}` : ''}
+              {m.until ? ` · until ${when(m.until)}` : ''}
             </Text>
           </View>
           <Button

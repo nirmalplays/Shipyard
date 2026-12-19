@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
   postMode = false;
   const action = new URL(req.url).searchParams.get('action') ?? 'tick';
   try {
-    const out = action === 'post' ? await postRun() : action === 'collect' ? await collect() : action === 'pool' ? await watch() : action === 'chatter' ? await forceChatter(await req.json().catch(() => ({}))) : action === 'test' ? await test(await req.json()) : await tick();
+    const out = action === 'post' ? await postRun() : action === 'collect' ? await collect() : action.startsWith('month') ? await newMonth(action === 'month_now') : action === 'pool' ? await watch() : action === 'chatter' ? await forceChatter(await req.json().catch(() => ({}))) : action === 'test' ? await test(await req.json()) : await tick();
     return json({ ok: true, ...out, llm: used });
   } catch (e) {
     return json({ ok: false, error: (e as Error).message, llm: used, errs }, 500);
@@ -167,6 +167,36 @@ Rules:
 async function keepRules(bot: Bot, user: string, rules: string[], have: string[]) {
   const fresh = rules.filter((r) => !have.includes(r));
   if (fresh.length) await db.from('bot_memory').insert(fresh.map((b) => ({ bot_id: bot.user_id, about_user: user, kind: 'rule', ban: b, fact: b === 'lang:en' ? 'talk only in English' : b === 'emoji:all' ? 'not use emoji' : `never say "${b}"` })));
+}
+/** Once a month a bot's life moves on: exams end, an interview happens, a project ships. Drafts only (kind 'core_draft');
+ *  an admin approves them on the Bots page. `again` drafts even if this month already has facts. */
+async function newMonth(again: boolean) {
+  const ist = new Date(Date.now() + 5.5 * 3600_000), y = ist.getUTCFullYear(), m = ist.getUTCMonth();
+  const monthStart = new Date(Date.UTC(y, m, 1) - 5.5 * 3600_000).toISOString(), until = new Date(Date.UTC(y, m + 1, 10) - 5.5 * 3600_000).toISOString();
+  const { data, error } = await db.from('bot_memory').select('bot_id, fact, kind, facet, created_at').in('kind', ['core', 'core_draft']).order('id').limit(1000);
+  if (error) throw new Error(error.message);
+  const all = (data ?? []) as Row[];
+  const todo = (await loadBots()).filter((b) => !all.some((r) => r.bot_id === b.user_id && (r.kind === 'core_draft' || (!again && r.facet === 'this_month' && (r.created_at as string) >= monthStart))));
+  let drafted = 0;
+  const one = async (b: BotX) => {
+    const mine = all.filter((r) => r.bot_id === b.user_id && r.kind === 'core'), old = mine.filter((r) => r.facet === 'this_month').slice(-6).map((r) => String(r.fact));
+    const life = mine.filter((r) => ['college', 'coding', 'now', 'family'].includes(String(r.facet))).slice(0, 14).map((r) => String(r.fact));
+    const j = parseJson<{ facts?: string[] }>(await llm([{ role: 'user', content: `${today()}
+${b.persona.first} is a fictional ${b.persona.year ?? ''} ${b.persona.degree ?? ''} student in India.
+Their life:
+${life.map((f) => '- ' + f).join('\n')}
+What was going on last month:
+${old.map((f) => '- ' + f).join('\n') || '- nothing noted'}
+
+Write what is going on with them this month: 3 or 4 short facts, third person, one sentence each. Move last month's threads forward in a believable, ordinary way (exams end, a result comes, a project is handed in or is still late). Small things, nothing dramatic. No illness, death, romance, politics or religion disputes. Never name a real company, product result, person or exact salary. Don't contradict their life.
+JSON only: {"facts": ["..."]}` }], { models: WRITE, max: 700, temp: 0.7, json: true }));
+    const facts = (Array.isArray(j?.facts) ? j!.facts : []).filter((f): f is string => typeof f === 'string' && f.length > 15 && f.length < 260 && !sensitive(f) && !junk(f)).slice(0, 4);
+    if (facts.length < 2) return;
+    const { error: bad } = await db.from('bot_memory').insert(facts.map((fact) => ({ bot_id: b.user_id, fact, kind: 'core_draft', facet: 'this_month', valid_until: until })));
+    if (!bad) drafted++;
+  };
+  for (let i = 0; i < todo.length && timeLeft() > 45_000; i += 2) await Promise.all(todo.slice(i, i + 2).map((b) => one(b).catch(() => {})));
+  return { drafted, left: todo.length - drafted };
 }
 async function names(ids: string[]) {
   const { data } = await db.from('profiles').select('id, name, username, role').in('id', [...new Set(ids)]);
@@ -1117,7 +1147,7 @@ function voiced(t: string, bot: Bot, plan: Plan) {
 async function draft(bot: Bot, plan: Plan, note = ''): Promise<PostOut> {
   if (plan.shape === 'meme') { const m = await memePost(bot, plan); if (!m) throw new Error('no meme this time'); return m; }
   const mem = await recall(bot, null, plan.topic + ' ' + (plan.kind ?? ''));
-  const { data: mine } = await db.from('bot_memory').select('fact').eq('bot_id', bot.user_id).in('facet', ['now', 'this_month']).limit(8);
+  const { data: mine } = await db.from('bot_memory').select('fact').eq('bot_id', bot.user_id).eq('kind', 'core').in('facet', ['now', 'this_month']).or(`valid_until.is.null,valid_until.gt.${new Date().toISOString()}`).limit(8);
   const basics = ((mine ?? []) as Row[]).map((r) => String(r.fact));
   const life = [...new Set([...basics.filter((f) => !f.startsWith('This month')), ...basics.filter((f) => f.startsWith('This month')).sort(() => Math.random() - 0.5).slice(0, 1), ...mem.facts.slice(0, 4)])].map((f) => '- ' + f).join('\n');
   const q = plan.question ? 'End with one real, specific question you want people to answer.' : 'Do NOT end with a question. Just stop after your last thought.';
