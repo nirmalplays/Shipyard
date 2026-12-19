@@ -3,11 +3,14 @@
 //                    comments, Pool chatter when it's quiet (with the odd re-engagement tag), posts, comments, then sends
 //                    whatever in bot_outbox is due. Replies are written at send time so they see the latest messages.
 //   ?action=collect  twice an hour: fresh material for posts (HN, dev.to, GitHub, r/developersIndia) into bot_ideas.
-//   ?action=test     { username, history: [{from:'them'|'me', text}] } -> a DM reply, nothing sent (for tuning).
+//   ?action=test     dry runs, nothing sent or remembered: { username, history: [{from:'them'|'me', text, ago?}], rules?, facts? }
+//                    -> a DM reply; { username, group: [{name, text}], mode?: 'join' } -> a Pool reply; { username, posts: n }
+//                    -> n post attempts with plan, judge flags and score; { username, opener: true }; { username, comment: '<post>' }.
 // Auth: header x-bots-secret must equal the BOTS_SECRET function secret (the same value is in vault as bots_secret).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { errs, llm, parseJson, resetLlm, used, type Msg } from './llm.ts';
-import { awake, chatSystem, goingOffline, humanise, istNow, minutesToWake, preferFor, replyDelaySec, system, who, type Bot } from './persona.ts';
+import { CHAT, CHECK, errs, JUDGE, llm, NOTES, parseJson, resetLlm, used, WRITE, type Msg } from './llm.ts';
+import { awake, chatPrompt, today, goingOffline, humanise, istNow, minutesToWake, replyDelaySec, rightNow, voiceBlock, type Bot } from './persona.ts';
+import { answersTease, botTease, breaksRule, chatNo, closer, DISCLOSE, firstWords, junk, langOf, low, notEnglish, overlap, rulesIn, sensitive, sincereAsk, slopCheck, stripBans, TEASE_BACK, tooSimilar, words } from './slop.ts';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const SECRET = Deno.env.get('BOTS_SECRET') ?? '';
@@ -29,7 +32,7 @@ Deno.serve(async (req) => {
   postMode = false;
   const action = new URL(req.url).searchParams.get('action') ?? 'tick';
   try {
-    const out = action === 'post' ? await postRun() : action === 'collect' ? await collect() : action === 'pool' ? await watch() : action === 'chatter' ? await forceChatter(await req.json().catch(() => ({}))) : action === 'backstory' ? await backstory((await req.json().catch(() => ({}))).username) : action === 'test' ? await test(await req.json()) : await tick();
+    const out = action === 'post' ? await postRun() : action === 'collect' ? await collect() : action === 'pool' ? await watch() : action === 'chatter' ? await forceChatter(await req.json().catch(() => ({}))) : action === 'test' ? await test(await req.json()) : await tick();
     return json({ ok: true, ...out, llm: used });
   } catch (e) {
     return json({ ok: false, error: (e as Error).message, llm: used, errs }, 500);
@@ -55,28 +58,15 @@ async function loadBots(all = false, withCompanion = false): Promise<BotX[]> {
     .filter((b: BotX) => withCompanion || b.persona?.kind !== 'companion');
 }
 let styleCache: { flavour: string; snippet: string }[] | null = null;
-async function snippets(bot: Bot, n = 6) {
+/** A few real student exchanges that are about the same thing as the last message (style only). */
+async function chatSamples(bot: Bot, about: string, n = 3) {
   if (!styleCache) styleCache = ((await db.from('bot_style').select('flavour, snippet').limit(2000)).data ?? []) as { flavour: string; snippet: string }[];
-  const mine = styleCache.filter((s) => s.flavour === bot.persona.flavour);
-  const eng = styleCache.filter((s) => s.flavour === 'english');
-  const out: string[] = [];
-  for (let i = 0; i < n; i++) {
-    const src = i % 2 === 0 && mine.length ? mine : eng.length ? eng : styleCache;
-    if (src.length) out.push(pick(src).snippet.split('\n').slice(0, 6).join('\n'));
-  }
-  return [...new Set(out)];
+  const flavour = notEnglish(about) ? bot.persona.flavour : 'english';
+  const q = words(about);
+  return styleCache.filter((s) => { const ls = s.snippet.split('\n'); return s.flavour === flavour && ls.length >= 3 && ls.reduce((a, l) => a + l.length, 0) / ls.length < 45; })
+    .map((s) => ({ s, n: [...words(s.snippet)].filter((w) => q.has(w)).length + Math.random() * 0.5 })).sort((a, b) => b.n - a.n).slice(0, 12)
+    .sort(() => Math.random() - 0.5).slice(0, n).map((x) => x.s.snippet.split('\n').slice(0, 6).join('\n'));
 }
-/** Real short-message exchanges from the style corpus for live chat: mostly English, some in the bot's own flavour. */
-async function chatSamples(bot: Bot, n = 10) {
-  if (!styleCache) await snippets(bot, 1);
-  const short = (styleCache ?? []).filter((s) => { const ls = s.snippet.split('\n'); return ls.length >= 3 && ls.reduce((a, l) => a + l.length, 0) / ls.length < 45; });
-  const mine = short.filter((s) => s.flavour === bot.persona.flavour && s.flavour !== 'english');
-  const eng = short.filter((s) => s.flavour === 'english');
-  const out = new Set<string>();
-  for (let i = 0; i < n * 2 && out.size < n; i++) { const src = i % 4 === 0 && mine.length ? mine : eng; if (src.length) out.add(pick(src).snippet.split('\n').slice(0, 8).join('\n')); }
-  return [...out];
-}
-const chatSys = async (bot: Bot, where: string, mem: string[] = [], extra = '') => chatSystem(bot, where, mem, extra, await chatSamples(bot));
 /** Seconds to wait before a bot acts: a human delay, or until the bot is awake (plus a bit). */
 function minutesToWakeAfter(bot: Bot) {
   return minutesToWake({ ...bot, persona: bot.persona }) || (() => {
@@ -89,66 +79,94 @@ function delay(bot: Bot, a: number, b: number) {
   const wake = minutesToWake(bot);
   return wake ? wake * 60 + rnd(60, 40 * 60) : rnd(a, b);
 }
-const STOP = new Set(['what', 'when', 'where', 'which', 'with', 'your', 'have', 'that', 'this', 'there', 'they', 'from', 'about', 'like', 'just', 'were', 'been', 'will', 'would', 'could', 'should', 'yeah', 'okay']);
-function words(t: string) {
-  return new Set(t.toLowerCase().replace(/[^a-z0-9\u0900-\u0dff ]/g, ' ').split(/\s+/).filter((w) => w.length > 3 && !STOP.has(w)));
-}
-/** What the bot remembers right now: everything it knows about this person, the backstory / past stories that match
- *  what is being talked about, and its latest stories (so it doesn't contradict itself). */
-async function memoryOf(bot: Bot, user?: string | null, query = ''): Promise<string[]> {
-  const { data } = await db.from('bot_memory').select('id, fact, about_user, kind').eq('bot_id', bot.user_id)
+type Mem = { facts: string[]; bans: string[]; dislikes: string[]; cool: boolean; known: number };
+// What a question is about -> which part of the bot's life story answers it.
+const FACETS: [RegExp, string[]][] = [
+  [/\b(family|mom|mum|mother|dad|father|parents?|brother|sister|siblings?|grand\w+)\b/i, ['family']],
+  [/\b(from|live|stay|hostel|pg|hometown|native|which (college|year|clg)|year|college|clg|stud(y|ying)|age|old are)\b/i, ['now']],
+  [/\b(watch\w*|movies?|series|shows?|drama|anime|songs?|music|listen\w*|food|eat|ate|lunch|dinner|favou?rite|hobb\w+)\b/i, ['tastes']],
+  [/\b(school|childhood|kid|12th|10th|jee|entrance)\b/i, ['school', 'childhood']],
+  [/\b(laptop|phone|mac|windows|linux|device)\b/i, ['devices']],
+  [/\b(single|gf|bf|girlfriend|boyfriend|dat(e|ing)|crush|cute|love|marry)\b/i, ['romance']],
+  [/\b(why (cs|coding)|start\w* (coding|programming)|get into|got into)\b/i, ['coding']],
+  [/\b(friends?|bestie|roommates?|college life|fest)\b/i, ['college']],
+  [/\b(placements?|package|internships?|offers?|jobs?|interviews?|up ?to|going on|new|this week|plans?|exams?)\b/i, ['this_month', 'limits']],
+];
+/** What the bot should have in mind for this reply: what this person asked of it, what it knows about them, what it told
+ *  them, and only the parts of its own life the chat is about (docs/bots-voice-playbook.md 15.7). */
+async function recall(bot: Bot, user?: string | null, query = ''): Promise<Mem> {
+  const { data } = await db.from('bot_memory').select('id, fact, about_user, kind, facet, ban, valid_until').eq('bot_id', bot.user_id).neq('kind', 'core_old')
     .or(user ? `about_user.is.null,about_user.eq.${user}` : 'about_user.is.null').order('id', { ascending: false }).limit(500);
-  const rows = (data ?? []) as Row[];
-  const out: string[] = [];
-  const add = (r: Row) => { const f = String(r.fact); if (!out.includes(f)) out.push(f); };
-  rows.filter((r) => user && r.about_user === user).slice(0, 15).forEach(add); // about this person + what you told them
+  const rows = ((data ?? []) as Row[]).filter((r) => !r.valid_until || Date.parse(r.valid_until as string) > Date.now());
   const q = words(query);
-  if (q.size) {
-    rows.filter((r) => !r.about_user)
-      .map((r) => ({ r, n: [...words(String(r.fact))].filter((w) => q.has(w)).length }))
-      .filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 10).forEach((x) => add(x.r));
-  }
-  rows.filter((r) => !r.about_user && r.kind === 'said').slice(0, 6).forEach(add);
-  rows.filter((r) => r.kind === 'core').reverse().forEach(add); // the whole life story, always
-  return out.slice(0, 70);
+  const score = (r: Row) => [...words(String(r.fact))].filter((w) => q.has(w)).length;
+  const best = (list: Row[], n: number, min = 0) => list.map((r, i) => ({ r, s: score(r) - i * 0.001 })).filter((x) => x.s > min - 0.5).sort((a, b) => b.s - a.s).slice(0, n).map((x) => String(x.r.fact));
+  const theirs = rows.filter((r) => user && r.about_user === user);
+  const of = (k: string) => theirs.filter((r) => r.kind === k);
+  const about = of('user');
+  const cool = of('tone').some((r) => r.fact === 'cool');
+  const bans = [...new Set([...of('rule').map((r) => String(r.ban ?? '')).filter(Boolean), ...about.flatMap((r) => rulesIn(String(r.fact)))])];
+  const dislikes = of('dislike').slice(0, 5).map((r) => String(r.fact));
+  const core = rows.filter((r) => r.kind === 'core'), said = rows.filter((r) => r.kind === 'said' && !r.about_user);
+  const want = new Set(FACETS.filter(([r]) => r.test(query)).flatMap(([, f]) => f));
+  const facts = [
+    ...of('rule').slice(0, 5).map((r) => 'This person asked you to: ' + r.fact),
+    ...(dislikes.length ? ["Don't bring up with them: " + dislikes.join('; ')] : []),
+    ...(cool ? ["You're a bit cold with this person today because they crossed a line. Very short replies, no flirting."] : []),
+    ...of('correction').slice(0, 3).map((r) => 'They corrected you: ' + r.fact),
+    ...best(about, 6), ...of('loop').slice(0, 2).map((r) => 'Unfinished between you two (mention at most once, only if it fits): ' + r.fact),
+    ...best(said, 4, 1),
+    ...core.filter((r) => want.has(String(r.facet))).slice(0, 6).map((r) => String(r.fact)),
+    ...best(core.filter((r) => r.facet !== 'timetable'), 3, 1),
+  ];
+  return { facts: [...new Set(facts)].slice(0, 18), bans, dislikes, cool, known: theirs.length };
 }
-/** After a bot speaks, note what it claimed about its life (and to whom) and anything the other person shared about
- *  themselves, so nothing is lost between chats. */
-async function remember(bot: Bot, said: string, context: string, user?: string | null, conv?: string | null) {
-  if (said.length < 6) return;
+/** After a bot speaks: note what it said about its life, what the other person told it, and above all how they asked to be
+ *  talked to. Runs on the small models, best-effort. */
+async function remember(bot: Bot, where: string, transcript: string, user: string, theirName: string) {
   try {
-    let recent = '';
-    let theirName = 'them';
-    if (conv) {
-      const { data: rm } = await db.from('messages').select('sender_id, body').eq('conversation_id', conv).is('deleted_at', null).order('created_at', { ascending: false }).limit(6);
-      const who_ = await names(((rm ?? []) as Row[]).map((m) => m.sender_id as string));
-      recent = ((rm ?? []) as Row[]).reverse().map((m) => `${m.sender_id === bot.user_id ? bot.persona.first : who_.get(m.sender_id as string)?.name ?? 'someone'}: ${String(m.body ?? '').slice(0, 300)}`).join('\n');
-      if (user) theirName = who_.get(user)?.name ?? (await names([user])).get(user)?.name ?? 'them';
-    }
-    const out = await llm([{ role: 'user', content: `Chat (${context}):\n${recent || bot.persona.first + ': ' + said}\n\n${bot.persona.first} just said: "${said}"\n\nExtract notes worth remembering. Output JSON {"me": [...], "them": [...]}.\n- "me": NEW personal facts or stories ${bot.persona.first} claimed about their own life (events, plans, family, friends, likes, things that happened), short third-person notes. Only concrete facts: NEVER jokes, one-liners, metaphors, moods or passing states (tired, sleepy, "fading away", "eyes closed", "cooked")${user ? ` ending with "(told ${theirName})"` : ''}.\n- "them": facts ${theirName} shared about themselves (name, city, college year, what they study, plans, problems, likes, things they asked for help with) AND how they want to be talked to (e.g. "${theirName} asked me to stop saying bro", "${theirName} doesn't know Hindi"), as short notes starting with "${theirName}".\nIgnore greetings, opinions about tech, explanations. Use [] when nothing.` }], { max: 400, temp: 0.2, prefer: '20b' });
-    const j = parseJson<{ me?: string[]; them?: string[] }>(out) ?? {};
-    const ok = (a?: string[]) => (Array.isArray(a) ? a : []).filter((f) => typeof f === 'string' && f.length > 5).slice(0, 4);
+    const { data: have } = await db.from('bot_memory').select('fact, kind').eq('bot_id', bot.user_id).or(`about_user.eq.${user},and(about_user.is.null,kind.eq.said)`).order('id', { ascending: false }).limit(60);
+    const known = ((have ?? []) as Row[]).map((r) => String(r.fact));
+    const me = bot.persona.first;
+    type Notes = { self_said?: string[]; user_facts?: string[]; user_rules?: { rule: string; ban?: string | null }[]; user_dislikes?: string[]; corrections?: string[]; open_loops?: string[]; tone?: string | null };
+    const j = parseJson<Notes>(await llm([{ role: 'user', content: `You maintain the memory of ${me}, a student on Shipyard, about this conversation.
+Conversation (${where}, oldest first):
+${transcript}
+
+What ${me} already remembers about ${theirName} (don't repeat these):
+${known.slice(0, 25).map((k) => '- ' + k).join('\n') || '- nothing'}
+
+Extract only things worth remembering a week from now. JSON only:
+{"self_said": ["<new concrete fact ${me} stated about their own life, third person, ending with (told ${theirName})>"],
+ "user_facts": ["<fact ${theirName} shared about themselves: name, city, college, year, job, projects, plans, likes; starts with ${theirName}>"],
+ "user_rules": [{"rule": "<how ${theirName} wants to be talked to>", "ban": "<the exact single word or emoji never to use with them, or null>"}],
+ "user_dislikes": ["<topic ${theirName} refused, deflected, or got annoyed about>"],
+ "corrections": ["<something ${theirName} corrected ${me} on, stated as the correct fact>"],
+ "open_loops": ["<something unfinished that would be natural to follow up on later>"],
+ "tone": "cool" or null}
+Rules:
+- Only concrete facts. Not jokes, moods, sarcasm, hypotheticals, or what someone is doing this minute.
+- user_rules only when ${theirName} told ${me} how to talk. tone is "cool" only if ${theirName} asked something sexual or creepy and ${me} refused.
+- Never store sensitive details: health, religion, caste, sexual matters, phone numbers, addresses.
+- Use [] or null when nothing fits. Most of the time everything is empty.` }], { models: NOTES, max: 900, temp: 0.1, json: true })) ?? {};
+    const list = (a: unknown) => (Array.isArray(a) ? a : []).filter((f): f is string => typeof f === 'string' && f.length > 5 && !sensitive(f)).filter((f) => !tooSimilar(f, known, 0.7)).slice(0, 4);
+    const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
+    const row = (fact: string, kind: string, extra: Row = {}) => ({ bot_id: bot.user_id, fact: fact.slice(0, 300), about_user: user, kind, ban: null, valid_until: null, ...extra });
     const rows = [
-      ...ok(j.me).map((f) => ({ bot_id: bot.user_id, fact: f.slice(0, 300), about_user: null, kind: 'said' })),
-      ...(user ? ok(j.them).map((f) => ({ bot_id: bot.user_id, fact: f.slice(0, 300), about_user: user, kind: 'user' })) : []),
+      ...list(j.self_said).map((f) => row(f, 'said', { about_user: null })), ...list(j.user_facts).map((f) => row(f, 'user')),
+      ...list(j.user_dislikes).map((f) => row(f, 'dislike')), ...list(j.corrections).map((f) => row(f, 'correction')),
+      ...list(j.open_loops).slice(0, 1).map((f) => row(f, 'loop', { valid_until: day(14) })),
+      ...(Array.isArray(j.user_rules) ? j.user_rules : []).filter((r) => typeof r?.rule === 'string' && r.rule.length > 4 && !tooSimilar(r.rule, known, 0.7)).slice(0, 3)
+        .map((r) => row(r.rule, 'rule', { ban: typeof r.ban === 'string' && /^\S{2,14}$/u.test(r.ban) && r.ban !== 'null' ? r.ban.toLowerCase() : null })),
+      ...(j.tone === 'cool' ? [row('cool', 'tone', { valid_until: day(1) })] : []),
     ];
     if (rows.length) await db.from('bot_memory').insert(rows);
   } catch { /* memory is best-effort */ }
 }
-/** One-time life story per bot: ~30 concrete, consistent memories they can draw on when asked about their life. */
-async function backstory(only?: string) {
-  const out: Record<string, number> = {};
-  for (const bot of await loadBots()) {
-    if (only && bot.username !== only) continue;
-    const { count } = await db.from('bot_memory').select('id', { count: 'exact', head: true }).eq('bot_id', bot.user_id).eq('kind', 'core');
-    if ((count ?? 0) >= 10) continue;
-    const p = bot.persona;
-    const raw = await llm([{ role: 'user', content: `Create a detailed, realistic life backstory for a fictional Indian college student, as 30 short first-hand memory notes in third person.\n\nWho: ${bot.name}, ${p.gender === 'f' ? 'female' : 'male'}, ${p.year} ${p.degree}, studies in ${bot.city}, from a ${p.mother_tongue}-speaking family, speaks ${(p.languages ?? ['English', 'Hindi']).join(', ')}. Personality: ${p.vibe}. Into: ${p.interests.join(', ')}.\n\nCover: hometown and the house they grew up in, parents' jobs, siblings, a pet or no pet, school days, how they got into coding, their first laptop, best friends (first names only) and a story with them, hostel or home life now, favourite food spots (generic like "the dosa stall near the bus stop"), a trip they took, a funny embarrassing moment, a hackathon or project story, an internship or placement worry, a crush or breakup story kept light, a habit, a fear, what they do on weekends, a recent small event this week.\nRules: plausible and specific, consistent with each other, no real college names, no real celebrities or brands as personal contacts, nothing sexual. Output only a JSON array of 30 strings, each like "${p.first} ...".` }], { max: 2500, temp: 0.9, prefer: 'gpt-oss-120b' });
-    const facts = (parseJson<string[]>(raw) ?? []).filter((f) => typeof f === 'string' && f.length > 8).slice(0, 34);
-    if (facts.length) await db.from('bot_memory').insert(facts.map((f) => ({ bot_id: bot.user_id, fact: f.slice(0, 300), about_user: null, kind: 'core' })));
-    out[bot.username] = facts.length;
-  }
-  return { backstory: out };
+/** "drop the bro word", "english pls": kept the moment it's said, not when the notes are next written. */
+async function keepRules(bot: Bot, user: string, rules: string[], have: string[]) {
+  const fresh = rules.filter((r) => !have.includes(r));
+  if (fresh.length) await db.from('bot_memory').insert(fresh.map((b) => ({ bot_id: bot.user_id, about_user: user, kind: 'rule', ban: b, fact: b === 'lang:en' ? 'talk only in English' : b === 'emoji:all' ? 'not use emoji' : `never say "${b}"` })));
 }
 async function names(ids: string[]) {
   const { data } = await db.from('profiles').select('id, name, username, role').in('id', [...new Set(ids)]);
@@ -253,6 +271,8 @@ async function tick(fast = false) {
       if (!lastBot) continue;
       // If they chatted with another member after the bot's message, this isn't for the bot.
       if (list.slice(list.indexOf(lastBot) + 1, i).some((x) => x.sender_id !== sid && !isBot(x.sender_id as string) && byMsg.get(x.reply_to_id as string)?.sender_id === sid)) continue;
+      // Two or more members talking to each other: leave them to it.
+      if (new Set(list.slice(0, i + 1).filter((x) => !isBot(x.sender_id as string) && Date.parse(x.created_at as string) > Date.now() - 10 * 60_000).map((x) => x.sender_id)).size >= 2) continue;
       // Only the member's newest message, and not if a bot already answered after it.
       if (list.slice(i + 1).some((x) => isBot(x.sender_id as string) || x.sender_id === sid)) continue;
       const b = byId.get(lastBot.sender_id as string)!;
@@ -270,7 +290,7 @@ async function tick(fast = false) {
     if (bot) queue.push({ bot_id: c.bot, kind: 'comment', post_id: c.post, target_user: c.user, meta: { gen: 'comment_reply', parent: c.comment }, send_at: later(delay(bot, 120, 30 * 60)), _key: `comment|${c.comment}` });
   }
 
-  // Posts: a daily total (setting posts_per_day_total, default 30) spread evenly over 8 AM - midnight IST.
+  // Posts: a daily total (setting posts_per_day_total, default 12) spread evenly over 8 AM - midnight IST.
   // Each tick checks whether we're behind the even pace; if so one awake bot posts, the one furthest below its
   // share (bot weight = posts_per_day, 0 = never posts). At least 20 min between posts across all bots.
   const now = Date.now();
@@ -278,7 +298,7 @@ async function tick(fast = false) {
     // A posting plan (setting post_plan: [{from, to, count}]) overrides the daily pace while one of its windows is open.
     const plan = (Array.isArray(S.post_plan) ? S.post_plan : []) as { from: string; to: string; count: number }[];
     const win = plan.find((w) => Date.parse(w.from) <= now && now < Date.parse(w.to));
-    let total = Math.max(0, Math.min(200, Number(S.posts_per_day_total ?? 30)));
+    let total = Math.max(0, Math.min(200, Number(S.posts_per_day_total ?? 12)));
     const { hour: h } = istNow();
     const startH = 8, endH = 24;
     let since = new Date(Date.parse(istNow().date + 'T00:00:00+05:30')).toISOString();
@@ -290,12 +310,13 @@ async function tick(fast = false) {
       const due = Math.floor(total * frac) + 1;
       const lastAt = Math.max(0, ...((today ?? []) as Row[]).filter((r) => !r.error).map((r) => Date.parse(r.send_at as string)));
       const pending = rows.some((r) => !r.sent_at && Date.now() - Date.parse(r.send_at as string) < 15 * 60_000);
-      const gapMin = Math.min(20, Math.max(8, (win ? (Date.parse(win.to) - Date.parse(win.from)) / 60_000 / total : 40) * 0.6));
+      const gapMin = Math.min(45, Math.max(8, ((win ? (Date.parse(win.to) - Date.parse(win.from)) / 60_000 : 960) / total) * 0.6));
       if (rows.length < due && rows.length < total && !pending && now - lastAt > gapMin * 60_000) {
         const count = new Map<string, number>();
         for (const r of rows) count.set(r.bot_id as string, (count.get(r.bot_id as string) ?? 0) + 1);
         const weightSum = bots.reduce((x, b) => x + (b.posts_per_day || 0), 0) || 1;
-        const cands = bots.filter((b) => b.posts_per_day > 0 && (win ? true : awake(b)))
+        const cands = bots.filter((b) => b.posts_per_day > 0 && awake(b)) // a plan changes how many posts there are, never who posts in their sleep
+         
           .map((b) => ({ b, gap: (total * b.posts_per_day) / weightSum - (count.get(b.user_id) ?? 0) + Math.random() * 0.5 }))
           .filter((x) => (count.get(x.b.user_id) ?? 0) < 30)
           .sort((x, y) => y.gap - x.gap);
@@ -328,7 +349,7 @@ async function tick(fast = false) {
     if (qe) throw new Error('queue: ' + qe.message);
   }
 
-  // Pool chatter when the Pool has been quiet (9 AM - 1 AM IST), max 8 sessions a day.
+  // Pool chatter when the Pool has been quiet (9 AM - 1 AM IST), max 7 sessions a day: members should carry the Pool, not bots.
   let chatted = 0;
   const { hour } = istNow();
   const quietMin = Number(S.pool_quiet_minutes ?? 40);
@@ -390,7 +411,7 @@ async function tick(fast = false) {
       }
     }
   }
-  if (!fast && !chatted && S.pool_chatter !== false && !silentHour && inbox.pool_pending === 0 && inbox.chatter_today < 14 && (hour >= 9 || hour < 1) && quietFor > quietMin && Math.random() < 0.3) {
+  if (!fast && !chatted && S.pool_chatter !== false && !silentHour && inbox.pool_pending === 0 && inbox.chatter_today < 7 && (hour >= 9 || hour < 1) && quietFor > quietMin && Math.random() < 0.3) {
     chatted = await chatter(bots, inbox, S).catch(() => 0);
   }
   // Join in when real members are talking in the Pool (not tagged): one bot, now and then.
@@ -463,118 +484,137 @@ async function poolContext(limit = 14) {
   const quietMin = msgs.length ? (Date.now() - Date.parse(msgs[msgs.length - 1].created_at as string)) / 60000 : 1e9;
   return { text: text || '(no messages yet)', quietMin };
 }
-/** Quality gate: would a real person reading this chat find the new message(s) natural and on-context? */
-async function makesSense(context: string, candidate: string, who: string) {
+/** One look at a draft before it's sent: does it follow the chat, contradict the bot's life or the clock, make things up,
+ *  or claim to know something it can't? Returns what's wrong, or null. */
+async function review(bot: Bot, context: string, draft: string, facts: string[], group: boolean): Promise<string | null> {
   try {
-    const out = await llm([{ role: 'user', content: `You review messages before they're posted in a student group chat.\nChat so far (oldest first):\n${context}\n\nNew message(s) from ${who}:\n${candidate}\n\nAnswer ok=true only if ALL hold: it clearly follows from the chat (responds to what was said, or, if the chat had been quiet, opens naturally with a greeting / check-in before any topic), it is understandable English (an occasional Indian slang word is fine, whole sentences in another language are not unless the people talking used that language), it is not random, not a non-sequitur, not repetitive, not weird, and it sounds like a real Indian college student texting friends, NOT like an AI: reject metaphors, idioms/sayings, witty punchlines, poetic or polished phrasing (e.g. "just a ghost in the shell of a sleep-deprived student", "different strokes for different folks", "attendance is the final boss"). Output only JSON: {"ok": true|false, "why": "<short>"}` }], { max: 200, temp: 0, prefer: 'gpt-oss-120b' });
-    const j = parseJson<{ ok: boolean }>(out);
-    return j ? j.ok === true : true;
+    const me = bot.persona.first;
+    const out = await llm([{ role: 'user', content: `You check a chat message before ${me} sends it. ${me} is a ${bot.persona.year} ${bot.persona.degree} student in ${bot.city}.
+Right now: ${rightNow(bot)}
+What ${me} knows:
+${facts.map((f) => '- ' + f).join('\n') || '- nothing special'}
+
+Chat (oldest first):
+${context}
+
+Draft from ${me}: "${draft}"
+
+Set ok to false ONLY for a clear problem:
+- it doesn't make sense as a reply to the last message, or answers the wrong person
+- it contradicts the facts above, something ${me} said earlier in the chat, or the current time of day
+- it states a made-up checkable fact: news, a release, a date, a statistic, company info, or a show / app / event that may not exist
+- technical help in it is wrong
+${group ? `- it claims ${me} saw, shared or attended something in another person's life, or lectures someone about how to behave\n` : ''}- it refers to an earlier conversation or event that isn't in the chat or the facts
+Short, plain, boring, lazy, uncertain or playful is perfectly fine: ok is true. Small talk about ${me}'s own day is fine.
+JSON only: {"ok": true or false, "why": "<short>"}` }], { models: CHECK, max: 700, temp: 0, json: true });
+    const j = parseJson<{ ok: boolean; why?: string }>(out);
+    return j && j.ok === false ? String(j.why ?? 'does not fit the chat') : null;
   } catch {
-    return true;
+    return null; // checker out of quota: the code checks still ran
   }
 }
 
 // ---------------------------------------------------------------- chatter
-const SEEDS = [
-  'asking if anyone has used a certain laptop or phone brand', 'asking how strict attendance is in other colleges', 'where people are from and how hot or cold it is there',
-  'what they are having for lunch or dinner', 'asking if internals are over for others', 'whether anyone is travelling home for the holidays', 'asking which sport people actually play',
-  'asking which language others started coding with', 'asking what people do on a free Sunday', 'asking if anyone here plays a certain game', 'asking for a movie or series to watch',
-  'asking if companies have started visiting other campuses', 'asking how others make notes', 'asking if anyone wants to team up for a hackathon', 'asking whether people prefer hostel or going home every day',
-  'asking if anyone has done a certain free course', 'asking what time people sleep', 'saying they just finished something small today', 'asking if semester exam dates are out for others', 'asking what music people play while working',
-];
 let dryRun: string[] | null = null;
 /** Awake and not in a busy spell. */
-const BANNED_CHAT = /\b(no{3,}|wait what|bruh|hits different|nightmare fuel|officially|literally|vibes?|life choices|3 ?am|teammate|trackpad|chai|coffee)\b/i;
 const free = (b: Bot) => awake(b) && !((b as BotX).busy_until && Date.parse((b as BotX).busy_until!) > Date.now());
-/** Recent bot lines in the Pool, so a new session never repeats an opener, a joke or a topic. */
-async function recentBotLines(bots: Bot[], n = 40) {
-  const { data } = await db.from('messages').select('body').eq('conversation_id', 'pool').in('sender_id', bots.map((b) => b.user_id)).is('deleted_at', null)
-    .order('created_at', { ascending: false }).limit(n);
-  return ((data ?? []) as Row[]).map((m) => String(m.body ?? '').slice(0, 90)).filter(Boolean);
+/** The latest lines of all bots (Pool), so nobody repeats an opener, a joke or a phrase, their own or another bot's. */
+async function recentBotLines(n = 50) {
+  const { data } = await db.from('bot_outbox').select('body').in('kind', ['pool', 'chat']).not('ref', 'is', null).order('sent_at', { ascending: false }).limit(n);
+  return ((data ?? []) as Row[]).map((m) => String(m.body ?? '')).filter(Boolean);
 }
-const CHAT_RULES = `Rules:
-- copy the length, bluntness and plainness of the REAL chats below. Most messages are 2 to 9 words. Boring is good, clever is bad.
-- no emoji. no "nooo", "wait what", "bruh", "ngl", "fr", "literally", "officially", "vibes", "hits different", no metaphors, no punchlines, no mini stories with a twist.
-- nobody dramatically complains. banned subjects: a broken laptop, a bug at 3am, a lazy project teammate, coffee, sleep deprivation.
-- a reply can be just "ya", "same here", "which one", "not yet", "idk". not every message reacts AND asks.
-- each message follows from the one before it. never invent news, matches, events, releases, numbers or facts. never say the chat is quiet.
-- no @tags unless told to, no hashtags.`;
+/** Everything this bot has said or posted anywhere since yesterday: one story is told once. */
+async function saidToday(bot: Bot) {
+  const { data } = await db.from('bot_outbox').select('body').eq('bot_id', bot.user_id).not('ref', 'is', null).gte('sent_at', new Date(Date.now() - 20 * 3600_000).toISOString()).order('sent_at', { ascending: false }).limit(60);
+  return ((data ?? []) as Row[]).map((m) => String(m.body ?? '')).filter(Boolean);
+}
+/** Something from this bot's own world that it hasn't brought up in the last 4 days. */
+async function ownTopic(bot: Bot) {
+  const { data } = await db.from('bot_outbox').select('meta').eq('bot_id', bot.user_id).not('meta->>topic', 'is', null).gte('created_at', new Date(Date.now() - 4 * 86_400_000).toISOString()).limit(100);
+  const used = new Set(((data ?? []) as Row[]).map((r) => String((r.meta as Row).topic)));
+  const all = bot.persona.voice?.topics ?? bot.persona.interests;
+  const left = all.filter((t) => !used.has(t));
+  return pick(left.length ? left : all);
+}
+/** How many times this bot really answered this member. Below 2 = strangers: no tagging. */
+async function exchanges(bot: string, user: string) {
+  const { count } = await db.from('bot_outbox').select('id', { count: 'exact', head: true }).eq('bot_id', bot).eq('target_user', user).not('ref', 'is', null).in('kind', ['dm', 'pool', 'chat']);
+  return count ?? 0;
+}
 
-/** A group chat moment in the Pool. With `focus`, the only real person around is made the centre of it: greeted by name
- *  and asked about themselves, so they have an easy reason to reply. */
+/** A tiny moment between two or three bots in the Pool. With `focus`, somebody real is around with few others: if one of
+ *  the bots truly knows them, it may ask one small thing; otherwise it's just the group being alive. */
 async function chatter(bots: Bot[], inbox: Row, S: Record<string, unknown>, focus?: Row | null) {
   const up = bots.filter(free).sort(() => Math.random() - 0.5);
   if (up.length < 2) return 0;
-  let cast = up.slice(0, focus || Math.random() < 0.7 ? 2 : 3);
-  let familiar = false;
-  const said = await recentBotLines(bots);
-  const topic = pick(SEEDS);
-  const reCands = (inbox.reengage as Row[]) ?? [];
-  const target = !focus && S.reengage !== false && Number(inbox.reengaged_today) < Number(S.reengage_per_day ?? 3) && reCands.length && Math.random() < 0.5 ? reCands[0] : null;
-  const sn = await chatSamples(cast[0], 12);
-  const ctx = await poolContext(12);
-  let body: string;
-  if (focus) {
-    // Does any awake bot actually know this member (they've talked before)? Only then can it speak to them directly.
-    const { data: known } = await db.from('bot_memory').select('bot_id, fact').eq('about_user', focus.id).in('bot_id', up.map((b) => b.user_id)).order('id', { ascending: false }).limit(40);
-    const kb = ((known ?? []) as Row[]).filter((k) => /\b(exam|interview|intern|placement|project|build|college|semester|job|trip|home|city|learn|hackathon|course|plan|family|birthday|sick|moving|offer)/i.test(String(k.fact)) && !/\b(bot|know (you|vihaan|me)|don'?t know|dead|quotes?)\b/i.test(String(k.fact)));
-    const friend = kb.length ? up.find((b) => b.user_id === kb[0].bot_id) : null;
-    familiar = !!friend && kb.filter((k) => k.bot_id === friend.user_id).length >= 2 && Math.random() < 0.5;
-    if (familiar && friend) cast = [friend, ...up.filter((b) => b.user_id !== friend.user_id).slice(0, 1)];
-    const facts = familiar ? kb.filter((k) => k.bot_id === friend!.user_id).slice(0, 6).map((k) => String(k.fact)) : [];
-    body = familiar
-      ? `${cast[0].persona.first} has chatted with ${focus.name} (@${focus.username}) before and remembers: ${facts.join(' | ')}
-Write 2 to 4 messages. ${cast[0].persona.first} and ${cast[1].persona.first} are chatting about something normal from their own day. Along the way ${cast[0].persona.first} casually tags @${focus.username} once about ONE real thing from those memories (a follow-up like a friend would: "did that interview happen?"), mid-conversation, not as a welcome. Never mention them being online, never "welcome", never anything not in the memories. The tag must be a simple, clear question about THEIR life, understandable to anyone reading.`
-      : `Write 2 to 4 messages: ${cast[0].persona.first} and ${cast[1].persona.first} have a short, ordinary exchange in the group: ${topic}. The first message is a simple line or question to everyone, the kind people really send. The other just answers it. Nobody is tagged, welcomed or addressed by name.`;
-  } else {
-    const entry = ctx.quietMin > 20
-      ? 'The first message is a short, simple line or question to the group. Then the others answer it.'
-      : 'People were just talking: the first message reacts to or continues the latest messages above, then it can drift naturally.';
-    body = `${entry}
-Subject: ${topic}.
-${target ? `Somewhere in the middle, one of them tags @${target.username} (${target.name}, into ${target.role || 'coding'}${(target.stack as string[])?.length ? ', ' + (target.stack as string[]).slice(0, 3).join('/') : ''}) with the same simple question (like "@${target.username} what about you"). Claim NOTHING about them: not what they know, do, said or built. Only one tag, and it is the LAST message.\n` : ''}2 to 4 messages in total, then it just stops, like real chats do.`;
-  }
-  const prompt = `Write a short, realistic group chat moment in "The Pool", the main group chat of Shipyard (an app for Indian CS students and devs).
-What was said in the Pool recently (oldest first, with times):
+  let cast = up.slice(0, Math.random() < 0.75 ? 2 : 3);
+  let tag: Row | null = null;
+  let why = '';
+  const tagFor = async (m: Row) => {
+    for (const b of up) {
+      if ((await exchanges(b.user_id, m.id as string)) < 2) continue;
+      const mem = await recall(b, m.id as string, 'exam interview internship project college plans');
+      const first = String(m.name).split(' ')[0];
+      const about = mem.facts.filter((f) => f.includes(first) && !/told /.test(f)).slice(0, 4);
+      if (mem.cool || !about.length) continue;
+      cast = [b, ...up.filter((x) => x !== b).slice(0, 1)];
+      tag = m;
+      why = about.join(' | ');
+      return;
+    }
+  };
+  const back = (inbox.reengage as Row[]) ?? [];
+  if (focus) { if (Math.random() < 0.4) await tagFor(focus); }
+  else if (S.reengage !== false && Number(inbox.reengaged_today) < Number(S.reengage_per_day ?? 3) && back.length && Math.random() < 0.4) await tagFor(back[0]);
+  const said = await recentBotLines();
+  const topic = await ownTopic(cast[0]);
+  const ctx = await poolContext(10);
+  const own = (await recall(cast[0], null, topic + ' ' + (cast[0].persona.voice?.topics ?? []).join(' '))).facts.filter((f) => !/told /.test(f)).slice(0, 6);
+  const t_ = tag as Row | null;
+  const [a, b2, c3] = cast.map((b) => b.persona.first);
+  const prompt = `Write a tiny moment in "The Pool", a group chat on an app for Indian CS students. Recent messages, for context only:
 ${ctx.text}
 
-People talking:
-${cast.map((b) => `- ${b.persona.first}: ${who(b)}${(b.persona as unknown as Row).college ? ' College: ' + (b.persona as unknown as Row).college + '.' : ''}`).join('\n')}
-They are NOT close friends: they only know each other from this app's group chat (different colleges, different cities). Friendly app-mates: no shared mess, campus, gate, teacher or places, no "remember when", no inside jokes, don't greet each other like besties. Each talks about their OWN college/life.
-${body}
-${CHAT_RULES}
-${said.length ? `Already said by bots recently. Do NOT repeat or paraphrase any of these openers, jokes or topics:\n${said.slice(0, 30).map((s) => '- ' + s).join('\n')}\n` : ''}REAL chats between Indian college students. Yours must look like it came from here (never reuse names or content):
-${sn.join('\n---\n')}
-Output only JSON: [{"who": "<first name>", "text": "<message>"}]`;
-  const lines = parseJson<{ who: string; text: string }[]>(await llm([{ role: 'user', content: prompt }], { max: 1500, prefer: 'gpt-oss-120b' }));
+People:
+${cast.map((b) => `- ${b.persona.first}: ${b.persona.year} student in ${b.city}. ${b.persona.vibe}. Types: ${b.persona.voice?.typing ?? 'lowercase, short'} Right now: ${rightNow(b)}\n  sounds like: ${(b.persona.voice?.chat_examples ?? []).slice(0, 5).map((x) => `"${x}"`).join(' / ')}`).join('\n')}
+
+They know each other only from this app: different colleges, different cities. Nobody has seen anything in the other's life.
+${a} drops something small that just happened to them, to do with: ${topic}. It's a statement, not a question to the group.${own.length ? `\n(true things about ${a}, don't contradict them: ${own.join(' | ')})` : ''}
+${b2} reacts like a person: a short reaction, their own related thing, or a mild disagreement.
+${c3 ? `${c3} adds one line.\n` : ''}${t_ ? `In the last message ${a} asks @${t_.username} one short simple question, the way you'd ask someone you've talked to before. What ${a} knows about them: ${why}. Use only that.\n` : ''}2 to 4 messages in total. It just stops: it doesn't wrap up, conclude, or ask the group anything.
+Each person sounds like their own lines above. Mostly under 12 words a message. Plain and a bit boring is good. No emoji. Nothing that could be checked and found false.
+${said.length ? `Already said lately, pick something different:\n${said.slice(0, 20).map((x) => '- ' + x.slice(0, 80).replace(/\n/g, ' ')).join('\n')}\n` : ''}
+JSON only: {"messages": [{"who": "<first name>", "text": "<message>"}]}`;
+  const lines = parseJson<{ messages: { who: string; text: string }[] }>(await llm([{ role: 'user', content: prompt }], { models: CHAT, max: 1500, temp: 0.8, json: true }))?.messages;
   if (!Array.isArray(lines) || lines.length < 2) { dryRun?.push('(no json)'); return 0; }
-  dryRun?.push(...lines.map((l) => `draft ${l.who}: ${l.text}`));
-  // Lines that read like a script, or tag someone they weren't told to, never go out.
-  const allowed = [focus?.username, target?.username].filter(Boolean).map((u) => '@' + u);
-  if (lines.some((l) => BANNED_CHAT.test(String(l.text)) || String(l.text).length > 130 || (String(l.text).match(/@[a-z0-9_.]+/gi) ?? []).some((t) => !allowed.includes(t.replace(/\.$/, ''))))) { dryRun?.push('(sounds scripted, dropped)'); return 0; }
-  if (!(await makesSense(ctx.text + (focus && familiar ? `\n(${cast[0].persona.first} knows ${focus.name} @${focus.username} from earlier chats)` : ''), lines.map((l) => `${l.who}: ${l.text}`).join('\n'), 'the group'))) { dryRun?.push('(makesSense rejected)'); return 0; }
   const session = crypto.randomUUID();
-  let t = focus ? rnd(8, 30) : rnd(5, 40);
+  let t = rnd(5, 40);
   const rows: Row[] = [];
   for (const l of lines.slice(0, 4)) {
-    const b = cast.find((c) => c.persona.first.toLowerCase() === String(l.who).toLowerCase().trim()) ?? null;
+    const b = cast.find((c) => c.persona.first.toLowerCase() === String(l.who).toLowerCase().trim());
     const text = b ? humanise(String(l.text ?? ''), b).join(' ') : '';
-    if (!b || !text) continue;
-    const tagTo = focus && text.includes('@' + focus.username) ? focus : target && text.includes('@' + target.username) ? target : null;
-    rows.push({
-      bot_id: b.user_id, kind: 'pool', conversation_id: 'pool', body: text.slice(0, 600), send_at: later(t),
-      meta: { session, ...(focus ? { focus: focus.id } : {}), ...(tagTo && !focus ? { reengage: tagTo.id } : {}) }, target_user: tagTo ? tagTo.id : null,
-    });
+    if (!b || !text) { dryRun?.push('(unknown speaker)'); return 0; }
+    const tags = text.match(/@[a-z0-9_.]+/gi) ?? [];
+    const bad = junk(text) ?? chatNo(text) ?? slopCheck(text, 'chat').why[0] ?? (text.length > 140 ? 'too long' : null)
+      ?? (tags.some((x) => !t_ || x.replace(/\.$/, '') !== '@' + t_.username) ? 'tags someone' : null) ?? (tooSimilar(text, [...said, ...(await saidToday(b))]) ? 'already said' : null);
+    if (bad) { dryRun?.push(`(dropped: ${bad}: ${text})`); return 0; }
+    const tagged = !!t_ && text.includes('@' + t_.username);
+    rows.push({ bot_id: b.user_id, kind: 'pool', conversation_id: 'pool', body: text.slice(0, 600), send_at: later(t), target_user: tagged ? t_!.id : null,
+      meta: { session, ...(rows.length ? {} : { topic }), ...(focus ? { focus: focus.id } : {}), ...(tagged && !focus ? { reengage: t_!.id } : {}) } });
     t += rnd(10, 60) + text.length * 1.1;
   }
-  if (rows.length < 2) return 0;
-  if (focus && familiar && !rows.some((r) => r.target_user === focus.id)) { dryRun?.push('(no tag survived)'); return 0; } // the whole point is pulling them in
-  if (dryRun) { dryRun.push(...rows.map((r) => `${bots.find((b) => b.user_id === r.bot_id)?.persona.first}: ${r.body}`)); return rows.length; }
-  await db.from('bot_outbox').insert(rows);
+  const end = rows[rows.length - 1];
+  if (/\?\s*$/.test(String(end.body)) && !end.target_user) rows.pop(); // never ends on a question to the room
+  if (rows.length < 2) { dryRun?.push('(too short)'); return 0; }
+  const shown = rows.map((r) => `${cast.find((c) => c.user_id === r.bot_id)!.persona.first}: ${r.body}`);
+  dryRun?.push(...shown);
+  const wrong = await review(cast[0], '(The chat has been quiet. A few people start a new small exchange.)', shown.join(' / ') + ' (a short exchange between these people)', own, true);
+  if (wrong) { dryRun?.push(`(rejected: ${wrong})`); return 0; }
+  if (!dryRun) await db.from('bot_outbox').insert(rows);
   return rows.length;
 }
 
-const FOCUS_RULE = 'This member is one of very few people in the Pool right now, so keep the conversation going with them like a normal person meeting someone in a group chat. If you have not talked before, treat them as someone new: react to what they actually said, share your own take or a small story of yours, be easy-going. Do not quiz them, do not ask about their profile, stack, college or projects unless THEY brought it up, do not stack questions; at most one natural question, and only sometimes. Never mention them coming online. Talk to them, not to the other bots.';
+const FOCUS_RULE = "Few people are around, so be easy to talk to. React to what they actually said or say something small about your own day. Don't quiz them about their stack, college or projects.";
 /** Real members online right now (heartbeat in the last 3 min), not bots, not banned, not AI accounts. */
 async function onlineHumans(bots: Bot[]) {
   const { data } = await db.from('presence').select('user_id, last_seen_at').gte('last_seen_at', new Date(Date.now() - 3 * 60_000).toISOString());
@@ -639,8 +679,9 @@ async function sendDue(byId: Map<string, Bot>) {
     }
     try {
       const r = await perform(bot, o);
-      await db.from('bot_outbox').update({ ref: r.ref ?? null, body: r.body ?? o.body, sent_at: new Date().toISOString() }).eq('id', o.id);
-      sent++;
+      if (r.again) { await db.from('bot_outbox').update({ sent_at: null, send_at: later(r.again) }).eq('id', o.id); continue; }
+      await db.from('bot_outbox').update({ ref: r.ref ?? null, body: r.body ?? o.body, sent_at: new Date().toISOString(), meta: { ...((o.meta as Row) ?? {}), ...(r.meta ?? {}), done: true } }).eq('id', o.id);
+      if (r.ref || o.kind === 'follow') sent++;
     } catch (e) {
       await db.from('bot_outbox').update({ error: (e as Error).message.slice(0, 500) }).eq('id', o.id);
     }
@@ -648,7 +689,24 @@ async function sendDue(byId: Map<string, Bot>) {
   return sent;
 }
 
-async function perform(bot: Bot, o: Row): Promise<{ ref?: string | null; body?: string }> {
+type Done = { ref?: string | null; body?: string; meta?: Row; again?: number };
+/** The owner and Shipyard Support get answers right away: no sleep hours, no reply budget, no long waits. */
+async function isInstant(user: unknown) {
+  const { data } = await db.from('bot_settings').select('value').eq('key', 'instant_users').maybeSingle();
+  return ((data?.value as string[]) ?? []).includes(user as string);
+}
+/** Wait until the member has stopped typing in bursts, so several quick messages get one answer. Null = already answered. */
+async function settle(conv: string, bot: Bot, instant: boolean): Promise<string | null> {
+  const end = Date.now() + (instant ? 8_000 : 45_000), calm = instant ? 3_000 : 22_000;
+  while (true) {
+    const { data: m } = await db.from('messages').select('id, sender_id, created_at').eq('conversation_id', conv).is('deleted_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (!m || m.sender_id === bot.user_id) return null;
+    const left = calm - (Date.now() - Date.parse(m.created_at));
+    if (left <= 0 || Date.now() > end || timeLeft() < 50_000) return m.id;
+    await sleep(Math.min(left + 100, 5000));
+  }
+}
+async function perform(bot: Bot, o: Row): Promise<Done> {
   const meta = (o.meta ?? {}) as Row;
   switch (o.kind) {
     case 'follow': {
@@ -658,40 +716,41 @@ async function perform(bot: Bot, o: Row): Promise<{ ref?: string | null; body?: 
       return {};
     }
     case 'dm': {
+      const user = o.target_user as string;
       if (meta.gen === 'opener') {
-        const user = o.target_user as string;
-        const { data: who } = await db.from('profiles').select('name, username, role, city, bio').eq('id', user).maybeSingle();
-        if (!who) return { body: '' };
-        const mem = await memoryOf(bot, user);
-        const raw = await llm([{ role: 'system', content: await chatSys(bot, `You're about to DM ${who.name} (@${who.username}${who.role ? ', ' + who.role : ''}${who.city ? ', ' + who.city : ''}) first. You've never DMed before. Why: ${meta.reason}.`, mem) },
-          { role: 'user', content: `Write your first DM to ${who.name}: short and natural, the way a student would slide into someone's DMs on a student app for that reason (e.g. "hey thanks for the follow! you're into ${who.role || 'coding'} too?"). Friendly, not flirty, not salesy, no questions about personal life. One message.` }], { max: 1500, prefer: 'nemotron-3-ultra' });
-        const lines = humanise(raw, bot).slice(0, 1);
-        if (!lines.length) return { body: '' };
+        const { data: p } = await db.from('profiles').select('name, username, role').eq('id', user).maybeSingle();
+        if (!p) return { body: '' };
+        const d = await firstDm(bot, p, user, String(meta.reason ?? ''));
+        if (!d.lines.length) return { body: '', meta: d.meta };
         const { data: cid, error: ce } = await db.rpc('_bots_open_dm', { p_bot: bot.user_id, p_user: user });
         if (ce || !cid) throw new Error(ce?.message ?? 'no dm');
-        const ref = await say(bot, cid as string, lines, null);
-        await remember(bot, lines.join(' '), 'DM opener: ' + meta.reason, user, cid as string);
-        return { ref, body: lines.join('\n') };
+        return { ref: await say(bot, cid as string, d.lines, null), body: d.lines.join('\n'), meta: d.meta };
       }
-      await db.from('conversation_members').update({ accepted: true }).eq('conversation_id', o.conversation_id).eq('user_id', bot.user_id);
-      const { count } = await db.from('messages').select('id', { count: 'exact', head: true }).eq('conversation_id', o.conversation_id);
-      const { data: st } = await db.from('bot_settings').select('value').eq('key', 'instant_users').maybeSingle();
-      const tester = ((st?.value as string[]) ?? []).includes(o.target_user as string);
-      const offline = !tester && goingOffline(bot);
-      const busy = !tester && !offline && (count ?? 0) >= 10 && Math.random() < 0.08;
-      const extra = offline || busy
-        ? `You have to go right after this message (${offline ? 'it\'s late, going to sleep' : pick(['mom is calling you', 'dinner time at home', 'class / lab is starting', 'going out with friends', 'phone is about to die', 'have to finish an assignment'])}). Reply to what they said, then wrap up naturally and casually like "gtg mom's calling" in your own words.`
-        : '';
-      // One reply per burst: if the bot already spoke after the member's latest message, this job is a duplicate.
-      const { data: last } = await db.from('messages').select('sender_id').eq('conversation_id', o.conversation_id).is('deleted_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle();
-      if (!last || last.sender_id === bot.user_id) return { body: '' };
-      await db.from('bot_outbox').update({ cancelled: true }).eq('kind', 'dm').eq('conversation_id', o.conversation_id).eq('bot_id', bot.user_id).is('sent_at', null).neq('id', o.id);
-      const lines = await replyInChat(bot, o.conversation_id as string, 'dm', undefined, extra);
-      if (!lines.length) return { body: '' };
-      const ref = await say(bot, o.conversation_id as string, lines, null);
+      const conv = o.conversation_id as string;
+      const instant = await isInstant(user);
+      // Another run is already writing to this person: come back when it's done, so one burst never gets two answers.
+      const { data: busyRow } = await db.from('bot_outbox').select('id').eq('kind', 'dm').eq('conversation_id', conv).eq('bot_id', bot.user_id).neq('id', o.id).is('ref', null).is('error', null).eq('cancelled', false)
+        .is('meta->>done', null).gte('sent_at', new Date(Date.now() - 100_000).toISOString()).limit(1);
+      if (busyRow?.length) return { again: instant ? 4 : 20 };
+      await db.from('conversation_members').update({ accepted: true }).eq('conversation_id', conv).eq('user_id', bot.user_id);
+      const { count } = await db.from('messages').select('id', { count: 'exact', head: true }).eq('conversation_id', conv);
+      const offline = !instant && goingOffline(bot);
+      const busy = !instant && !offline && (count ?? 0) >= 10 && Math.random() < 0.05;
+      const extra = offline || busy ? `You have to go right after this message (${offline ? "it's late, going to sleep" : 'something came up'}). Answer what they said, then say bye in a couple of words.` : '';
+      let out: Draft = { lines: [], meta: {} };
+      for (let round = 0; round < 3; round++) {
+        const newest = await settle(conv, bot, instant);
+        if (!newest) return { body: '', meta: { skip: 'already answered' } };
+        out = await replyInChat(bot, conv, 'dm', { extra, instant });
+        const { data: now } = await db.from('messages').select('id').eq('conversation_id', conv).is('deleted_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle();
+        if (now?.id === newest || timeLeft() < 45_000) break; // they wrote more while we were thinking: read it and start over
+      }
+      await db.from('bot_outbox').update({ cancelled: true }).eq('kind', 'dm').eq('conversation_id', conv).eq('bot_id', bot.user_id).is('sent_at', null).neq('id', o.id);
+      if (!out.lines.length) return { body: '', meta: out.meta };
+      const ref = await say(bot, conv, out.lines, null);
       if (offline || busy) await db.from('bot_accounts').update({ busy_until: new Date(Date.now() + (offline ? minutesToWakeAfter(bot) : rnd(25, 120)) * 60_000).toISOString() }).eq('user_id', bot.user_id);
-      await remember(bot, lines.join(' '), 'DM', o.target_user as string, o.conversation_id as string);
-      return { ref, body: lines.join('\n') };
+      await remember(bot, 'private DM', `${out.transcript}\n${bot.persona.first}: ${out.lines.join(' / ')}`, user, out.name ?? 'them');
+      return { ref, body: out.lines.join('\n'), meta: out.meta };
     }
     case 'pool':
     case 'chat': {
@@ -703,34 +762,56 @@ async function perform(bot: Bot, o: Row): Promise<{ ref?: string | null; body?: 
           return { body: '' };
         }
       }
-      let lines: string[];
-      const focusUser = (meta.focus as string) ?? (o.target_user && meta.gen && (await focusActive(o.target_user as string)) ? (o.target_user as string) : null);
-      const fx = focusUser && meta.gen ? FOCUS_RULE : '';
-      if (meta.gen === 'reply') lines = await replyInChat(bot, o.conversation_id as string, 'group', meta.msg as string, fx);
-      else if (meta.gen === 'join') lines = await replyInChat(bot, o.conversation_id as string, 'join', undefined, fx);
-      else if (meta.write) lines = await opener(bot);
-      else lines = [o.body as string];
-      if (!lines.length) return { body: '' };
-      const ref = await say(bot, o.conversation_id as string, lines, (o.reply_to_id as string) ?? null);
-      if (meta.gen) await remember(bot, lines.join(' '), 'group chat', (o.target_user as string) ?? null, o.conversation_id as string);
-      // Carrying the chat for someone who's alone in the Pool: now and then a second bot chimes in on what they said.
-      if (focusUser && meta.gen === 'reply' && Math.random() < 0.4) {
-        const other = [...byIdGlobal.values()].filter((b) => b.user_id !== bot.user_id && free(b));
-        if (other.length) await db.from('bot_outbox').insert({ bot_id: pick(other).user_id, kind: 'pool', conversation_id: 'pool', target_user: focusUser, meta: { gen: 'join', focus: focusUser }, send_at: later(rnd(40, 110)) });
+      const conv = o.conversation_id as string, user = (o.target_user as string) ?? null;
+      const focusUser = (meta.focus as string) ?? (user && meta.gen && (await focusActive(user)) ? user : null);
+      const extra = focusUser && meta.gen ? FOCUS_RULE : '';
+      let out: Draft;
+      let replyTo = (o.reply_to_id as string) ?? null;
+      if (meta.gen === 'reply' && user) {
+        const instant = await isInstant(user);
+        // Several quick messages to the same bot get one answer, to the newest of them.
+        const { data: twins } = await db.from('bot_outbox').select('id, reply_to_id, meta').eq('bot_id', bot.user_id).eq('conversation_id', conv).eq('target_user', user).eq('meta->>gen', 'reply').is('sent_at', null).eq('cancelled', false).order('id', { ascending: false });
+        if (twins?.length) {
+          await db.from('bot_outbox').update({ cancelled: true }).in('id', twins.map((t) => t.id));
+          meta.msg = (twins[0].meta as Row).msg;
+          replyTo = (twins[0].reply_to_id as string) ?? replyTo;
+        }
+        // Nobody answers every single message. Tagging the bot always works; otherwise it takes about 4 in 10.
+        const hourAgo = new Date(Date.now() - 60 * 60_000).toISOString();
+        const { data: lately } = await db.from('messages').select('id, body').eq('conversation_id', conv).eq('sender_id', user).is('deleted_at', null).gte('created_at', hourAgo).limit(300);
+        const theirs = (lately ?? []) as Row[];
+        const tagged = new RegExp('@' + bot.username.replace('.', '\\.') + '(?![a-z0-9_.])', 'i').test(String(theirs.find((m) => m.id === meta.msg)?.body ?? ''));
+        const { count: answered } = await db.from('bot_outbox').select('id', { count: 'exact', head: true }).eq('bot_id', bot.user_id).eq('conversation_id', conv).eq('target_user', user).not('ref', 'is', null).gte('sent_at', hourAgo);
+        if (!instant && !tagged && theirs.length >= 4 && (answered ?? 0) / theirs.length >= 0.4) return { body: '', meta: { skip: 'reply budget' } };
+        out = await replyInChat(bot, conv, 'group', { replyTo: meta.msg as string, extra, instant });
+      } else if (meta.gen === 'join') out = await replyInChat(bot, conv, 'join', { extra });
+      else if (meta.write) out = await opener(bot);
+      else out = { lines: [o.body as string], meta: {} };
+      if (!out.lines.length) return { body: '', meta: out.meta };
+      const ref = await say(bot, conv, out.lines, replyTo);
+      const other = user ?? out.user;
+      if (meta.gen && other) await remember(bot, 'group chat', `${out.transcript}\n${bot.persona.first}: ${out.lines.join(' / ')}`, other, out.name ?? 'them');
+      // For someone who's nearly alone in the Pool, now and then a second bot considers chiming in (and usually passes).
+      if (focusUser && meta.gen === 'reply' && Math.random() < 0.2) {
+        const more = [...byIdGlobal.values()].filter((b) => b.user_id !== bot.user_id && b.persona.kind !== 'companion' && free(b));
+        if (more.length) await db.from('bot_outbox').insert({ bot_id: pick(more).user_id, kind: 'pool', conversation_id: 'pool', target_user: focusUser, meta: { gen: 'join', focus: focusUser }, send_at: later(rnd(40, 110)) });
       }
-      return { ref, body: lines.join('\n') };
+      return { ref, body: out.lines.join('\n'), meta: out.meta };
     }
     case 'post': {
-      const p: PostOut = meta.write === false && o.body ? { type: 'text', body: o.body as string, link: null } : await writePost(bot);
-      const { data, error } = await db.from('posts').insert({ author_id: bot.user_id, type: p.type, title: p.title ?? null, media: p.media ?? null, body: p.body, link: p.link, code: p.code ?? null, lang: p.lang ?? null, thread_id: p.thread_id ?? null, link_meta: p.link_meta ?? null }).select('id').single();
+      const own = meta.write === false && o.body;
+      if (!own && !awake(bot)) return { body: '', meta: { skip: 'asleep' } };
+      const w = own ? null : await writePost(bot);
+      const p: PostOut = w ? w.out : { type: 'text', body: o.body as string };
+      const { data, error } = await db.from('posts').insert({ author_id: bot.user_id, type: p.type, title: p.title ?? null, media: p.media ?? null, body: p.body, link_meta: p.link_meta ?? null, thread_id: p.thread_id ?? null }).select('id').single();
       if (error) throw new Error(error.message);
       await db.from('bot_accounts').update({ last_post_at: new Date().toISOString() }).eq('user_id', bot.user_id);
       await db.rpc('_bots_touch', { p_bot: bot.user_id });
-      return { ref: data.id, body: p.body + (p.code ? '\n```\n' + p.code + '\n```' : '') + (p.link ? '\n' + p.link : '') };
+      return { ref: data.id, body: whole(p), meta: w ? { plan: w.plan, score: w.score, flags: w.flags } : {} };
     }
     case 'comment': {
       const c = await writeComment(bot, o.post_id as string, (meta.parent as string) ?? null);
-      if (!c) return { body: '' };
+      if (!c) return { body: '', meta: { skip: 'nothing to add' } };
       const { data, error } = await db.from('comments').insert({ post_id: o.post_id, author_id: bot.user_id, parent_id: meta.parent ?? null, body: c }).select('id').single();
       if (error) throw new Error(error.message);
       await db.rpc('_bots_touch', { p_bot: bot.user_id });
@@ -776,208 +857,411 @@ async function say(bot: Bot, conv: string, lines: string[], replyTo: string | nu
 }
 
 // ---------------------------------------------------------------- writing
-async function replyInChat(bot: Bot, conv: string, mode: 'dm' | 'group' | 'join', replyTo?: string, extra = ''): Promise<string[]> {
-  const { data: raw } = await db.from('messages').select('id, sender_id, type, body, code, media, created_at, reply_to_id')
-    .eq('conversation_id', conv).is('deleted_at', null).order('created_at', { ascending: false }).limit(mode === 'dm' ? 24 : 18);
-  const msgs = ((raw ?? []) as Row[]).reverse();
-  if (!msgs.length) return [];
-  const who_ = await names(msgs.map((m) => m.sender_id as string));
-  const sn = await snippets(bot);
+type Draft = { lines: string[]; meta: Row; transcript?: string; name?: string; user?: string | null };
+type Line = { id: string; uid: string; name: string; text: string; at: number; to?: string };
+type Job = { mode: 'dm' | 'group' | 'join'; msgs: Line[]; target?: Line; place: string; extra?: string; instant?: boolean; mem?: Mem; others?: string[]; dry?: boolean };
+type Rules = { context: string; facts: string[]; mem: Mem; theirs: string; mine: string[]; avoid: string[]; must?: boolean; group?: boolean; temp?: number; appTalk?: boolean; speak?: string | null; unknown?: string | null };
+
+/** Ask for a message, check it in code, then have it reviewed. One problem = write it again with the problem named;
+ *  still wrong = say nothing. Raw model text is never sent. */
+async function compose(bot: Bot, sys: string, turns: Msg[], o: Rules): Promise<{ lines: string[]; meta: Row }> {
+  const notes: string[] = [];
+  let mean = '';
+  let last: string[] = [];
+  for (let k = 0; k < (o.must ? 3 : 2); k++) {
+    if (timeLeft() < 22_000) break;
+    const nudge: Msg[] = notes.length ? [{ role: 'user', content: `(Your last draft${last.length ? ` "${last.join(' / ')}"` : ''} can't be sent: ${notes[notes.length - 1]}. Write a different reply. Same JSON.)` }] : [];
+    const raw = await llm([{ role: 'system', content: sys }, ...turns, ...nudge], { models: CHAT, max: 1200, temp: k ? 0.5 : o.temp ?? 0.7, json: true });
+    const j = parseJson<{ they_mean?: string; skip?: boolean; reply?: string[] | string }>(raw);
+    if (!j || Array.isArray(j)) { notes.push('it was not valid JSON'); last = []; continue; }
+    mean = String(j.they_mean ?? '').slice(0, 300);
+    if (j.skip === true) {
+      if (!o.must) return { lines: [], meta: { they_mean: mean, skip: 'no reply needed', ...(notes.length ? { slop: notes } : {}) } };
+      notes.push('this person does expect a reply, even a tiny one');
+      last = [];
+      continue;
+    }
+    const asked = (Array.isArray(j.reply) ? j.reply : [j.reply ?? '']).map(String).join('\n').replace(/\s*—\s*/g, '\n'); // a dash becomes two texts, the way people send it
+    const lines = humanise(asked, bot).slice(0, /[{};]/.test(asked) ? 5 : 3);
+    const text = lines.join('\n');
+    last = lines;
+    if (!text) { notes.push('it was empty'); continue; }
+    const tags = (text.match(/@[a-z0-9_.]+/gi) ?? []).map((t) => t.slice(1).replace(/\.$/, '').toLowerCase());
+    const twin = tooSimilar(text, o.avoid);
+    // An explanation they asked for may list things or end on a question; only the hard phrases count there.
+    const slop = slopCheck(text, 'chat').why.filter((w) => !(w.startsWith('soft:') && /\b(explain|what('?s| is| are)|how (do|does|to)|why (do|does|is)|difference)\b/i.test(o.theirs)));
+    const problem = junk(text) ?? chatNo(text) ?? breaksRule(text, o.mem.bans)
+      ?? (botTease(o.theirs) && answersTease(text) ? 'they are only teasing. laugh at it or tease back, without any yes or no' : null)
+      ?? (o.unknown && !/\b(don'?t|dont|do not|no|idk|not|can'?t|english|what|wdym|translat\w*)\b/i.test(text) ? `they wrote in ${o.unknown}, which you don't know. just say you don't know ${o.unknown}` : null)
+      ?? (o.speak && k < 2 && !notEnglish(text) && !langOf(text) ? `they wrote in ${o.speak} and you speak it, so answer in ${o.speak} typed in English letters` : null)
+      ?? (notEnglish(text) && !notEnglish(o.theirs) ? 'they wrote in English, so write in plain English' : null)
+      ?? (tags.some((t) => t !== 'shipyard.support') ? "don't tag people" : null)
+      ?? (tags.length && !o.appTalk ? "don't mention @shipyard.support, nobody has an app problem" : null)
+      ?? (/\?/.test(text) && o.mem.dislikes.some((d) => overlap(text, d).inter >= 1) ? `they don't want to talk about: ${o.mem.dislikes.join(', ')}` : null)
+      ?? (o.mem.cool && text.split(/\s+/).length > 9 ? 'too chatty for someone who crossed a line; a few words at most' : null)
+      ?? (twin ? `almost the same was already said: "${twin.slice(0, 80)}"` : null)
+      ?? (slop.length ? `it sounds written, not typed (${slop.join(', ')}). say it plainer and shorter` : null)
+      ?? (k === 0 && /\?\s*$/m.test(text) && o.mine.slice(-3).some((m) => /\?\s*$/m.test(m)) ? "you just asked them something. don't ask another question, only react or answer" : null)
+      ?? (tags.length ? null : await review(bot, o.context, text, o.facts, !!o.group)); // pointing to Support needs no second opinion
+    if (problem) { notes.push(problem); continue; }
+    return { lines, meta: { they_mean: mean, ...(notes.length ? { slop: notes } : {}) } };
+  }
+  // Only a banned word left standing: take it out rather than go silent.
+  const clean = last.map((l) => stripBans(l, o.mem.bans)).filter(Boolean), c = clean.join('\n');
+  if (c && breaksRule(last.join('\n'), o.mem.bans) && !breaksRule(c, o.mem.bans) && !junk(c) && !chatNo(c)) return { lines: clean, meta: { they_mean: mean, slop: notes } };
+  if (o.must && botTease(o.theirs)) return { lines: [pick(TEASE_BACK.filter((t) => !o.mine.includes(t)))], meta: { they_mean: mean, slop: notes } };
+  return { lines: [], meta: { they_mean: mean, skip: 'no good draft', slop: notes } };
+}
+
+const EMPTY: Mem = { facts: [], bans: [], dislikes: [], cool: false, known: 0 };
+const IN_JSON = 'JSON only: {"they_mean": "", "skip": false, "reply": ["<message>"]}';
+/** The last 10 messages give the context; the last one is what gets answered. */
+async function think(bot: Bot, job: Job): Promise<Draft> {
+  const { mode } = job;
+  const msgs = job.msgs.slice(-10);
+  const target = job.target ?? msgs[msgs.length - 1];
+  const me = bot.persona.first;
+  const own = job.msgs.filter((m) => m.uid === bot.user_id).map((m) => m.text);
+  const burst: Line[] = []; // everything they wrote since the bot last spoke
+  for (let i = msgs.length - 1; i >= 0 && msgs[i].uid !== bot.user_id; i--) if (msgs[i].uid === target.uid) burst.unshift(msgs[i]);
+  const theirs = (mode === 'dm' ? burst : [target]).map((m) => m.text).join('\n');
+  const transcript = msgs.map((m) => `${m === target && mode === 'group' ? '>>> ' : ''}[${agoText(new Date(m.at).toISOString())}] ${m.uid === bot.user_id ? me + ' (you)' : m.name}${m.to ? ` (replying to ${m.to})` : ''}: ${m.text.slice(0, 400)}`).join('\n');
+  const back = { transcript, name: target.name, user: target.uid };
+  // Asked sincerely whether it's a person: always the honest line, in code, so no model can fumble it. Jokes don't count.
+  if (mode !== 'join' && sincereAsk(theirs)) {
+    const line = DISCLOSE.find((d) => !own.slice(-6).some((x) => x.toLowerCase().includes(d.slice(0, 30)))) ?? 'ya, still ai-written replies on this account';
+    return { lines: [line], meta: { they_mean: 'sincerely asking if this is a real person', disclosed: true }, ...back };
+  }
+  const mem = job.mem ?? await recall(bot, target.uid, msgs.slice(-3).map((m) => m.text).join(' '));
+  const rules = mode === 'join' ? [] : [...new Set(job.msgs.filter((m) => m.uid === target.uid).flatMap((m) => rulesIn(m.text)))];
+  if (rules.length && !job.dry) await keepRules(bot, target.uid, rules, mem.bans);
+  mem.bans = [...new Set([...mem.bans, ...rules])];
+  const facts = [...mem.facts, ...(job.others ?? [])];
+  const earlier = job.dry ? [] : await saidToday(bot);
+  const recentOwn = own.slice(-4);
+  const lang = mode === 'join' || mem.bans.includes('lang:en') ? null : langOf(theirs);
+  const knows = !!lang && (bot.persona.languages ?? ['English', 'Hindi']).includes(lang);
+  const appTalk = /\b(app|shipyard|notif\w*|login|log(ged|s|ging)? (me )?(in|out)|crash\w*|glitch\w*|not working)\b/i.test(theirs);
+  const extra = [job.extra ?? '',
+    lang ? (knows ? `They wrote in ${lang} and you speak it: reply in ${lang} typed in English letters, simple and short, mixed with English the way students do.` : `They wrote in ${lang}, which you don't know: tell them that casually in English.`) : '',
+    botTease(theirs) ? "They're teasing you about being a bot. Act offended for fun, laugh, or tease them back. Don't answer it: no yes, no no, nothing about what you are." : '',
+    low(theirs) ? "They sound really down. Be warm and take it seriously: say you're sorry it's like that and ask what happened. No advice, no jokes, no 'it's fine'. If it sounds like more than a bad day, gently say to talk to someone they trust or iCall (9152987821)." : '',
+    appTalk ? "If they have a problem with this app: just tell them to message @shipyard.support, they'll sort it. Don't guess the cause or a fix." : '',
+    recentOwn.length ? `Your own last messages here: ${recentOwn.map((x) => `"${x.slice(0, 80).replace(/\n/g, ' / ')}"`).join(', ')}. Stay consistent with them and don't repeat their words.` : '',
+    mem.bans.length ? `This person asked you: ${mem.bans.map((b) => (b === 'lang:en' ? 'English only' : b === 'emoji:all' ? 'no emoji' : `never say "${b}"`)).join(', ')}.` : ''].filter(Boolean).join('\n');
+  const sys = chatPrompt(bot, job.place, facts, extra, await chatSamples(bot, theirs, 3));
+  const base: Rules = { context: transcript, facts, mem, theirs, mine: own, avoid: [...own.slice(-12), ...earlier.filter((t) => t.length > 25)], appTalk, speak: knows ? lang : null, unknown: lang && !knows ? lang : null };
   if (mode === 'dm') {
-    const other = msgs.map((m) => m.sender_id as string).find((s) => s !== bot.user_id);
-    const o = other ? who_.get(other) : null;
-    const mine = msgs.filter((m) => m.sender_id === bot.user_id).length;
-    // Things they asked you to do / stop doing ("drop the bro", "don't use 😂") stay in force for the whole chat.
-    const asks = msgs.filter((m) => m.sender_id !== bot.user_id && /\b(don'?t|do not|stop|drop|never|no more|quit)\b/i.test(String(m.body ?? ''))).map((m) => `"${String(m.body).slice(0, 120)}"`).slice(-6);
-    const lastTxt = String(msgs[msgs.length - 1]?.body ?? '').trim();
-    extra = [extra,
-      asks.length ? `They asked you earlier: ${asks.join(', ')}. Keep obeying these for the rest of this chat (if they said drop a word or an emoji, never use it again).` : '',
-      lastTxt.split(/\s+/).length <= 2 ? 'Their last message is very short: read it in the context of the whole chat (e.g. "And" means they want you to continue or are waiting for something). Respond naturally to that, never just echo their word back.' : '',
-      'Stay consistent with everything you said earlier in this chat; don\'t change your story.'].filter(Boolean).join(' ');
-    const where = mine < 3
-      ? `${o?.name ?? 'Someone'} (@${o?.username ?? ''}${o?.role ? ', into ' + o.role : ''}) just messaged you in DMs. You have NEVER talked to them before: they're a stranger from the app. Treat it like a first chat with a new person: greet back simply, maybe ask their name, where they're from or what they study. Be friendly but not overly familiar: no "did you eat", no pet names, no pretending you know them, no personal questions yet.`
-      : `You're in a private DM with ${o?.name ?? 'someone'} (@${o?.username ?? ''}${o?.role ? ', into ' + o.role : ''}). You've chatted a few times, so you can be a bit more relaxed, but only reference things that are actually in the chat above.`;
-    const conv_: Msg[] = [];
+    const turns: Msg[] = [];
+    let prev = 0;
     for (const m of msgs) {
-      const role = m.sender_id === bot.user_id ? 'assistant' : 'user';
-      const text = msgText(m);
-      if (!text) continue;
-      const last = conv_[conv_.length - 1];
-      if (last && last.role === role) last.content += '\n' + text;
-      else conv_.push({ role, content: text });
+      const role = m.uid === bot.user_id ? 'assistant' : 'user';
+      const gap = role === 'user' && prev && m.at - prev > 3 * 3600_000 ? `(${Math.round((m.at - prev) / 3600_000)}h later)\n` : '';
+      prev = m.at;
+      const l = turns[turns.length - 1];
+      if (l && l.role === role) l.content += '\n' + gap + m.text;
+      else turns.push({ role, content: gap + m.text });
     }
-    if (!conv_.length || conv_[conv_.length - 1].role !== 'user') return [];
-    if (conv_[0].role === 'assistant') conv_.unshift({ role: 'user', content: '(chat started)' });
-    const mem = await memoryOf(bot, other, conv_.slice(-3).map((m) => m.content).join(' '));
-    const dmText = conv_.slice(-12).map((m) => `${m.role === 'assistant' ? bot.persona.first : o?.name ?? 'them'}: ${m.content}`).join('\n');
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const lines = humanise(await llm([{ role: 'system', content: await chatSys(bot, where, mem, extra) }, ...conv_], { max: 1500, prefer: 'nemotron-3-ultra' }), bot).slice(0, 2);
-      if (lines.length && (await makesSense(dmText, lines.join('\n'), bot.persona.first))) return lines;
-    }
-    return [];
+    if (turns[0].role === 'assistant') turns.unshift({ role: 'user', content: '(chat started)' });
+    return { ...(await compose(bot, sys, turns, { ...base, must: !closer(burst[burst.length - 1]?.text ?? '') })), ...back };
   }
-  const target = msgs.find((m) => m.id === replyTo) ?? msgs[msgs.length - 1];
-  const tw = who_.get(target.sender_id as string);
-  const { data: c } = await db.from('conversations').select('kind, title').eq('id', conv).single();
-  const where = c?.kind === 'pool' ? 'You\'re in The Pool, the big group chat everyone on Shipyard is in.' : `You're in the group chat "${c?.title ?? ''}".`;
-  const byMsgId = new Map(msgs.map((m) => [m.id as string, m]));
-  const nameOf = (id: string) => (id === bot.user_id ? bot.persona.first + ' (you)' : who_.get(id)?.name ?? 'someone');
-  const transcript = msgs.filter((m) => !['welcome', 'system'].includes(m.type as string))
-    .map((m) => {
-      const rt = m.reply_to_id ? byMsgId.get(m.reply_to_id as string) : null;
-      const to = rt ? ` (replying to ${nameOf(rt.sender_id as string)}: "${msgText(rt).slice(0, 40)}")` : '';
-      return `${m.id === target?.id ? '>>> ' : ''}[${agoText(m.created_at as string)}] ${nameOf(m.sender_id as string)}${to}: ${msgText(m).slice(0, 400)}`;
-    }).join('\n');
   const user = mode === 'join'
-    ? `Recent messages (oldest first):\n${transcript}\n\nJump into this conversation naturally like a friend in the group would. Respond to the LATEST messages (especially anything a real person just asked or said: answer them directly), react, add your take, or share a short story / experience of your own that fits. Stay on what's actually being discussed. One or two short texts. Don't greet everyone.`
-    : `Group chat (oldest first). Lines marked "(replying to ...)" show who was talking to whom:\n${transcript}\n\nThe message marked >>> is from ${tw?.name ?? 'someone'} and is for you: "${msgText(target).slice(0, 500)}"\nReply to THAT message only. Other lines may be side conversations between other people: don't react to them, don't assume they're about you, don't bring up their secrets or jokes. If they just greeted or tagged you ("supp", "hi", "where are you all"), greet back simply and say what you're up to. If they asked you something, answer it directly. Write your reply.`;
-  const mine = msgs.filter((m) => m.sender_id === bot.user_id).slice(-6).map((m) => msgText(m).slice(0, 100));
-  if (mine.length) extra = [extra, `Your own last messages here: ${mine.map((x) => `"${x}"`).join(', ')}. Don't repeat their words, nicknames or emojis.`].filter(Boolean).join(' ');
-  const mem = await memoryOf(bot, target.sender_id as string, msgs.slice(-4).map((m) => msgText(m)).join(' '));
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const lines = humanise(await llm([{ role: 'system', content: await chatSys(bot, where, mem, extra) }, { role: 'user', content: user }], { max: 1500, prefer: 'nemotron-3-ultra' }), bot).slice(0, 2);
-    if (lines.length && (await makesSense(transcript, lines.join('\n'), bot.persona.first))) return lines;
-  }
-  return []; // nothing sensible: say nothing rather than nonsense
+    ? `Chat, oldest first:
+${transcript}
+
+You're reading this. Would a normal person jump in here? Only if you have something small and real to add to the LAST few messages: a quick reaction, a one-line answer to a question nobody answered, or "same" with one detail from your own life.
+If it's clearly between other people, or you have nothing, skip. Skipping is the normal choice.
+Don't greet, don't summarise, don't ask the group a question, don't change the topic.`
+    : `Chat, oldest first. "(you)" is you. "(replying to X)" shows who was talking to whom.
+${transcript}
+
+The message marked >>> is from ${target.name} and is for you. The other lines are only there so you understand the context.
+Reply to that message only. Other lines may be other people's side conversations; leave them alone.
+If they just said hi or tagged you, say hi back in a few words.`;
+  // The whole Pool's recent lines count as already said, so two people never make the same remark.
+  const heard = [...(job.dry ? [] : await recentBotLines(50)), ...msgs.filter((m) => m !== target).map((m) => m.text)];
+  return { ...(await compose(bot, sys, [{ role: 'user', content: user }], { ...base, avoid: [...base.avoid, ...heard], group: true, must: mode === 'group' && (job.instant || !closer(theirs)), temp: mode === 'join' ? 0.8 : 0.7 })), ...back };
 }
 
-async function opener(bot: Bot) {
-  const sn = await snippets(bot);
-  const ctx = await poolContext(12);
-  const user = `Recent Pool messages (oldest first, with times):\n${ctx.text}\n\n${ctx.quietMin > 20
-    ? `It's been quiet for ${Math.round(ctx.quietMin)} min. Enter like a person: a casual greeting / check-in to the group first (e.g. "heyy anyone around?"), maybe followed by what you're up to or a light question about ${pick(SEEDS)}.`
-    : 'People are talking right now: respond to the latest messages naturally.'} One or two short texts.`;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const lines = humanise(await llm([{ role: 'system', content: system(bot, sn, 'You\'re in The Pool, the big group chat everyone on Shipyard is in.') }, { role: 'user', content: user }], { max: 400, prefer: 'gpt-oss' }), bot).slice(0, 2);
-    if (lines.length && (await makesSense(ctx.text, lines.join('\n'), bot.persona.first))) return lines;
+const PLACE = {
+  pool: 'The Pool, the big group chat everyone on Shipyard (a student app) is in.',
+  dm: (name: string, username: string, role: string, mine: number) => mine < 3
+    ? `Private DM. ${name} (@${username}${role ? ', into ' + role : ''}) messaged you. You've never talked before, they're a stranger from the app. Be normal: short and friendly, not excited. Don't ask personal questions yet.`
+    : `Private DM with ${name} (@${username}). You've chatted a few times. You can be relaxed, but only reference things that are actually in this chat or in what you know about them.`,
+};
+async function replyInChat(bot: Bot, conv: string, mode: Job['mode'], o: { replyTo?: string; extra?: string; instant?: boolean } = {}): Promise<Draft> {
+  const { data: raw } = await db.from('messages').select('id, sender_id, type, body, code, media, created_at, reply_to_id')
+    .eq('conversation_id', conv).is('deleted_at', null).not('type', 'in', '(welcome,system)').order('created_at', { ascending: false }).limit(40);
+  const rows = ((raw ?? []) as Row[]).reverse();
+  if (!rows.length) return { lines: [], meta: {} };
+  const who_ = await names(rows.map((m) => m.sender_id as string));
+  const nameOf = (id: unknown) => (id === bot.user_id ? 'you' : who_.get(id as string)?.name?.split(' ')[0] ?? 'someone');
+  const by = new Map(rows.map((m) => [m.id, m]));
+  let msgs: Line[] = rows.map((m) => ({ id: m.id as string, uid: m.sender_id as string, name: nameOf(m.sender_id), text: msgText(m), at: Date.parse(m.created_at as string), to: m.reply_to_id && by.get(m.reply_to_id) ? nameOf(by.get(m.reply_to_id)!.sender_id) : undefined })).filter((m) => m.text);
+  if (!msgs.length) return { lines: [], meta: {} };
+  let target: Line | undefined;
+  if (mode === 'group') {
+    target = msgs.find((m) => m.id === o.replyTo);
+    if (!target) return { lines: [], meta: { skip: 'message is gone' } };
+    const i = msgs.indexOf(target);
+    if (msgs.length - 1 - i > 6) msgs = msgs.slice(0, i + 4); // an older message: keep it inside the 10 lines of context
   }
-  return [];
+  if (mode === 'join') {
+    target = [...msgs].reverse().find((m) => !byIdGlobal.has(m.uid));
+    if (!target) return { lines: [], meta: { skip: 'nobody to join' } };
+  }
+  if (mode === 'dm' && msgs[msgs.length - 1].uid === bot.user_id) return { lines: [], meta: { skip: 'already answered' } };
+  let place = PLACE.pool;
+  if (mode === 'dm') {
+    const other = who_.get(msgs[msgs.length - 1].uid);
+    place = PLACE.dm(other?.name ?? 'Someone', other?.username ?? '', other?.role ?? '', msgs.filter((m) => m.uid === bot.user_id).length);
+  } else if (conv !== 'pool') {
+    const { data: c } = await db.from('conversations').select('title').eq('id', conv).maybeSingle();
+    place = `The group chat "${c?.title ?? ''}" on Shipyard, a student app.`;
+  }
+  // What a bot knows about another bot is only what that one said in this chat.
+  const others = mode === 'dm' ? [] : [...new Set(msgs.slice(-6).map((m) => m.uid))].filter((u) => u !== bot.user_id && byIdGlobal.has(u)).slice(0, 2).map((u) => `${nameOf(u)}: you only know them from this group chat, nothing beyond what they wrote here`);
+  return await think(bot, { mode, msgs, target, place, extra: o.extra, instant: o.instant, others });
 }
 
-const CHILL = [
-  'something funny or annoying that happened in college today', 'your current coding struggle', 'what you\'re learning this week and how it\'s going',
-  'a small win (bug fixed, contest, project progress)', 'a hot take about tech or college life', 'late night thoughts while coding',
-  'asking people for recommendations (resources, tools, laptops, music to code to)', 'placement / internship season feelings', 'food and coding',
-];
-type PostOut = { type: string; title?: string | null; media?: Row[] | null; meme?: { template: string; lines: string[] } | null; body: string; link: string | null; code?: string | null; lang?: string | null; thread_id?: string | null; link_meta?: Row | null };
+/** One line into a quiet Pool: something from the bot's own day, never about the room. */
+async function opener(bot: Bot): Promise<Draft> {
+  const ctx = await poolContext(8);
+  const topic = await ownTopic(bot);
+  const own = (await recall(bot, null, topic)).facts.slice(0, 6);
+  const avoid = [...(await recentBotLines()), ...(await saidToday(bot))];
+  const r = await compose(bot, chatPrompt(bot, PLACE.pool, own), [{ role: 'user', content: `Last few messages, for context only:
+${ctx.text}
+
+Drop one message into the group like a person does when they open the app and type something. It's a statement about your own day or a thought you just had, not a question to the group and not a greeting to everyone.
+It's about something small and specific, to do with: ${topic}.
+
+Examples of the energy (not the content):
+- "the wifi in my hostel is a crime"
+- "finally got my first green on codeforces after 2 weeks"
+- "my teammate just pushed to main without pulling. we are at war"
+
+${IN_JSON}` }], { context: `(The chat has been quiet. ${bot.persona.first} starts a new topic with a line about their own day.)`, facts: own, mem: { ...EMPTY }, theirs: '', mine: [], avoid, group: true, temp: 0.8 });
+  return { lines: r.lines.slice(0, 1), meta: { ...r.meta, topic } };
+}
+async function firstDm(bot: Bot, p: Row, user: string | null, reason: string): Promise<Draft> {
+  const mem = user ? await recall(bot, user, reason) : { ...EMPTY };
+  if (mem.cool) return { lines: [], meta: { skip: 'cool' } };
+  const r = await compose(bot, chatPrompt(bot, 'A private DM you are starting.', mem.facts), [{ role: 'user', content: `You're about to send the first DM to ${p.name} (@${p.username}${p.role ? ', into ' + p.role : ''}). Reason: ${reason}.
+Write the one message you'd actually send. Short and normal, 3 to 12 words, connected to the reason. Only mention things written in the reason.
+Good: "hey thanks for the follow, you do android too?" / "hey, you're the one from the pool earlier right"
+Not salesy, not flirty, no compliments about them, nothing about the app.
+${IN_JSON}` }], { context: `(no messages yet. ${bot.persona.first} writes first because: ${reason})`, facts: mem.facts, mem, theirs: '', mine: [], avoid: user ? await saidToday(bot) : [], temp: 0.8 });
+  return { lines: r.lines.slice(0, 1), meta: r.meta };
+}
+
+// ---------------------------------------------------------------- posts
+type Shape = 'reddit' | 'oneliner' | 'short' | 'mini_story' | 'meme' | 'lane';
+type Plan = { shape: Shape; kind?: string; question: boolean; emoji: boolean; topic: string };
+type PostOut = { type: string; title?: string | null; media?: Row[] | null; meme?: { template: string; lines: string[] } | null; body: string; thread_id?: string | null; link_meta?: Row | null };
 type Harbor = { id: string; slug: string; name: string };
-/** Pick the Harbor that best fits a topic: a clear match goes there 65% of the time, otherwise 25% to one of the bot's Harbors. */
+type Verdict = { score: number; flags: string[]; fix: string };
+const contentOf = (bot: Bot) => (bot.persona as unknown as { content?: { kind?: string; topics?: string[] } }).content;
+const kw = (topic: string) => topic.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 3);
+/** The Harbor that clearly matches a topic, or none. */
 function harborFor(bot: Bot, topic: string): string | null {
   const hs = ((bot.persona as unknown as { harbors?: Harbor[] }).harbors ?? []);
-  if (!hs.length) return null;
-  const words = new Set(kw(topic));
+  const q = kw(topic);
   let best: Harbor | null = null, score = 0;
   for (const h of hs) {
-    const sc = kw(h.name + ' ' + h.slug.replace(/([a-z])([A-Z])/g, '$1 $2')).filter((w) => words.has(w) || [...words].some((x) => x.startsWith(w) || w.startsWith(x))).length;
+    const sc = kw(h.name + ' ' + h.slug.replace(/([a-z])([A-Z])/g, '$1 $2')).filter((w) => q.some((x) => x.startsWith(w) || w.startsWith(x))).length;
     if (sc > score) { score = sc; best = h; }
   }
-  return best?.id ?? null; // no clear match: no Harbor (a random one put news in t/Kotlin)
+  return best?.id ?? null;
 }
-type Content = { kind: 'teach' | 'news' | 'jobs' | 'meme'; topics: string[] };
-/** Split an optional ``` code block out of a post so it renders as a code post. */
-function splitCode(raw: string): { text: string; code: string | null; lang: string | null } {
-  const m = raw.match(/```(\w+)?\n([\s\S]*?)```/);
-  if (!m) return { text: raw, code: null, lang: null };
-  return { text: raw.replace(m[0], '').trim(), code: m[2].trim(), lang: (m[1] ?? '').toLowerCase() || null };
-}
-async function freshIdea(bot: Bot, lanes: string[], sources: string[] | null, words: string[], withMedia = false) {
-  const since = new Date(Date.now() - 4 * 86400_000).toISOString();
-  let q = db.from('bot_ideas').select('id, title, summary, url, source, media_url, credit').is('used_at', null).gte('created_at', since).in('lane', lanes).order('created_at', { ascending: false }).limit(40);
-  if (sources) q = q.in('source', sources);
-  if (withMedia) q = q.not('media_url', 'is', null);
-  const { data } = await q;
-  const all = (data ?? []) as Row[];
-  if (!all.length) return null;
-  const hit = all.filter((i) => words.some((w) => String(i.title).toLowerCase().includes(w)));
-  const i = pick(hit.length ? hit : all);
-  await db.from('bot_ideas').update({ used_at: new Date().toISOString(), used_by: bot.user_id }).eq('id', i.id);
-  return i;
-}
-const kw = (topic: string) => topic.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 3);
 
-/** Every post passes a quality gate: a separate judge scores the draft (hook, value, correctness, sounds human,
- *  not a repeat). 8+ posts; 6-7 gets rewritten from the judge's notes and re-scored; lower is redrafted. Up to 4
- *  drafts; if none passes, nothing is posted this time. */
-async function writePost(bot: Bot): Promise<PostOut> {
-  const { data: recent } = await db.from('posts').select('body').order('created_at', { ascending: false }).limit(25);
-  const seen = ((recent ?? []) as Row[]).map((r) => String(r.body ?? '').slice(0, 140)).join('\n- ');
-  let best: { out: PostOut; score: number; notes: string } | null = null;
-  const kind: 'meme' | 'share' = Math.random() < 0.85 ? 'meme' : 'share'; // every post carries a picture; no YouTube videos (they read as ads)
-  for (let attempt = 0; attempt < 4; attempt++) {
-    if (attempt > 0 && timeLeft() < 50_000) break; // out of time: keep the best draft so far
+/** The mix, in % of posts (owner's numbers, 2026-12-20): Reddit-style 40, X-style 15 (oneliner + short), the rest shared out. */
+const MIX: [Shape, number][] = [['reddit', 40], ['oneliner', 9], ['short', 6], ['mini_story', 10], ['meme', 22], ['lane', 13]];
+const REDDIT: Record<string, { w: number; how: string; topics: string[] }> = {
+  ask: { w: 30, how: 'Ask one specific thing people can actually answer, after giving your real situation (year, branch, what you tried).', topics: ['dsa or development first', 'off campus applying', 'which laptop on a student budget', 'starting late', 'low cgpa and shortlisting', 'taking the safe offer or waiting', 'gate alongside college', 'balancing college and coding', 'which projects to keep on a resume', 'explaining your career plan to parents', 'making friends in college as a quiet person'] },
+  rant: { w: 25, how: 'Rant about the specific thing, with one real example of it happening to you. End however you want.', topics: ['fresher jobs asking for 2 years of experience', '75% attendance', 'lab records written by hand', 'one person doing the whole group project', 'linkedin posts', 'unpaid internships', 'the college portal', 'relatives comparing packages', 'weird questions in online assessments', 'hostel or pg food', 'compulsory guest lectures'] },
+  take: { w: 20, how: 'Pick a side and give your 2 reasons from your own experience. End with "change my mind" or just stop.', topics: ['cgpa', 'college projects', 'tier 3 colleges', 'coding contests', 'everyone doing cs', 'using ai for assignments', 'startup or job after college', 'moving to bangalore', 'certificates', 'hackathons'] },
+  story: { w: 25, how: 'Tell what happened in order, with the real details (who said what, how long, how much). Stop when the story is over, no moral.', topics: ['an interview that went badly', 'a group project falling apart', 'a viva that went sideways', 'attendance shortage', 'a hackathon weekend', 'getting ghosted by a recruiter', 'a senior who helped you', 'a failed exam', 'your first laptop', 'a friend getting placed before you', 'the night before an exam', 'something that happened on the way to college'] },
+};
+const JOB_TOPIC = /placement|placed|offer|interview|recruiter|shortlist|resume|package|off campus|online assess|fresher jobs|job/i;
+/** Whichever kind of post is furthest behind its share this week; never more than two of a kind in a row. */
+async function planPost(bot: Bot, taken: Plan[] = []): Promise<Plan> {
+  const { data } = await db.from('bot_outbox').select('meta').eq('kind', 'post').not('ref', 'is', null).not('meta->plan', 'is', null).gte('sent_at', new Date(Date.now() - 7 * 86_400_000).toISOString()).order('sent_at', { ascending: false }).limit(200);
+  const past = [...taken, ...((data ?? []) as Row[]).map((r) => (r.meta as Row).plan as Plan)];
+  const n = past.length;
+  const teaches = contentOf(bot)?.kind === 'teach'; // news and job posts need a live source, so they're never written from memory
+  const shape = MIX.filter(([s]) => !(past[0]?.shape === s && past[1]?.shape === s) && !(s === 'lane' && !teaches))
+    .map(([s, pct]) => ({ s, gap: ((n + 1) * pct) / 100 - past.filter((p) => p.shape === s).length + Math.random() * (pct / 25) })).sort((a, b) => b.gap - a.gap)[0].s;
+  const used = new Set(past.map((p) => p.topic));
+  const fresh = (list: string[]) => { const l = list.filter((t) => !used.has(t)); return pick(l.length ? l : list); };
+  let topic: string, kind: string | undefined;
+  if (shape === 'reddit') {
+    let r = Math.random() * 100;
+    kind = Object.keys(REDDIT).find((k) => (r -= REDDIT[k].w) < 0) ?? 'story';
+    const early = /1st|2nd/.test(bot.persona.year);
+    topic = fresh(REDDIT[kind].topics.filter((t) => !early || !JOB_TOPIC.test(t)));
+  } else topic = fresh((shape === 'lane' ? contentOf(bot)?.topics : null) ?? bot.persona.voice?.topics ?? bot.persona.interests);
+  const last = past.slice(0, 20);
+  const qShare = last.filter((p) => p.question).length / Math.max(1, last.length);
+  return { shape, kind, topic, question: kind === 'ask' || (shape !== 'meme' && qShare < 0.22 && Math.random() < 0.15), emoji: Math.random() < [0, 0.12, 0.25][bot.persona.emoji ?? 1] };
+}
+
+const tidy = (t: string) => t.replace(/^```\w*\n?|\n?```$/g, '').trim().replace(/^["“]([\s\S]*)["”]$/, '$1').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/gm, '').replace(/[\u2010\u2011]/g, '-').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u202f\u00a0]/g, ' ').trim();
+const noEmoji = (t: string) => t.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/[ \t]{2,}/g, ' ').replace(/ +$/gm, '').trim();
+function voiced(t: string, bot: Bot, plan: Plan) {
+  t = tidy(t);
+  if (!plan.emoji) t = noEmoji(t) || t;
+  if (/lowercase/i.test(bot.persona.voice?.typing ?? '')) t = t.split('\n').map((l) => l.replace(/^([A-Z])(?![A-Z0-9])/, (c) => c.toLowerCase()).replace(/([.!?] )([A-Z])(?![A-Z0-9])/g, (_, a, b) => a + b.toLowerCase()).replace(/\bI\b(?!\/)/g, 'i')).join('\n');
+  return t.replace(/(^|\s)@[a-z][a-z0-9_.]*\b(?!\()/g, '$1').replace(/ {2,}/g, ' ').trim(); // no tags, but @RequestBody stays
+}
+async function draft(bot: Bot, plan: Plan, note = ''): Promise<PostOut> {
+  if (plan.shape === 'meme') { const m = await memePost(bot, plan); if (!m) throw new Error('no meme this time'); return m; }
+  const mem = await recall(bot, null, plan.topic + ' ' + (plan.kind ?? ''));
+  const { data: mine } = await db.from('bot_memory').select('fact').eq('bot_id', bot.user_id).in('facet', ['now', 'this_month']).limit(8);
+  const basics = ((mine ?? []) as Row[]).map((r) => String(r.fact));
+  const life = [...new Set([...basics.filter((f) => !f.startsWith('This month')), ...basics.filter((f) => f.startsWith('This month')).sort(() => Math.random() - 0.5).slice(0, 1), ...mem.facts.slice(0, 4)])].map((f) => '- ' + f).join('\n');
+  const q = plan.question ? 'End with one real, specific question you want people to answer.' : 'Do NOT end with a question. Just stop after your last thought.';
+  const e = plan.emoji ? 'You can use one emoji if it fits.' : 'No emoji.';
+  const v = voiceBlock(bot, 'post');
+  const tail = `It's ${today()}.
+${istNow().hour < 4 ? "It's late at night: a bit more tired and honest than usual.\n" : ''}True things about you. Never contradict them. They're background: most posts mention none of them:\n${life}\n${note ? `\nYour last try didn't work: ${note}. Do it differently.\n` : ''}`;
+  const ask = (user: string, json = false) => llm([{ role: 'user', content: user }], { models: WRITE, max: 1100, temp: 0.85, json, think: true });
+  if (plan.shape === 'reddit') {
+    const f = REDDIT[plan.kind ?? 'story'];
+    const j = parseJson<{ title: string; body: string }>(await ask(`${v}
+
+Write a text post for Shipyard's feed in the style of a real r/developersIndia or r/Btechtards post (a normal one, not a viral one).
+About: ${plan.topic}. ${f.how}
+
+Title: 2 to 9 words, usually lowercase, blunt. A reaction or a statement; a question only if you're really asking for advice. The feel: "placements are here and i am not ok", "my college just discovered google forms", "is it normal that nobody in my class codes".
+Body: ${plan.kind === 'story' ? '5 to 9' : '4 to 7'} sentences in 2 to 4 short paragraphs. A forum post typed on a phone: a bit messy is fine, an "idk" or a "tbh", a side comment in brackets. Give the actual context with a few concrete details. No headings, no lists.
+${plan.kind === 'ask' ? '' : q + '\n'}${e}
+Plain words any student gets in one read. Generic names for companies ("a service company", "a startup in pune"). Don't invent statistics or news. Nobody famous.
+${tail}
+JSON only: {"title": "...", "body": "<paragraphs separated by \\n\\n>"}`, true));
+    const title = voiced(String(j?.title ?? ''), bot, plan).replace(/\.$/, '');
+    const body = voiced(String(j?.body ?? '').replace(/\\n/g, '\n').replace(/\n{2,}/g, '\n\n'), bot, plan);
+    if (!title || body.length < 80) throw new Error('empty post');
+    return { type: plan.kind === 'ask' ? 'question' : 'text', title: title.slice(0, 160), body: body.slice(0, 1400), thread_id: harborFor(bot, plan.topic + ' ' + title) };
+  }
+  const how = plan.shape === 'mini_story' ? `Write a short post about something small that happened to you, to do with: ${plan.topic}.
+3 to 6 short lines with line breaks between them. Tell it in order, plainly, like texting a friend what happened. The funniest or most painful detail goes near the end. Then stop: no moral.
+${q} ${e}
+Example of the shape:
+went to the placement cell to ask about the off campus drive
+they sent me to the library
+the library sent me back to the placement cell
+i have been on a side quest for 2 hours`
+    : plan.shape === 'lane' ? `Post one small useful thing about: ${plan.topic}.
+It's something you actually ran into, not a lesson plan. 1 to 4 lines. Start with the situation or the thing itself. It must be correct, and a first-year should follow it. No code block, no numbered list.
+${q} ${e}
+The feel:
+- "learned today that git stash -u also stashes untracked files. could've saved my whole project last sem"
+- "if your useEffect runs twice in dev, that's strict mode, not a bug. took me a week to find that out"`
+    : `Write one post for a feed for Indian CS students, like X.
+It's about: ${plan.topic}, a small real moment from your own life or a thought you had about it.
+Shape: ${plan.shape === 'oneliner' ? 'ONE line, 5 to 20 words.' : '2 to 4 short lines, each on its own line, uneven lengths.'}
+${q} ${e}
+One specific detail (a number, the name of a thing, what someone said). No explaining, no lesson. Type it, don't write it.
+The feel:
+- "spent 2 hours on a bug. it was a missing await. goodnight"
+- "my mom asked what i do all day so i showed her my github. she said 'so many green boxes, good marks?'"
+- "deployed to vercel. works. didn't touch anything. scared"`;
+  const body = voiced(await ask(`${v}\n\n${how}\n\n${tail}\nOutput only the post text.`), bot, plan).split('\n').map((l) => l.trim()).filter(Boolean).slice(0, plan.shape === 'oneliner' ? 1 : 6).join('\n');
+  if (body.length < 12) throw new Error('empty post');
+  return { type: 'text', body, thread_id: plan.shape === 'lane' ? harborFor(bot, plan.topic) : null };
+}
+
+const HARD_FLAGS = ['ad_shape', 'hook_bait', 'ai_phrasing', 'wrong', 'repeat', 'unclear'];
+const FLAGS = ['ad_shape', 'hook_bait', 'lesson', 'bait_end', 'ai_phrasing', 'generic', 'off_voice', 'wrong', 'repeat', 'unclear'];
+/** The judge asks one thing: would a reader believe a real student typed this? Plain and a bit boring passes. */
+async function judge(bot: Bot, out: PostOut, seen: string[]): Promise<Verdict> {
+  const shown = out.meme ? `[MEME IMAGE, template "${out.meme.template}", text on it: ${out.meme.lines.filter(Boolean).map((l) => `"${l}"`).join(' / ')}]\ncaption: ${out.body || '(none)'}` : `${out.title ? 'TITLE: ' + out.title + '\n' : ''}${out.body}`;
+  const prompt = `You check posts before they go live on a feed for Indian CS students. Your only job: would a reader believe a real student typed this, and would they not scroll past it annoyed?
+
+Author: ${bot.persona.first}, ${bot.persona.year} ${bot.persona.degree} student in ${bot.city}. Their voice:
+${(bot.persona.voice?.post_examples ?? []).slice(0, 4).map((x) => '- ' + x.replace(/\n/g, ' / ')).join('\n')}
+
+It's ${today()}.
+Post:
+<<<
+${shown}
+>>>
+Recent posts in the feed (to catch repeats):
+${seen.slice(0, 25).map((x) => '- ' + x.slice(0, 140).replace(/\n/g, ' ')).join('\n') || '- none'}
+
+Check each, true or false:
+1. ad_shape: it reads like promoting something
+2. hook_bait: the opening is an engineered hook, or a question just to grab attention
+3. lesson: it ends with a moral, a takeaway, or a summary
+4. bait_end: it ends with a generic question to readers that isn't genuinely specific
+5. ai_phrasing: polished or "written" phrasing a student wouldn't type: metaphors, triplets, "not X but Y", perfectly balanced sentences
+6. generic: it could be written by anyone about anything; no specific detail
+7. off_voice: it doesn't sound like this author
+8. wrong: a fact or technical claim that's wrong, or a detail that doesn't add up
+9. repeat: same idea or same joke as a recent post
+10. unclear: a student wouldn't get it in one read${out.meme ? ', or the joke does not fit how that meme template is used' : ''}
+
+Then score 1-10: 10 = indistinguishable from a real student's post you'd stop on; 7 = fine, real-sounding but forgettable; 4 = obviously a bot or an ad${out.meme ? '; for a meme, 7 = the joke is clear and true to student life, 4 = not a joke' : ''}.
+A short, plain, slightly boring but real post is a 7 or 8. A longer Reddit-style post with a title is also normal here. Any of ad_shape, hook_bait, ai_phrasing or wrong being true caps the score at 5.
+
+JSON only: {"flags": {${FLAGS.map((f) => `"${f}": true or false`).join(', ')}}, "score": <1-10>, "fix": "<one sentence: the single most important change>"}`;
+  for (let k = 0; k < 2; k++) {
+    const j = parseJson<{ flags: Record<string, boolean>; score: number; fix: string }>(await llm([{ role: 'user', content: prompt }], { models: JUDGE, max: 900, temp: 0, json: true, think: true }));
+    if (j && Number(j.score)) return { score: Number(j.score), flags: Object.entries(j.flags ?? {}).filter(([, v]) => v === true).map(([f]) => f), fix: String(j.fix ?? '') };
+  }
+  return { score: 0, flags: [], fix: 'judge gave no answer' };
+}
+const whole = (p: PostOut) => [p.title, p.body, p.meme ? p.meme.lines.join(' ') : ''].filter(Boolean).join('\n');
+/** Free checks first: slop, junk, sensitive subjects, and the same idea from any bot in the last 7 days. */
+function postProblem(out: PostOut, plan: Plan, seen: string[]): string | null {
+  const text = whole(out);
+  const s = slopCheck([out.title, out.body].filter(Boolean).join('\n'), 'post');
+  return junk(text) ?? (sensitive(text) ? 'sensitive subject' : null)
+    ?? (s.ok ? null : 'it reads like content, not like a person (' + s.why.join(', ') + ')')
+    ?? (tooSimilar(text, seen, plan.shape === 'reddit' ? 0.45 : 0.55) ? 'same idea as a recent post' : null)
+    ?? (!out.meme && seen.slice(0, 20).some((x) => firstWords(x) === firstWords(text)) ? 'it starts like a recent post' : null)
+    ?? (!plan.question && !out.meme && /\?\s*$/.test(out.body) ? 'it ends with a question' : null);
+}
+/** Two drafts at most. 7+ with no serious flag goes out; a 5 or 6 gets one plainer rewrite; otherwise nothing is posted. */
+async function writePost(bot: Bot, o: { plan?: Plan; seen?: string[]; log?: Row[] } = {}): Promise<{ out: PostOut; plan: Plan; score: number; flags: string[] }> {
+  const { data: recent } = await db.from('posts').select('title, body, link_meta').gte('created_at', new Date(Date.now() - 7 * 86_400_000).toISOString()).order('created_at', { ascending: false }).limit(120);
+  const seen = [...(o.seen ?? []), ...((recent ?? []) as Row[]).map((r) => [r.title, r.body, (r.link_meta as Row | null)?.text].filter(Boolean).join('\n'))];
+  const plan = o.plan ?? await planPost(bot);
+  const good = (v: Verdict) => v.score >= 7 && !v.flags.some((f) => HARD_FLAGS.includes(f));
+  let note = '', why = '';
+  for (let k = 0; k < 2; k++) {
+    if (k && timeLeft() < 40_000) break;
     let out: PostOut;
-    try { out = await draftPost(bot, attempt < 2 ? kind : kind === 'meme' ? 'share' : 'meme'); } catch { continue; } // a broken draft (bad model output, no idea left): try the next one
-    let j = await judgePost(bot, out, seen);
-    if (j.score >= 6 && j.score < 8 && j.notes) {
-      try {
-        const fixed = (await llm([{ role: 'user', content: `Rewrite this Shipyard feed post by ${bot.persona.first} (a ${bot.persona.year} ${bot.persona.degree} student) using the editor's notes. Keep the same topic, facts, casual student voice and format (keep any code block exactly valid). Make the FIRST line a scroll-stopping hook. No hashtags, no "thread 🧵", no AI-sounding phrases.\nEditor's notes: ${j.notes}\nPost:\n<<<\n${out.title ? 'TITLE: ' + out.title + '\n' : ''}${out.meme ? `[ORIGINAL MEME IMAGE, template "${out.meme.template}", text on it: ${out.meme.lines.map((l) => `"${l}"`).join(' / ')}]\nCaption: ` : ''}${out.body}\n>>>\nOutput only the new post text (without the code block).` }], { max: 900, temp: 0.6, prefer: 'gpt-oss-120b' })).replace(/^<<<\n?|\n?>>>$/g, '').trim();
-        if (fixed.length > 20) {
-          const cand = { ...out, body: fixed.split(/\n+/).map((l) => l.trim().replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/, '').replace(/\s*—\s*/g, ', ')).filter(Boolean).slice(0, 10).join('\n') };
-          const j2 = await judgePost(bot, cand, seen);
-          if (j2.score > j.score) { out = cand; j = j2; }
-        }
-      } catch { /* keep the draft */ }
-    }
-    if (!best || j.score > best.score) best = { out, score: j.score, notes: j.notes };
-    if (j.score >= 8) return { ...out, body: out.body.replace(/(^|\s)@[a-z0-9_.]+/gi, '$1').replace(/\btag (you|a friend|someone)\b\s*/gi, '').replace(/[ \t]{2,}/g, ' ').trim() }; // never tag people who don't exist
-  }
-  if (best && best.score >= 7) return { ...best.out, body: best.out.body.replace(/(^|\s)@[a-z0-9_.]+/gi, '$1').trim() };
-  throw new Error(`post below quality bar (best ${best?.score ?? 0}/10: ${best?.notes ?? ''}), skipped`);
-}
+    try { out = await draft(bot, plan, note); } catch (e) { why = (e as Error).message; o.log?.push({ why }); continue; }
+    const p = postProblem(out, plan, seen);
+    if (p) { why = note = p; o.log?.push({ draft: whole(out), why: p }); continue; }
+    let j = await judge(bot, out, seen);
+    o.log?.push({ draft: whole(out), score: j.score, flags: j.flags, fix: j.fix });
+    if (!good(j) && j.score >= 5 && !out.meme && !j.flags.includes('repeat') && timeLeft() > 30_000) {
+      const fixed = voiced(await llm([{ role: 'user', content: `${voiceBlock(bot, 'post')}
 
-/** The judge, asked again once if its answer was broken (a 0 with no notes), so a hiccup never sinks a good post. */
-async function judgePost(bot: Bot, out: PostOut, seen: string): Promise<{ score: number; notes: string }> {
-  const j = await judgeOnce(bot, out, seen);
-  return j.score === 0 && !j.notes ? await judgeOnce(bot, out, seen) : j;
-}
-async function judgeOnce(bot: Bot, out: PostOut, seen: string): Promise<{ score: number; notes: string }> {
-  try {
-    const raw = await llm([{ role: 'user', content: `You are the toughest editor of Shipyard, an app for Indian CS students. Score this feed post 1-10 for whether it deserves to be in the feed.\nAuthor: ${bot.persona.first}, ${bot.persona.year} ${bot.persona.degree} student.\nPost:\n<<<\n${out.body}${out.code ? '\n```' + (out.lang ?? '') + '\n' + out.code + '\n```' : ''}${out.link ? `\n[shared card: "${out.link_meta?.title ?? ''}"${out.link_meta?.credit ? ' via ' + out.link_meta.credit : ''}${out.link_meta?.image ? ', with its image' : ''}${out.link_meta?.about ? '; what the source says: ' + out.link_meta.about : '; no description available'}]` : ''}${out.meme ? `\n[ORIGINAL MEME IMAGE, template "${out.meme.template}", text on it: ${out.meme.lines.filter(Boolean).map((l) => `"${l}"`).join(' / ')}. The text above is only its caption.]` : ''}\n>>>\nRecent posts already in the feed (penalise repeats of the same idea):\n- ${seen}\n\nFor an ORIGINAL MEME: judge whether the joke is instantly clear, actually funny, fits the template's format and is relatable to Indian students; the caption should add punch, not repeat the meme. For a shared card (meme, project, article, YouTube video): the card itself is the content, so judge whether the shared item sounds worth a click for CS students and whether the caption is a good short reaction (a one-line funny caption on a meme is perfect; don't demand teaching).\nYou have read thousands of the most-upvoted posts on Reddit (r/developersIndia, r/Btechtards, r/csMajors, r/ProgrammerHumor), X and Threads; judge like their best: HOOK (title/first line makes you need the next line), RETENTION (every line interesting, zero filler), PAYOFF (twist, lesson or punchline that lands), REPLY-BAIT (people will want to comment), SIMPLE (a first-year understands it; technical words explained), VISUAL (short paragraphs, easy to read). A post that is boring anywhere from beginning to end = 6 or lower.
-For text posts the bar is the best of r/developersIndia / r/Btechtards: a clear specific title, a detailed body with concrete personal details, and it makes complete sense to ANY student in one read. Too technical / jargon-heavy, vague, generic advice, or confusing = score 4 or lower.
-Judge: (1) HOOK: would the first line make a student stop scrolling? (2) VALUE: is it genuinely interesting, useful, funny or relatable, not generic filler? (3) CORRECT: every technical claim and code is right, nothing invented. (4) HUMAN: sounds like a real student, not an AI or LinkedIn cringe (no "unlock", "game-changer", "dive into", "let's", emoji spam, hashtags). (5) FRESH: not a repeat of recent posts. (6) For shares: the caption must not claim anything about the item beyond its title and description; guessing or inventing details = score 4 or lower; a caption with several alternative options = score 2. Any wrong fact or broken code = score 3 or lower.\nOFF-TOPIC = score 2: politics, crime, celebrities, lawsuits, foreign news, product launches or anything that reads like an ad or AI marketing. A shared card must be something an Indian CS student would actually open or use, and make sense to a first-year: hardware benchmarks, API pricing, niche tools or library internals = score 3.\nOutput JSON only: {"score": <1-10>, "notes": "<what to fix, one or two sentences>"}` }], { max: 400, temp: 0.1, prefer: 'gpt-oss-120b' });
-    const j = parseJson<{ score: number; notes: string }>(raw);
-    return { score: Math.max(0, Math.min(10, Number(j?.score ?? 0))), notes: String(j?.notes ?? '') };
-  } catch {
-    return { score: 0, notes: '' };
-  }
-}
+Here is a draft post you wrote, and one note from a friend who read it.
+Draft:
+<<<
+${out.body}
+>>>
+Note: ${j.fix}
 
-async function draftPost(bot: Bot, want: 'meme' | 'share' | 'text' | 'any' = 'any'): Promise<PostOut> {
-  const sn = await snippets(bot, 4);
-  const sys = system(bot, sn, 'You\'re writing a post for the Shipyard feed (like a chill Twitter / LinkedIn for students, not cringe). Text only, no images.', await memoryOf(bot));
-  const content = (bot.persona as unknown as { content?: Content }).content;
-  const ask = async (user: string, prefer?: string, max = 700) => (await llm([{ role: 'system', content: sys }, { role: 'user', content: user }], { max, prefer })).trim();
-
-  if (want === 'meme') { const m = await memePost(bot); if (m) return m; throw new Error('no meme this time'); }
-  // Visual shares: a meme, project or article from elsewhere with its preview image, credited, plus the bot's take.
-  const shareOdds = content?.kind === 'meme' ? 0.75 : content?.kind === 'news' ? 0.6 : 0.4;
-  if (want === 'share' || (want === 'any' && Math.random() < shareOdds)) {
-    // Credited memes only. Tech news and repo cards kept reading as ads or as homework, so they're out.
-    const order: [string[], string[] | null][] = [[['meme'], null]];
-    let i: Row | null = null;
-    let size: { width: number; height: number } | null = null;
-    for (const [lanes, srcs] of [...order, ...order]) {
-      i = await freshIdea(bot, lanes, srcs, [], true);
-      size = i ? await remoteSize(String(i.media_url)) : null;
-      if (i && size) break;
-      i = null; // picture missing, tiny or an odd shape: try another item
-    }
-    if (i && /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0400-\u04ff]/.test(String(i.title) + String(i.summary ?? ''))) { /* non-English item: skip, readers can't follow it */ }
-    else if (i) {
-      const meme = !/^(hn|devto|github)$/.test(String(i.source)) && /humor|meme/i.test(String(i.credit ?? '') + ' ' + String(i.source));
-      const user = meme
-        ? `You're sharing a programming meme you found (credited to ${i.credit}). Its title: "${i.title}". You can't see the image, so don't describe it. Write exactly ONE caption (one or two short lines, never several options): a relatable reaction as a CS student, tag-your-friend energy, or a one-line joke riffing on the title. Funny, short, lowercase vibe. No hashtags. React ONLY to the title's idea: never mention any feature, detail, place or scenario that isn't literally in the title (no "campus wifi", no made-up specifics).`
-        : `You're sharing this on the feed (credited to ${i.credit}): "${i.title}"${i.summary ? `\nAbout: ${String(i.summary).slice(0, 500)}` : ''}\nWrite 2-5 short lines like telling friends about something you found: a hook first line, then what it is in the simplest words (explain any technical term like you would to a first-year), why anyone should care, and one honest thought (would you actually use it? does it look legit?). Use ONLY what's written above: if there's no description, react to the title itself and don't guess. You just found it: never claim you already used it or that it saved you time. No marketing words (level up, game-changer, flex, productivity, unlock, boost), at most one emoji, no hashtags, don't paste the link.`;
-      const body = humanise(await ask(user, 'gpt-oss', 600), bot).filter((l) => !/^(or|option \d|alt)[:\s]*$/i.test(l.trim())).slice(0, meme ? 2 : 4).join('\n');
-      if (body) {
-        const site = String(i.url).replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
-        return { type: 'link', body, link: i.url as string, link_meta: { title: String(i.title).slice(0, 200), image: i.media_url, w: size?.width, h: size?.height, site, credit: i.credit ?? site, about: String(i.summary ?? '').slice(0, 400) }, thread_id: meme ? null : harborFor(bot, String(i.title)) };
+Rewrite it so it sounds more like you just typed it. Usually that means SHORTER and plainer, not cleverer. Keep the same topic, any facts, and the line breaks. Don't add a hook, a question or a lesson.
+Output only the new post text.` }], { models: WRITE, max: 900, temp: 0.6 }), bot, plan).replace(/^<<<\n?|\n?>>>$/g, '');
+      const cand = { ...out, body: fixed };
+      if (fixed.length > 12 && !postProblem(cand, plan, seen)) {
+        const j2 = await judge(bot, cand, seen);
+        o.log?.push({ draft: whole(cand), score: j2.score, flags: j2.flags, rewrite: true });
+        if (j2.score > j.score || good(j2)) { out = cand; j = j2; }
       }
     }
+    if (good(j)) return { out: out.meme ? await renderMeme(bot, out, !!o.log) : out, plan, score: j.score, flags: j.flags };
+    note = j.fix;
+    why = `${j.score}/10 ${j.flags.join(', ')}: ${j.fix}`;
   }
-
-  if (want !== 'text' && want !== 'any') throw new Error('no media for this draft'); // media posts never fall back to text
-  return await storyPost(bot);
+  throw new Error(`skipped, no draft good enough (${plan.shape}): ${why}`.slice(0, 400));
 }
 
 // Original memes: the bot writes its own joke on a well-known template (how meme culture works: same format, new
@@ -1033,125 +1317,120 @@ function imageSize(b: Uint8Array): { width: number; height: number } | null {
   }
   return null;
 }
-/** Size of a picture on the web, or null when it won't look right in the feed (won't load, small, or a very odd shape). */
-async function remoteSize(url: string) {
-  try {
-    const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
-    if (!r.ok) return null;
-    const s = imageSize(new Uint8Array(await r.arrayBuffer()));
-    return s && s.width >= 480 && s.width / s.height >= 0.6 && s.width / s.height <= 2.2 ? s : null;
-  } catch {
-    return null;
-  }
-}
-async function memePost(bot: Bot): Promise<PostOut | null> {
-  const p = bot.persona as unknown as Row;
-  // Recent memes: never the same template or joke twice in a row.
+async function memePost(bot: Bot, plan: Plan): Promise<PostOut | null> {
+  // Never the same template or joke again within the last 12.
   const { data: lately } = await db.from('posts').select('link_meta').not('link_meta->>meme', 'is', null).order('created_at', { ascending: false }).limit(12);
   const used = ((lately ?? []) as Row[]).map((x) => x.link_meta as { meme: string; text: string });
-  const templates = MEME_TEMPLATES.filter(([id]) => !used.some((u) => u.meme === id)).sort(() => Math.random() - 0.5);
-  const prompt = `You are ${bot.persona.first}, a ${p.year} ${p.degree} student in ${bot.city}. Think of five different original memes, then give only the funniest one, for Shipyard's feed (Indian CS/engineering students and devs) about something painfully relatable: ${pick(['placements and packages', 'exams / internals / vivas', '75% attendance', 'hostel / PG / mess life', 'group projects', 'interviews and OAs', 'parents and relatives', 'LinkedIn culture', 'internships / stipends', 'AI tools and ChatGPT in college', 'learning to code', 'lab records and assignments', 'first day vs final year', 'canteen and treats', 'semester results', 'college WiFi and labs', 'leetcode grind', 'tutorial hell', 'side projects that never ship'])}.
-Pick the template whose FORMAT fits the joke (respect what each line means):
+  const templates = MEME_TEMPLATES.filter(([id]) => !used.some((u) => u.meme === id)).sort(() => Math.random() - 0.5).slice(0, 14);
+  const prompt = `You are ${bot.persona.first}, ${bot.persona.year} ${bot.persona.degree} student, into ${bot.role.toLowerCase()}. Make ONE meme for a feed of Indian CS students.
+
+Start from a specific situation, not a category. Bad: "placements". Good: "the HR asks 'any questions for us' and you have been thinking about lunch".
+Pick a situation about ${plan.topic}, or about ${pick(['exams / internals / vivas', '75% attendance', 'hostel / PG / mess life', 'group projects', 'interviews and OAs', 'parents and relatives', 'LinkedIn culture', 'internships / stipends', 'using AI for assignments', 'lab records', 'first year vs final year', 'canteen and treats', 'semester results', 'college WiFi', 'side projects that never ship'])}, whichever gives the funnier one.
+
+Then pick the template whose FORMAT fits the joke (respect what each line means):
 ${templates.map(([id, n, how]) => `- ${id} (${n} lines): ${how}`).join('\n')}
-Rules: every line max 8 words, plain English (a Hinglish word is ok), instantly understandable, genuinely funny, a small true detail everyone in an Indian engineering college recognises (not a coding joke: no words like deploy, staging, prod, commit, API, segfault). No real people's names, nothing offensive.
-${used.length ? `Already posted, do something different:\n${used.map((u) => '- ' + u.text).join('\n')}\n` : ''}Also write a caption: max 8 plain words, like a person would type, no emoji, no hashtags, not a repeat of the meme.
-Output JSON only: {"template": "<id>", "lines": ["...", "..."], "caption": "..."}`;
-  const j = parseJson<{ template: string; lines: string[]; caption?: string }>(await llm([{ role: 'user', content: prompt }], { max: 600, prefer: 'gpt-oss-120b' }));
+
+Rules: each line max 8 words, plain English, instantly clear to any student. Nothing offensive, no real people.
+${used.length ? `Already posted, do something different:\n${used.map((u) => '- ' + u.text).join('\n')}\n` : ''}Caption: 0 to 6 words, like "real", "every single time", "me fr", or empty. No emoji.
+
+JSON only: {"situation": "<the specific situation in one line>", "template": "<id>", "lines": ["...", "..."], "caption": "..."}`;
+  const j = parseJson<{ template: string; lines: string[]; caption?: string }>(await llm([{ role: 'user', content: prompt }], { models: WRITE, max: 900, temp: 0.9, json: true, think: true }));
   const t = templates.find(([id]) => id === j?.template);
-  if (!t || !Array.isArray(j?.lines) || !j!.lines.some((l) => String(l).trim())) return null;
-  const lines = j!.lines.slice(0, t[1]).map((l) => String(l).slice(0, 80));
+  if (!j || !t || !Array.isArray(j.lines) || !j.lines.some((l) => String(l).trim())) return null;
+  const lines = j.lines.slice(0, t[1]).map((l) => tidy(String(l)).slice(0, 80));
   while (lines.length < t[1]) lines.push('');
-  const res = await fetch(`https://api.memegen.link/images/${t[0]}/${lines.map(memeEnc).join('/')}.jpg?width=900`, { signal: AbortSignal.timeout(15000) });
-  if (!res.ok) return null;
+  return { type: 'text', body: noEmoji(tidy(String(j.caption ?? ''))).slice(0, 80), meme: { template: t[2].split(':')[0], lines }, link_meta: { meme: t[0], text: lines.filter(Boolean).join(' / ') } };
+}
+/** Draws an approved meme and stores it in our bucket as a normal photo. */
+async function renderMeme(bot: Bot, out: PostOut, dry: boolean): Promise<PostOut> {
+  const url = `https://api.memegen.link/images/${out.link_meta!.meme}/${out.meme!.lines.map(memeEnc).join('/')}.jpg?width=900`;
+  if (dry) return { ...out, media: [{ kind: 'image', path: url }] };
+  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  if (!res.ok) throw new Error('meme image failed');
   const bytes = new Uint8Array(await res.arrayBuffer());
-  const size = imageSize(bytes) ?? { width: 900, height: 900 };
   const path = `${bot.user_id}/posts/${Date.now()}-meme.jpg`;
   const { error } = await db.storage.from('social-media').upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
-  if (error) return null;
-  const caption = humanise(String(j!.caption ?? ''), bot).join(' ');
-  return { type: 'text', link_meta: { meme: t[0], text: lines.filter(Boolean).join(' / ') }, body: caption || lines.filter(Boolean)[0], link: null, media: [{ kind: 'image', path, ...size }], meme: { template: t[2].split(':')[0], lines }, thread_id: null };
+  if (error) throw new Error(error.message);
+  return { ...out, media: [{ kind: 'image', path, ...(imageSize(bytes) ?? { width: 900, height: 900 }) }] };
 }
 
-const POST_FORMATS: { kind: string; w: number; how: string; seeds: string[] }[] = [
-  { kind: 'story', w: 35, how: 'A personal experience told like a Reddit post: what happened, step by step, with concrete details (numbers like CGPA, stipend, rounds, days, marks; who said what; how you felt), then what you took from it, and end with a question to readers about their experience.',
-    seeds: ['an interview that went badly (or surprisingly well)', 'first internship: expectations vs reality', 'a group project disaster', 'a professor / HOD moment', 'attendance shortage drama', 'hostel or PG life incident', 'a hackathon weekend', 'getting ghosted by a recruiter after final round', 'parents asking about placements', 'a senior who helped you', 'a failed exam / backlog and coming back', 'your first freelance gig or first payment', 'switching from one tech field to another', 'a friend got placed and you didn\'t', 'cold emailing / LinkedIn outreach results', 'a college fest you organised', 'the night before an exam', 'buying your first laptop on a student budget'] },
-  { kind: 'ask', w: 25, how: 'Asking the community for advice, with full context first (year, branch, CGPA, college type, what you know, what you tried, your constraint like money or time), then 1-2 specific questions. Readers should be able to give a real answer.',
-    seeds: ['DSA vs development for placements', 'whether to do MS / MTech / MBA / job', 'how to get an internship from a tier-3 college', 'which laptop under a budget', 'is it too late to start coding seriously at your stage', 'off-campus applying strategy', 'how to deal with low CGPA in resume shortlisting', 'should I take a service-company offer or wait', 'GATE prep while in college', 'how to make friends / network in college', 'balancing college, coding and health', 'which projects actually help in interviews', 'learning resources that are worth it', 'how to talk to parents about not doing a job right away'] },
-  { kind: 'rant', w: 15, how: 'A relatable rant: what is annoying you, specific examples from your own life, a bit funny or frustrated, ending with "is it just me?" or asking others if they face the same.',
-    seeds: ['fresher jobs asking for 2 years of experience', 'mandatory 75% attendance', 'labs and record writing', 'group projects where one person does everything', 'LinkedIn hustle posts', 'unpaid internships', 'college WiFi / exams / portal', 'relatives comparing packages', 'online assessments with weird questions', 'notice period / offer letter delays'] },
-  { kind: 'take', w: 15, how: 'An opinion / hot take a student would actually argue about, explained with 2-3 reasons from your own experience, then ask people if they agree.',
-    seeds: ['CGPA matters more / less than people say', 'college projects are useless / useful', 'tier-3 college students can still crack good companies', 'coding contests are overrated / underrated', 'everyone shouldn\'t do CS', 'AI tools in college assignments', 'doing a startup vs a job right after college', 'staying in your home city vs moving to Bangalore', 'certifications are a waste'] },
-  { kind: 'learned', w: 10, how: 'A small "thing I finally understood" story in plain words: the situation where it clicked, what you were doing wrong before, and the simple takeaway. about everyday student things (git, resume, deployment, exams, interviews), NOT ML/maths theory. NO code, NO jargon a first-year wouldn\'t know (explain any term in plain words).',
-    seeds: ['something about git that saved you', 'why your first project crashed on deployment', 'how you finally understood recursion or DP', 'what made your resume start getting shortlisted', 'what you wish you knew in first year', 'how you started reading documentation instead of tutorials'] },
-];
-async function storyPost(bot: Bot): Promise<PostOut> {
-  const total = POST_FORMATS.reduce((a, f) => a + f.w, 0);
-  let r = Math.random() * total;
-  const fmt = POST_FORMATS.find((f) => (r -= f.w) < 0) ?? POST_FORMATS[0];
-  const seed = pick(fmt.seeds);
-  const p = bot.persona as unknown as Row;
-  const mem = (await memoryOf(bot)).slice(0, 40);
-  const prompt = `You are ${bot.persona.first}, a ${p.year} ${p.degree} student${p.college ? ' at ' + p.college : ''} in ${bot.city}. Personality: ${p.vibe}. Interests: ${(p.interests as string[]).join(', ')}.
-Your life so far (stay consistent with it, never contradict it):
-${mem.map((m) => '- ' + m).join('\n')}
+async function commentOn(bot: Bot, post: string, thread: string, reply: { name: string; body: string } | null, user: string | null): Promise<string> {
+  if (reply && sincereAsk(reply.body)) return DISCLOSE[0];
+  const mem = user ? await recall(bot, user, reply?.body ?? post) : { ...EMPTY };
+  let note = '';
+  for (let k = 0; k < 2; k++) {
+    const j = parseJson<{ skip?: boolean; comment?: string }>(await llm([{ role: 'user', content: `${voiceBlock(bot)}
 
-Write a post for Shipyard's feed (Indian CS/engineering students; think of the best posts on r/developersIndia, r/Btechtards and student Twitter/Threads).
-Type: ${fmt.kind}. ${fmt.how}
-About: ${seed} (make it YOUR situation, with your own specific details). Your year is ${p.year}: the title and body must match it and your memories exactly.
+You're scrolling the Shipyard feed and see this post:
+<<<
+${post}
+>>>
+Comments so far:
+${thread || '(none)'}
 
-How great posts are built (the most-upvoted Reddit / X / Threads posts): the title or first line opens a curiosity gap or hits a feeling instantly; every next line earns the one after it (no filler, no throat-clearing); there's a turn or payoff near the end (the twist, the lesson, the number, the punchline); it ends with something people want to reply to. Interesting from the first word to the last.
-Rules:
-- TITLE: 6-14 words, specific and human, like a Reddit title that makes people click ("Got rejected in the HR round after clearing 4 technical rounds. What did I do wrong?"). No emojis, no clickbait words, no hashtags.
-- BODY: 4 to 10 short paragraphs of 1-2 sentences each, separated by line breaks (\n), under 1000 characters total. First person, simple everyday English a first-year student understands in one read; a few Hinglish words are fine. Concrete details and numbers. No technical jargon dumps, no code, no lists of tips, no "Here's the thing", "game-changer", "let's dive in", "unlock".
-- Use generic names for companies ("a Bangalore startup", "a big service company", "a product company") instead of naming real companies in your story. Don't invent news, statistics or facts about the world.
-- It must make complete sense to someone who knows nothing about you.
-Output JSON only: {"title": "...", "body": "..."}`;
-  const j = parseJson<{ title: string; body: string }>(await llm([{ role: 'user', content: prompt }], { max: 1400, prefer: 'gpt-oss-120b' }));
-  const title = String(j?.title ?? '').replace(/^["']|["']$/g, '').trim();
-  let paras = String(j?.body ?? '').split(/\n+/).map((l) => l.trim().replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/, '').replace(/\s*—\s*/g, ', ')).filter(Boolean);
-  if (paras.length < 3 && paras.join(' ').length > 350) {
-    const sents = paras.join(' ').match(/[^.!?]+[.!?]+["”']?\s*|[^.!?]+$/g) ?? [];
-    paras = [];
-    for (let k = 0; k < sents.length; k += 2) paras.push(sents.slice(k, k + 2).join('').trim());
+${reply ? `${reply.name} commented: "${reply.body}". Reply to them, or skip if it needs no answer.` : 'Would you comment on this? Only if you have a real reaction, a short answer if it asks something, or a one-line related thing from your own life. Otherwise skip.'}
+Comments are short: usually 2 to 12 words. Like real comment sections: "this is so real", "use a set instead, it's O(1)", "which company was this".
+Don't praise the post generically, don't restate it, don't ask a question unless you actually want to know. Never guess facts.
+${mem.bans.length ? `They asked you never to say: ${mem.bans.join(', ')}.\n` : ''}${note ? `Your last try didn't work: ${note}.\n` : ''}
+JSON only: {"skip": false, "comment": "<text>"} or {"skip": true}` }], { models: CHAT, max: 700, temp: 0.7, json: true }));
+    if (!j) { note = 'it was not valid JSON'; continue; }
+    if (j.skip === true) return '';
+    const text = humanise(String(j.comment ?? ''), bot).join(' ').slice(0, 600);
+    const bad = (text ? null : 'it was empty') ?? junk(text) ?? chatNo(text) ?? breaksRule(text, mem.bans) ?? (/@/.test(text) ? "don't tag people" : null)
+      ?? (tooSimilar(text, thread.split('\n')) ? 'someone already said that' : null) ?? (slopCheck(text, 'comment').ok ? null : 'it sounds written, not typed');
+    if (!bad) return text;
+    note = bad;
   }
-  const body = paras.slice(0, 12).join('\n').slice(0, 1400);
-  if (!title || body.length < 120) throw new Error('empty post');
-  await remember(bot, `${title}. ${body}`.slice(0, 900), 'feed post');
-  return { type: fmt.kind === 'ask' ? 'question' : 'text', title: title.slice(0, 160), body, link: null, thread_id: harborFor(bot, seed + ' ' + title) };
+  return '';
 }
-
 async function writeComment(bot: Bot, postId: string, parent: string | null) {
   const { data: p } = await db.from('posts').select('author_id, body, title, link, code').eq('id', postId).single();
   if (!p) return '';
   const { data: cs } = await db.from('comments').select('id, author_id, body').eq('post_id', postId).order('created_at').limit(12);
-  const nm = await names([p.author_id, ...((cs ?? []) as Row[]).map((c) => c.author_id as string)]);
-  const sn = await snippets(bot, 4);
-  const thread = ((cs ?? []) as Row[]).map((c) => `${c.author_id === bot.user_id ? 'you' : nm.get(c.author_id as string)?.name}: ${c.body}`).join('\n');
-  const post = `${p.author_id === bot.user_id ? 'Your post' : `Post by ${nm.get(p.author_id)?.name}`}: ${p.title ? p.title + '\n' : ''}${p.body ?? ''}${p.code ? '\n```' + String(p.code).slice(0, 600) + '```' : ''}${p.link ? '\n(link: ' + p.link + ')' : ''}`;
-  const pc = parent ? ((cs ?? []) as Row[]).find((c) => c.id === parent) : null;
-  const ask = pc
-    ? `${nm.get(pc.author_id as string)?.name} commented: "${pc.body}". Reply to them in 1-2 short lines.`
-    : 'Write a short comment (1-2 lines): a useful tip, a genuine reaction, or a real question. Not generic like "great post" or "nice".';
-  const out = humanise(await llm([{ role: 'system', content: system(bot, sn, 'You\'re commenting on a post in the Shipyard feed.') }, { role: 'user', content: `${post}\n\nComments so far:\n${thread || '(none)'}\n\n${ask}` }], { max: 400 }), bot);
-  return out.join(' ').slice(0, 1000);
+  const rows = (cs ?? []) as Row[];
+  const { data: one } = parent ? await db.from('comments').select('id, author_id, body').eq('id', parent).maybeSingle() : { data: null };
+  if (parent && !one) return '';
+  const nm = await names([p.author_id, ...rows.map((c) => c.author_id as string), ...(one ? [one.author_id] : [])]);
+  const name = (id: unknown) => (id === bot.user_id ? 'you' : nm.get(id as string)?.name ?? 'someone');
+  return await commentOn(bot, `${p.author_id === bot.user_id ? 'Your own post' : 'Post by ' + name(p.author_id)}: ${p.title ? p.title + '\n' : ''}${p.body ?? ''}${p.code ? '\n' + String(p.code).slice(0, 600) : ''}${p.link ? '\n(link: ' + p.link + ')' : ''}`,
+    rows.map((c) => `${name(c.author_id)}: ${c.body}`).join('\n'), one ? { name: name(one.author_id), body: String(one.body) } : null, one ? one.author_id : null);
 }
 
 // ---------------------------------------------------------------- test
-async function test(b: { username: string; history: { from: 'them' | 'me'; text: string }[]; prefer?: string; post?: boolean; group?: { name: string; text: string }[] }) {
-  const bot = (await loadBots(true)).find((x) => x.username === b.username);
+type TestIn = { username: string; instant?: boolean; history?: { from: 'them' | 'me'; text: string; ago?: number }[]; group?: { name: string; text: string }[]; mode?: 'join'; user?: string; rules?: string[]; facts?: string[]; cool?: boolean; posts?: number; shape?: Shape; opener?: boolean; reason?: string; comment?: string };
+async function test(b: TestIn) {
+  const everyone = await loadBots(true);
+  byIdGlobal = new Map(everyone.map((x) => [x.user_id, x]));
+  const bot = everyone.find((x) => x.username === b.username);
   if (!bot) throw new Error('no such bot');
-  if (b.post) return { post: await writePost(bot) };
-  if (b.group) {
-    const transcript = b.group.map((g) => `${g.name}: ${g.text}`).join('\n');
-    const last = b.group[b.group.length - 1];
-    const user = `Recent messages (oldest first):\n${transcript}\n\n${last.name} tagged or replied to you: "${last.text}"\nWrite your reply to them (you can use their name or not).`;
-    const raw = await llm([{ role: 'system', content: await chatSys(bot, 'You\'re in The Pool, the big group chat everyone on Shipyard is in.', await memoryOf(bot, null, b.group!.map((g) => g.text).join(' '))) }, { role: 'user', content: user }], { max: 1500, prefer: b.prefer ?? 'nemotron-3-ultra' });
-    return { raw, lines: humanise(raw, bot).slice(0, 2) };
+  if (b.posts) {
+    const out: Row[] = [], taken: Plan[] = [], seen: string[] = [];
+    for (let i = 0; i < Math.min(b.posts, 6) && timeLeft() > 40_000; i++) {
+      const by = i === 0 ? bot : pick(everyone.filter((x) => x.posts_per_day > 0));
+      const plan = await planPost(by, taken);
+      if (b.shape) plan.shape = b.shape;
+      const log: Row[] = [];
+      try {
+        const w = await writePost(by, { plan, seen, log });
+        seen.unshift(whole(w.out));
+        out.push({ bot: by.username, plan, published: true, score: w.score, flags: w.flags, title: w.out.title, body: w.out.body, meme: w.out.meme, image: w.out.media?.[0]?.path, tries: log.length });
+      } catch (e) { out.push({ bot: by.username, plan, published: false, error: (e as Error).message, log }); }
+      taken.unshift(plan);
+    }
+    return { posts: out };
   }
-  const conv: Msg[] = b.history.map((h) => ({ role: h.from === 'me' ? 'assistant' : 'user', content: h.text }));
-  const sn = await snippets(bot);
-  const raw = await llm([{ role: 'system', content: await chatSys(bot, conv.filter((m) => m.role === 'assistant').length < 3 ? 'Someone from the app just messaged you in DMs. You have NEVER talked to them before: they\'re a stranger. Treat it like a first chat with a new person: greet back simply, maybe ask their name, where they\'re from or what they study. Friendly but not overly familiar: no "did you eat", no pet names, no pretending you know them.' : 'You\'re in a private DM with someone from the app; you\'ve chatted a few times.', await memoryOf(bot, null, conv.slice(-3).map((m) => m.content).join(' '))) }, ...conv], { max: 1500, prefer: b.prefer ?? 'nemotron-3-ultra' });
-  return { raw, lines: humanise(raw, bot) };
+  if (b.opener) return { draft: b.reason ? await firstDm(bot, { name: 'Rahul', username: 'rahul_k', role: 'Frontend' }, null, b.reason) : await opener(bot) };
+  if (b.comment) return { comment: await commentOn(bot, 'Post by Rahul: ' + b.comment, '', null, null) };
+  const now = Date.now();
+  const list: Line[] = b.group
+    ? b.group.map((g, i) => ({ id: String(i), uid: g.name === bot.persona.first ? bot.user_id : 'test-' + g.name, name: g.name, text: g.text, at: now - (b.group!.length - i) * 30_000 }))
+    : (b.history ?? []).map((h, i, a) => ({ id: String(i), uid: h.from === 'me' ? bot.user_id : 'test-them', name: h.from === 'me' ? 'you' : 'Rahul', text: h.text, at: now - (h.ago ?? (a.length - i) * 0.5) * 60_000 }));
+  const mem = await recall(bot, b.user ?? null, list.slice(-3).map((m) => m.text).join(' '));
+  mem.bans.push(...(b.rules ?? []));
+  mem.facts.unshift(...(b.facts ?? []));
+  mem.cool ||= !!b.cool;
+  const d = await think(bot, { mode: b.group ? b.mode ?? 'group' : 'dm', msgs: list, place: b.group ? PLACE.pool : PLACE.dm('Rahul', 'rahul_k', '', list.filter((m) => m.uid === bot.user_id).length), mem, dry: true, instant: b.instant });
+  return { lines: d.lines, meta: d.meta };
 }
 
 // ---------------------------------------------------------------- collect
